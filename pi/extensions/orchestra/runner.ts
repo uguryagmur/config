@@ -1,0 +1,428 @@
+/**
+ * One subagent = one `pi --mode rpc` child process.
+ *
+ * The child gets the task as an RPC `prompt`. When it calls `ask_parent`, our
+ * extension inside the child opens an `input` dialog titled ASK_MARKER; in RPC
+ * mode that arrives here as an `extension_ui_request`, and the parent answers
+ * it with an `extension_ui_response`. Every other dialog is cancelled so an
+ * unattended child can never hang on a prompt nobody sees.
+ */
+import { type ChildProcess, spawn } from "node:child_process";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
+import type { Message } from "@earendil-works/pi-ai";
+import type { AgentDef } from "./agents.ts";
+import { ASK_MARKER, ENV, emptyUsage, type Mode, oneLine, type UsageStats } from "./shared.ts";
+
+export type ChildStatus = "pending" | "running" | "waiting" | "completed" | "failed" | "aborted";
+
+export interface ChildQuestion {
+	reqId: string;
+	question: string;
+	context?: string;
+	options?: string[];
+	from: string;
+	askedAt: number;
+}
+
+export interface ChildOptions {
+	label: string;
+	role: AgentDef;
+	task: string;
+	cwd: string;
+	systemPrompt: string;
+	model?: string;
+	thinking?: ThinkingLevel;
+	tools?: string[];
+	owns?: string[];
+	mode: Mode;
+	depth: number;
+	crumb: string;
+	runDir?: string;
+	sessionDir?: string;
+	approveProject: boolean;
+	delegate: boolean;
+	questionTimeoutMs: number;
+	taskTimeoutMs: number;
+	autoAnswer?: string;
+	/** Extra CLI args, e.g. ["-e", <this extension>] when the parent loaded it with -e. */
+	extraArgs?: string[];
+}
+
+// ── global concurrency limit (per pi process) ────────────────────────────────
+
+let running = 0;
+const queue: Array<() => void> = [];
+export let concurrencyLimit = 4;
+export function setConcurrencyLimit(n: number) {
+	concurrencyLimit = Math.max(1, n);
+	while (running < concurrencyLimit && queue.length) {
+		running++;
+		queue.shift()!();
+	}
+}
+function acquire(): Promise<void> {
+	if (running < concurrencyLimit) {
+		running++;
+		return Promise.resolve();
+	}
+	return new Promise((resolve) => queue.push(resolve));
+}
+function release() {
+	running = Math.max(0, running - 1);
+	const next = queue.shift();
+	if (next) {
+		running++;
+		next();
+	}
+}
+
+/** Spawn pi the same way the current process was started. */
+function piInvocation(args: string[]): { command: string; args: string[] } {
+	const script = process.argv[1];
+	const bunVirtual = script?.startsWith("/$bunfs/root/") || /^[A-Za-z]:[\\/]~BUN[\\/]root[\\/]/.test(script ?? "");
+	if (script && !bunVirtual && fs.existsSync(script)) return { command: process.execPath, args: [script, ...args] };
+	const exec = path.basename(process.execPath).toLowerCase();
+	if (!/^(node|bun)(\.exe)?$/.test(exec)) return { command: process.execPath, args };
+	return { command: "pi", args };
+}
+
+export function describeToolCall(name: string, args: Record<string, unknown>): string {
+	const p = (args.path ?? args.file_path ?? "") as string;
+	switch (name) {
+		case "bash":
+			return `$ ${oneLine(String(args.command ?? ""), 70)}`;
+		case "read":
+		case "edit":
+		case "write":
+		case "ls":
+			return `${name} ${p}`;
+		case "grep":
+		case "find":
+			return `${name} ${oneLine(String(args.pattern ?? ""), 40)}${p ? ` in ${p}` : ""}`;
+		case "subagent":
+			return `subagent ×${Array.isArray(args.tasks) ? args.tasks.length : 1}`;
+		case "ask_parent":
+			return `ask_parent: ${oneLine(String(args.question ?? ""), 60)}`;
+		default:
+			return `${name} ${oneLine(JSON.stringify(args), 50)}`;
+	}
+}
+
+export class ChildAgent {
+	status: ChildStatus = "pending";
+	messages: Message[] = [];
+	usage: UsageStats = emptyUsage();
+	model?: string;
+	stderr = "";
+	error?: string;
+	startedAt?: number;
+	endedAt?: number;
+	activity?: string;
+	toolCalls = 0;
+	sessionFile?: string;
+	question?: ChildQuestion;
+	notes: string[] = [];
+	readonly done: Promise<void>;
+
+	private proc?: ChildProcess;
+	private resolveDone!: () => void;
+	private listeners = new Set<() => void>();
+	private promptFile?: string;
+	private settled = false;
+	private stopReason?: string;
+	private killTimers: ReturnType<typeof setTimeout>[] = [];
+	private abortReason?: { status: ChildStatus; message: string };
+
+	constructor(readonly opts: ChildOptions) {
+		this.done = new Promise((resolve) => {
+			this.resolveDone = resolve;
+		});
+	}
+
+	onChange(fn: () => void): () => void {
+		this.listeners.add(fn);
+		return () => this.listeners.delete(fn);
+	}
+
+	private changed() {
+		for (const fn of this.listeners) {
+			try {
+				fn();
+			} catch {
+				/* listener errors must not kill the child */
+			}
+		}
+	}
+
+	get finished(): boolean {
+		return this.status === "completed" || this.status === "failed" || this.status === "aborted";
+	}
+
+	finalText(): string {
+		for (let i = this.messages.length - 1; i >= 0; i--) {
+			const msg = this.messages[i];
+			if (msg.role !== "assistant") continue;
+			const text = msg.content
+				.filter((part): part is { type: "text"; text: string } => part.type === "text")
+				.map((part) => part.text)
+				.join("\n")
+				.trim();
+			if (text) return text;
+		}
+		return "";
+	}
+
+	/** Start once a concurrency slot is free. */
+	async start(signal?: AbortSignal): Promise<void> {
+		await acquire();
+		if (signal?.aborted || this.abortReason) {
+			release();
+			this.finish(this.abortReason?.status ?? "aborted", this.abortReason?.message ?? "aborted before start");
+			return;
+		}
+		try {
+			this.spawnChild();
+		} catch (error) {
+			release();
+			this.finish("failed", `could not start pi: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+
+	private spawnChild() {
+		const o = this.opts;
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-orchestra-"));
+		this.promptFile = path.join(dir, "system.md");
+		fs.writeFileSync(this.promptFile, o.systemPrompt, { encoding: "utf8", mode: 0o600 });
+
+		const args = ["--mode", "rpc"];
+		if (o.sessionDir) {
+			fs.mkdirSync(o.sessionDir, { recursive: true });
+			args.push("--session-dir", o.sessionDir);
+		} else {
+			args.push("--no-session");
+		}
+		args.push("--name", `${o.label}: ${oneLine(o.task, 60)}`);
+		if (o.model) args.push("--model", o.model);
+		if (o.thinking) args.push("--thinking", o.thinking);
+		if (o.tools?.length) args.push("--tools", o.tools.join(","));
+		args.push("--append-system-prompt", this.promptFile);
+		args.push(o.approveProject ? "--approve" : "--no-approve");
+		if (o.extraArgs?.length) args.push(...o.extraArgs);
+
+		const env: NodeJS.ProcessEnv = { ...process.env };
+		env[ENV.depth] = String(o.depth);
+		env[ENV.mode] = o.mode;
+		env[ENV.role] = o.role.name;
+		env[ENV.path] = o.crumb;
+		env[ENV.delegate] = o.delegate ? "1" : "0";
+		if (o.owns) env[ENV.owns] = JSON.stringify(o.owns);
+		else delete env[ENV.owns];
+		if (o.runDir) env[ENV.runDir] = o.runDir;
+		else delete env[ENV.runDir];
+		if (o.autoAnswer) env[ENV.autoAnswer] = o.autoAnswer;
+		else delete env[ENV.autoAnswer];
+
+		const inv = piInvocation(args);
+		const proc = spawn(inv.command, inv.args, { cwd: o.cwd, env, stdio: ["pipe", "pipe", "pipe"], shell: false });
+		this.proc = proc;
+		this.status = "running";
+		this.startedAt = Date.now();
+		this.activity = "starting";
+		this.changed();
+
+		let buffer = "";
+		proc.stdout?.setEncoding("utf8");
+		proc.stdout?.on("data", (chunk: string) => {
+			const lines = (buffer + chunk).split("\n");
+			buffer = lines.pop() ?? "";
+			for (const line of lines) this.handleLine(line.replace(/\r$/, ""));
+		});
+		proc.stderr?.setEncoding("utf8");
+		proc.stderr?.on("data", (chunk: string) => {
+			this.stderr = (this.stderr + chunk).slice(-8000);
+		});
+		proc.stdin?.on("error", () => {
+			/* child exited while we were writing */
+		});
+		proc.on("error", (error) => this.finish("failed", `could not start pi: ${error.message}`));
+		proc.on("close", (code, sig) => {
+			if (buffer.trim()) this.handleLine(buffer);
+			this.cleanup();
+			if (this.abortReason) this.finish(this.abortReason.status, this.abortReason.message);
+			else if (this.settled) this.finish(this.stopReason === "error" ? "failed" : this.stopReason === "aborted" ? "aborted" : "completed");
+			else this.finish("failed", `exited before finishing (code ${code ?? "?"}${sig ? `, ${sig}` : ""})${this.stderr.trim() ? `: ${oneLine(this.stderr.trim(), 300)}` : ""}`);
+		});
+
+		if (o.taskTimeoutMs > 0) {
+			this.killTimers.push(
+				setTimeout(() => this.abort(`timed out after ${Math.round(o.taskTimeoutMs / 60000)} min`, "failed"), o.taskTimeoutMs),
+			);
+		}
+		this.send({ id: "orchestra-prompt", type: "prompt", message: o.task });
+	}
+
+	private send(record: unknown) {
+		const stdin = this.proc?.stdin;
+		if (!stdin || stdin.destroyed || !stdin.writable) return;
+		stdin.write(`${JSON.stringify(record)}\n`);
+	}
+
+	private handleLine(line: string) {
+		if (!line.trim()) return;
+		let rec: any;
+		try {
+			rec = JSON.parse(line);
+		} catch {
+			return;
+		}
+		switch (rec.type) {
+			case "response":
+				if (rec.id === "orchestra-prompt" && rec.success === false) {
+					this.error = `prompt rejected: ${rec.error ?? "unknown error"}`;
+					this.stopReason = "error";
+					this.settled = true;
+					this.closeInput();
+				} else if (rec.id === "orchestra-state") {
+					this.sessionFile = rec.data?.sessionFile ?? undefined;
+					this.closeInput();
+				}
+				break;
+			case "message_end": {
+				const msg = rec.message as Message | undefined;
+				if (!msg || (msg.role !== "assistant" && msg.role !== "toolResult" && msg.role !== "user")) break;
+				this.messages.push(msg);
+				if (msg.role === "assistant") {
+					const u = msg.usage;
+					this.usage.turns++;
+					this.usage.input += u?.input ?? 0;
+					this.usage.output += u?.output ?? 0;
+					this.usage.cacheRead += u?.cacheRead ?? 0;
+					this.usage.cacheWrite += u?.cacheWrite ?? 0;
+					this.usage.cost += u?.cost?.total ?? 0;
+					this.usage.contextTokens = u?.totalTokens ?? this.usage.contextTokens;
+					this.model = msg.model ? `${msg.provider}/${msg.model}` : this.model;
+					this.stopReason = msg.stopReason;
+					if (msg.errorMessage) this.error = msg.errorMessage;
+					const text = this.finalText();
+					if (text) this.activity = oneLine(text.split("\n").find((l) => l.trim()) ?? "", 90);
+				} else if (msg.role === "toolResult") {
+					// Nested usage (e.g. this child's own subagents) is reported on its tool results.
+					const u = (msg as { usage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; cost?: { total?: number } } }).usage;
+					if (u) {
+						this.usage.input += u.input ?? 0;
+						this.usage.output += u.output ?? 0;
+						this.usage.cacheRead += u.cacheRead ?? 0;
+						this.usage.cacheWrite += u.cacheWrite ?? 0;
+						this.usage.cost += u.cost?.total ?? 0;
+					}
+				}
+				this.changed();
+				break;
+			}
+			case "tool_execution_start":
+				this.toolCalls++;
+				this.activity = describeToolCall(rec.toolName, rec.args ?? {});
+				this.changed();
+				break;
+			case "agent_settled":
+				this.settled = true;
+				this.activity = "finishing";
+				// Ask for the session file, then let the child shut down (closeInput runs on the response).
+				this.send({ id: "orchestra-state", type: "get_state" });
+				this.killTimers.push(setTimeout(() => this.closeInput(), 3000));
+				this.changed();
+				break;
+			case "extension_ui_request":
+				this.handleUiRequest(rec);
+				break;
+		}
+	}
+
+	private handleUiRequest(rec: any) {
+		const dialog = rec.method === "select" || rec.method === "confirm" || rec.method === "input" || rec.method === "editor";
+		if (!dialog) return; // notify / status / widget: nothing to show
+		if (rec.method === "input" && rec.title === ASK_MARKER) {
+			let payload: Record<string, unknown> = {};
+			try {
+				payload = JSON.parse(rec.placeholder ?? "{}");
+			} catch {
+				payload = { question: String(rec.placeholder ?? "") };
+			}
+			this.question = {
+				reqId: String(rec.id),
+				question: String(payload.question ?? "(empty question)"),
+				context: typeof payload.context === "string" ? payload.context : undefined,
+				options: Array.isArray(payload.options) ? payload.options.map(String) : undefined,
+				from: String(payload.from ?? this.opts.crumb),
+				askedAt: Date.now(),
+			};
+			this.status = "waiting";
+			this.activity = `waiting for answer: ${oneLine(this.question.question, 60)}`;
+			this.changed();
+			return;
+		}
+		// Nobody can see this dialog: cancel it so the child keeps going.
+		this.notes.push(`auto-cancelled ${rec.method} dialog: ${oneLine(String(rec.title ?? ""), 80)}`);
+		this.send({ type: "extension_ui_response", id: rec.id, cancelled: true });
+	}
+
+	/** Deliver an answer to the pending question (undefined = no answer). */
+	answer(text: string | undefined): boolean {
+		if (!this.question || this.finished) return false;
+		const { reqId } = this.question;
+		this.question = undefined;
+		this.status = "running";
+		this.activity = "continuing after answer";
+		this.send(text === undefined ? { type: "extension_ui_response", id: reqId, cancelled: true } : { type: "extension_ui_response", id: reqId, value: text });
+		this.changed();
+		return true;
+	}
+
+	abort(message = "aborted", status: ChildStatus = "aborted") {
+		if (this.finished) return;
+		this.abortReason = { status, message };
+		if (!this.proc) {
+			if (this.status === "pending") this.finish(status, message);
+			return;
+		}
+		this.send({ type: "abort" });
+		this.closeInput();
+		this.killTimers.push(setTimeout(() => this.proc?.kill("SIGTERM"), 3000));
+		this.killTimers.push(setTimeout(() => this.proc?.kill("SIGKILL"), 9000));
+	}
+
+	private closeInput() {
+		const stdin = this.proc?.stdin;
+		if (stdin && !stdin.destroyed) stdin.end();
+	}
+
+	private cleanup() {
+		if (this.promptFile) {
+			try {
+				fs.rmSync(path.dirname(this.promptFile), { recursive: true, force: true });
+			} catch {
+				/* ignore */
+			}
+			this.promptFile = undefined;
+		}
+	}
+
+	private finish(status: ChildStatus, error?: string) {
+		if (this.finished) return;
+		for (const t of this.killTimers) clearTimeout(t);
+		this.killTimers = [];
+		const hadProcess = !!this.proc;
+		this.status = status;
+		if (error) this.error = error;
+		this.endedAt = Date.now();
+		this.activity = undefined;
+		this.question = undefined;
+		this.cleanup();
+		if (hadProcess) release();
+		this.changed();
+		this.resolveDone();
+	}
+}

@@ -1,0 +1,34 @@
+---
+name: rpi-research
+description: Research how part of a codebase works today - and optionally assess candidate approaches - using parallel read-only subagents, then write an evidence-based research document (path:line references). Use before planning a non-trivial change, or when asked to research, investigate, map or document code.
+---
+
+# RPI research
+
+First step of research -> plan -> implement. The output is a research document a planner can trust without re-reading the code. Bad research produces thousands of bad lines of code, so verify, cite, and keep facts apart from opinions.
+
+> Inside an active `/rpi` flow, follow the flow's stage card (`rpi_status`) instead; this skill is the standalone version.
+
+## Steps
+
+1. **Read what the user gave you, completely** (tickets, docs, files) before anything else.
+2. **Decompose.** Write down (in the doc's "Questions" section later):
+   - objective questions about how the relevant system works *today* - what exists, where, how components interact, how data flows, how it is built and tested. Do not leak the intended change into the questions ("how does X work", never "how should we do Y");
+   - if the user wants approaches evaluated: 2-4 genuinely different candidate ideas, including the smallest change that could work.
+3. **Fan out with `subagent`** in one call (2-6 tasks, grouped by area, all read-only `owns: []` unless they write a doc):
+   - `scout` - where things live and how they connect;
+   - `rpi-researcher` - deep dive on one idea or one area; give it an output file it owns, e.g. `<dir>/idea-1-<slug>.md`;
+   - `data-flow-tracer` - when the question is how data moves.
+   Briefs are self-contained: question, directories to focus on, what to return, "facts with path:line".
+4. **Synthesize.** Connect the reports; prefer live code over comments/docs; note contradictions.
+5. **Verify.** Open the cited `path:line` for the claims your conclusions depend on most. Do at most one extra subagent pass for open questions; leave what is still unknown under Open questions.
+6. **Write the document** with [references/research-template.md](references/research-template.md) to `thoughts/research/YYYY-MM-DD-<slug>.md` (the directory is `artifactsDir` from `~/.pi/agent/orchestra.json`; default `thoughts`). Get metadata with `git rev-parse --short HEAD` and `git branch --show-current`.
+7. **Present** a short summary: the answer in a few lines, the key locations, the ideas' assessment (if any), open questions, and the document path. Offer the next step: `/skill:rpi-plan <document>`.
+
+## Rules
+
+- Document what IS. Opinions, recommendations and risks go only into the "Assessment" part, clearly separated.
+- Every factual claim has a `path:line` reference.
+- Do not conclude that something does not exist after one search - try synonyms, call sites, config, tests, build files.
+- Keep your own context lean: subagents read and search, you synthesize.
+- Follow-up questions: update the same document in place (and its `last_updated`), do not start a new one.

@@ -1,0 +1,354 @@
+# pi (pi.dev)
+
+Config: [`pi/`](../pi). Installed by [`install.sh`](../install.sh):
+
+| Repo | Installed as | What |
+|---|---|---|
+| `pi/settings.json` | `~/.pi/agent/settings.json` (symlink) | default model, `packages`: this repo's `pi/` + `npm:pi-vim` |
+| `pi/` (a pi package) | listed in settings as `~/Shop/config/pi`, loaded in place (not copied) | the **orchestra** and **terminal-keys** extensions + 7 skills |
+| `pi/keybindings.json` | `~/.pi/agent/keybindings.json` (symlink) | Ctrl+h/j/k/l movement and friends |
+| `pi/orchestra.json` | `~/.pi/agent/orchestra.json` (symlink) | model + thinking level per agent role |
+| (npm) `pi-vim` | installed by pi into `~/.pi/agent/npm/` | vim modes in the prompt editor |
+| `pi/agents/*.md` | used by the extension | subagent roles and their prompts |
+
+After editing anything here: `/reload` inside pi. Everything else in `~/.pi/agent/` is machine-local and not in the repo: `auth.json` (logins), `sessions/`, `npm/`, `models-store.json`.
+
+The links work both ways. When pi saves a setting (`/settings`, picking a default model, the changelog version after an update) or `/orchestra` saves a model choice, the repo file changes too. `git diff` shows it; commit it or `git checkout` it.
+
+The package path `~/Shop/config/pi` assumes the repo lives at `~/Shop/config`. Elsewhere, edit `packages` in `pi/settings.json` (`install.sh` warns about it).
+
+> **Cost:** with Anthropic subscription auth, pi (a third-party harness) is billed per token. Every subagent is a full model session. Parallel research, reviews and overnight flows multiply that. That is why the bulk roles (scouting, implementing) run on DeepSeek V4.1 Flash ($0.30 / $1.20 per million tokens in/out) and only research review and planning use Opus. Change it with `/orchestra`.
+
+---
+
+## 1. Editing prompts like in nvim
+
+### pi-vim (modes)
+
+The prompt starts in **INSERT** (label bottom-right of the editor). `Esc` → **NORMAL**.
+
+| Keys (NORMAL) | Action |
+|---|---|
+| `i` `a` `I` `A` | Insert before / after cursor, at line start / end |
+| `o` / `O` | Open a new line below / above (and insert) |
+| `h` `j` `k` `l`, `w` `b` `e`, `0` `^` `$`, `gg` `G`, `f`/`t`, `%`, `{` `}` | Motions (counts work: `3w`, `25G`) |
+| `x`, `dd`, `dw`, `D`, `cc`, `cw`, `C`, `ciw`, `ci"`, `di(`, `yy`, `yiw`, `p` `P`, `J`, `r` | Edit with operators and text objects |
+| `v` / `V` | Visual / visual-line selection, then `d` `c` `y` |
+| `u` / `Ctrl+R` | Undo / redo (one change at a time, like vim) |
+| `.` | Repeat the last change |
+| `k` on the first line / `j` on the last | Previous / next prompt from history |
+| `:` | Ex line: `:tree`, `:model opus`, `:!git status` (runs a shell command, your draft is kept), `:q` |
+| `ZZ` / `ZQ` | Quit pi (only if the prompt is empty) / quit anyway |
+
+Two keys behave like pi, not like vim:
+- **`Esc` in NORMAL aborts the running agent** (pi's interrupt). From INSERT that means `Esc Esc`.
+- **`Enter` in NORMAL submits** the prompt.
+
+Yanks and deletes also go to the system clipboard. Full reference: `~/.pi/agent/npm/node_modules/pi-vim/README.md`.
+
+### Custom keys (`pi/keybindings.json`)
+
+| Keys | Action | pi default it replaces |
+|---|---|---|
+| `Ctrl+H` `Ctrl+J` `Ctrl+K` `Ctrl+L` | Move cursor left / down / up / right (INSERT too); up/down also in menus and lists | `Ctrl+J` newline, `Ctrl+K` delete to end, `Ctrl+L` model picker |
+| `Shift+Enter` | New line (kitty; not in the Fedora terminal, see below) | (was also `Ctrl+J`) |
+| `\` then `Enter` | New line (works in every terminal) | built in |
+| `Alt+K` | Delete to end of line | `Ctrl+K` |
+| `Alt+M` | Model picker | `Ctrl+L` |
+
+New line, all options: `Shift+Enter` (kitty), `\`+`Enter`, `o`/`O` in NORMAL, `Alt+O` in INSERT (pi-vim).
+
+### Terminals: kitty vs. the Fedora terminal (Ptyxis)
+
+A terminal turns key presses into bytes. Old-style terminals send ASCII control codes, and several keys share one code:
+
+| Key | kitty (kitty keyboard protocol) | Ptyxis / GNOME Terminal (VTE, legacy codes) |
+|---|---|---|
+| `Ctrl+H` | its own code `ESC[104;5u` | `0x08` = the code for Backspace |
+| `Ctrl+J` | its own code `ESC[106;5u` | `0x0A` = line feed, the code for "new line" |
+| `Shift+Enter` | its own code `ESC[13;2u` | `0x0D` = exactly the same as `Enter` |
+| `Backspace` / `Enter` | own codes | `0x7F` / `0x0D` |
+
+So in Ptyxis, pi sees Ctrl+H as Backspace and Ctrl+J as "new line". NORMAL mode is not affected: there pi-vim reads every key itself. INSERT mode uses pi's own key handling.
+
+`pi/extensions/terminal-keys.ts` fixes Ctrl+H and Ctrl+J. In those terminals Backspace sends `0x7F` and Enter sends `0x0D`, so a lone `0x08` or `0x0A` can only be Ctrl+H or Ctrl+J. The extension rewrites them into the kitty codes before pi reads them. It does nothing in kitty, and pasted text is not affected. Side effect: Ctrl+Backspace, which VTE also sends as `0x08`, now moves left too; delete a word with `Ctrl+W` or `Alt+Backspace` instead. Disable it with `PI_LEGACY_CTRL_KEYS=0`.
+
+**Shift+Enter cannot be fixed in Ptyxis**: it sends exactly the same byte as Enter, and tmux can't tell them apart either. Use `\`+`Enter`, `Alt+O` or `o`, or use kitty (everything works there, also through tmux).
+
+### Other pi keys worth knowing
+
+| Keys | Action |
+|---|---|
+| `Enter` / `Alt+Enter` | Send / queue a follow-up while pi is working |
+| `Esc` | Stop the agent (from INSERT: `Esc Esc`) |
+| `Ctrl+G` | Edit the prompt in **nvim** (`$VISUAL` from the bashrc) |
+| `Shift+Tab` | Cycle thinking level |
+| `Ctrl+P` / `Alt+M` | Cycle models / pick a model |
+| `Ctrl+O` | Expand / collapse tool output (subagent reports!) |
+| `Ctrl+T` | Expand / collapse thinking |
+| `Ctrl+C` / `Ctrl+D` | Clear the editor (twice: quit) / quit when empty |
+| `/hotkeys` | All active keys |
+
+---
+
+## 2. Subagents - the orchestra extension
+
+pi has no built-in subagents; `pi/extensions/orchestra` adds them. Each subagent is a separate `pi` process with a fresh context and its own model and thinking level. It returns only its final report, which keeps the parent's context small.
+
+### Tools the model gets
+
+| Tool | What it does |
+|---|---|
+| `subagent` | Run one or more tasks (several = parallel). Returns all reports when every task is done, or **early** when a subagent asks a question. |
+| `subagent_continue` | Answer pending questions (by id, e.g. `b2.q1`) and keep waiting; also re-attach to or cancel a batch. |
+| `ask_parent` | Ask the agent one level up. At the top level it asks **you** (human mode) or tells the agent to decide and record it (auto mode). |
+| `rpi_*` | The RPI flow rails (only active while a flow runs; see below). |
+| `ralph_loop` | Run a Ralph loop (see below). |
+
+### Roles (`pi/agents/*.md`)
+
+| Role | Purpose | Edits files? | Default model (`orchestra.json`) |
+|---|---|---|---|
+| `scout` | fast read-only recon, returns a compact map | no | deepseek-flash · low |
+| `worker` | general implementer | yes | deepseek-flash · high |
+| `reviewer` | read-only code review | no | sonnet · high |
+| `data-flow-tracer` | traces one data path, hop table | its own file | deepseek-flash · high |
+| `ralph` | one Ralph iteration (may delegate) | yes | deepseek-flash · high |
+| `rpi-researcher` | researches ONE idea, writes a research doc (may delegate to scouts) | its doc | deepseek-flash · high |
+| `rpi-research-reviewer` | verifies research, compares ideas | its review | **opus** · high |
+| `rpi-planner` | phased plan with parallel work packages (may delegate) | plan.md | **opus** · high |
+| `rpi-plan-reviewer` | checks plan correctness and orthogonality | its review | **opus** · high |
+| `rpi-implementer` | implements one work package | owned files | deepseek-flash · high |
+| `rpi-implement-reviewer` | runs a phase's checks, reviews its diff | its review | sonnet · high |
+| any other role (your own) | | | `defaults`: deepseek-flash · high |
+
+The split: Opus where mistakes are most expensive (research review, planning, plan review); cheap DeepSeek Flash for volume (scouting, researching, implementing); Sonnet for the code reviews. deepseek-flash supports the thinking levels off, low, high and max (pi rounds others up); `/orchestra` only offers the levels of the model you picked.
+
+Add or override a role: create `~/.pi/agent/agents/<name>.md` (same format; same name replaces the built-in), or `.pi/agents/<name>.md` in a trusted project.
+
+### Questions climb the tree
+
+```mermaid
+sequenceDiagram
+    participant U as You
+    participant M as Main agent
+    participant R as rpi-researcher
+    participant S as scout
+    M->>R: subagent (task)
+    R->>S: subagent (task)
+    S->>R: ask_parent "which codename?"
+    Note over R: R's subagent call returns early with the question
+    R->>M: ask_parent (R cannot answer)
+    Note over M: M's subagent call returns early with the question
+    M->>U: ask_parent (human mode only, auto mode decides)
+    U-->>M: answer
+    M-->>R: subagent_continue (answer)
+    R-->>S: subagent_continue (answer)
+    S-->>R: final report
+    R-->>M: final report
+```
+
+Other subagents keep working while one waits. If no answer comes (20 min in auto mode, 4 h in human mode), the subagent takes the most conservative option and lists it under "Assumptions".
+
+### Parallel work: file ownership
+
+- Every file-editing task in a parallel call must declare `owns` (paths/globs it may modify), and the lists must be disjoint. The tool **refuses** overlapping lists before starting anything.
+- Inside the subagent, `edit`/`write` outside its owned paths are **blocked**.
+- After the batch, a git check lists changed files that no task owned (e.g. changed through bash, or build artifacts that are not gitignored).
+- `owns` is relative to the task's own `cwd` (absolute paths work too), so tasks in other folders or repos are checked correctly.
+- Read-only roles (`scout`, `reviewer`, `data-flow-tracer` with `owns: []`) parallelize freely.
+
+### Models and thinking
+
+Precedence: your role entry in `orchestra.json` > the orchestrator's choice for a task > the agent file > your `defaults` > inherited from the parent.
+
+- `/orchestra` - menu: pick any role, then a model and a thinking level (saved to `~/.pi/agent/orchestra.json`, which is this repo's file).
+- `/orchestra show` - current table.
+- `/orchestra project` - per-project overrides in `.pi/orchestra.json` (trusted projects).
+- `orchestrator` = the main session's model/thinking while an `/rpi` flow runs.
+
+A model that is not available falls back to the parent's model (noted in the result).
+
+### Where things go
+
+- Subagent session files: `~/.pi/agent/orchestra/sessions/<day or run>/` - open one with `pi --session <file>` to see exactly what a subagent did. Delete old ones whenever you like.
+- Full reports of subagents in an RPI flow: `<run>/agents/`.
+- `Ctrl+O` on a subagent result shows every report rendered as markdown.
+
+---
+
+## 3. Skills
+
+Skills load when the task matches; force one with `/skill:<name> <request>`.
+
+| Skill | Use it for | Output |
+|---|---|---|
+| `rpi-research` | understand how code works today (+ assess candidate approaches) with parallel scouts/researchers | `thoughts/research/<date>-<slug>.md` |
+| `rpi-plan` | phased plan, orthogonal work packages with file ownership, success criteria; interactive | `thoughts/plans/<date>-<slug>.md` |
+| `rpi-implement` | execute a plan phase by phase with parallel implementers, verify, review, record progress | code + updated plan |
+| `rpi-flow` | the whole flow, orchestrated - start it with `/rpi` (not by itself) | `thoughts/rpi/<run>/` |
+| `parallel-orchestration` | split any big task into orthogonal waves with disjoint ownership, then dispatch and integrate | - |
+| `data-flow-analysis` | trace how data moves (functions, alternative paths, shape changes) with Mermaid diagrams | `thoughts/dataflow/<date>-<subject>.md` (+ HTML) |
+| `ralph-loop` | set up and run a Ralph loop | `thoughts/ralph/<run>/` |
+
+`thoughts/` is the `artifactsDir` in `orchestra.json`. Commit it if you want the research and plans as team documentation; otherwise add it to the project's `.gitignore`.
+
+---
+
+## 4. RPI flow (`/rpi`)
+
+Research → plan → implement, after [ACE-FCA](https://github.com/humanlayer/advanced-context-engineering-for-coding-agents/blob/main/ace-fca.md): the main session is the **orchestrator**, subagents do the heavy reading and writing, everything durable lives in files, and review effort goes where it has the most leverage (research and plan).
+
+### Commands
+
+| Command | Does |
+|---|---|
+| `/rpi <task>` | Start a flow; asks for the mode |
+| `/rpi human <task>` / `/rpi auto <task>` | Start in that mode |
+| `/rpi status` | Stage, phase, budgets, next steps |
+| `/rpi mode auto` / `/rpi mode human` | Switch mode mid-flow (e.g. going to bed) |
+| `/rpi resume [id]` | Continue an unfinished flow (after a restart, crash, or `/new`) |
+| `/rpi list` | Runs in this project |
+| `/rpi abort` / `/rpi detach` | Stop the flow / stop showing it (stays resumable) |
+
+A widget above the editor shows the stages, the current one and its review budget.
+
+### The flow
+
+```mermaid
+flowchart TD
+    A(task) --> B[research]
+    B --> C["researcher: idea 1"] & D["researcher: idea 2"] & E["researcher: idea m"]
+    C & D & E --> F{research review}
+    F -->|update needed| B
+    F -->|pick the best idea, with reasoning| G{idea check}
+    G -->|idea update needed| F
+    G -->|gate: research| H[plan]
+    H --> I{plan review}
+    I -->|update needed| H
+    I -->|gate: plan| J[implement phase k]
+    J --> K[implementer WP 1] & L[implementer WP 2] & M[implementer WP n]
+    K & L & M --> N{implement review}
+    N -->|changes| J
+    N -->|pass, next phase| J
+    N -.->|replan| H
+    N -->|pass, last phase| O{"final review / gate: final"}
+    O -->|feedback| B & H & J
+    O --> P(done)
+```
+
+The `rpi_*` tools only allow these edges. Each transition hands the orchestrator the instructions for the next stage (`pi/skills/rpi-flow/references/stages.md`).
+
+### Modes
+
+| | human | auto (overnight) |
+|---|---|---|
+| After research / plan / at the end | a review dialog: approve, revise with feedback, send back, switch to auto, stop | passes automatically after the orchestrator's self-review checklist |
+| Questions nobody below can answer | asked to you | the orchestrator decides and records it in `decisions.md` |
+| The model stops early | it waits for you | it is nudged to continue (up to 3 times) |
+
+Loops you ask for at a gate do not count against budgets.
+
+### Review budgets
+
+The orchestrator sizes the task and sets the max number of review loops per gate (research review, idea check, plan review, implement review per phase, final review), with a reason; it can raise them later with a reason, never above `budgetCeiling` (6). A refused loop forces a decision instead of an endless cycle.
+
+### Run directory (`thoughts/rpi/<run-id>/`)
+
+| File | Contents |
+|---|---|
+| `task.md` | the task |
+| `research/00-questions.md`, `idea-<n>-*.md` | research questions, one doc per idea |
+| `decision.md` | chosen idea and why it beats the others |
+| `plan.md`, `progress.md` | the plan (phases, work packages, criteria), what was done |
+| `reviews/` | every review (research, idea check, plan, each phase, final) |
+| `summary.md` | the final summary |
+| `decisions.md` | every decision, assumption, risk and your gate feedback |
+| `log.md` | timeline of transitions, budgets, gates |
+| `agents/` | full reports of all subagents |
+| `state.json` | the flow state (resume uses it) |
+
+Code changes: branch `rpi/<run-id>` (if nothing outside `thoughts/` was uncommitted), one commit per phase, never pushed.
+
+### Overnight recipe
+
+```bash
+dev ~/Projects/app        # tmux workspace: nvim + pi
+# in pi:  /orchestra      # check the models (cost!)
+# in pi:  /rpi auto <detailed task, incl. how to verify>
+# Ctrl+/ then d           # detach; pi keeps running in tmux
+```
+
+In the morning: `dev ~/Projects/app`, then read `summary.md` and `decisions.md`, `git log --oneline rpi/<run-id>`, `git diff main...rpi/<run-id>`. Bad direction? Send feedback with `/rpi resume` and `/rpi mode human`, or throw the branch away.
+
+### Improvements over the original diagram
+
+- **Research questions + candidate ideas** written before researching; facts kept apart from opinions, and every claim cited `path:line`.
+- **Replan edge** (implement review → plan) when implementation proves the plan wrong; otherwise that was only reachable after all phases passed.
+- **Orthogonality is enforced**, not just requested: disjoint `owns`, blocked edits, a git check after every parallel batch.
+- **Budgets with a ceiling**; human-requested loops are free.
+- **Durable state** (`state.json`, artifacts) so flows survive compaction, crashes and restarts (`/rpi resume`), plus a state summary injected into every prompt.
+- **Auditability for auto mode**: `decisions.md`, `log.md`, full subagent reports and session files, per-phase commits on a branch.
+- **Mode switch mid-flow** and a "switch to auto" option at every gate.
+
+---
+
+## 5. Ralph loop
+
+Same prompt, fresh context, one item per iteration, until done ([details](../pi/skills/ralph-loop/SKILL.md)). Ask pi: *"set up a ralph loop for …"* (or `/skill:ralph-loop`). It writes `specs/`, `AGENT.md`, `PROMPT_plan.md`, `PROMPT.md` and generates `IMPLEMENTATION_PLAN.md` with you.
+
+| Run it | How |
+|---|---|
+| inside pi | the agent calls `ralph_loop` (progress shows live; Esc stops) |
+| in tmux, overnight | `~/Shop/config/pi/skills/ralph-loop/scripts/ralph.sh -n 40` from the project root |
+| stop after the current iteration | `touch thoughts/ralph/STOP` |
+
+Logs: `thoughts/ralph/<run>/iter-NNN.md`, `log.md`. Ralph commits every iteration, so run it on a branch.
+
+---
+
+## 6. Data-flow analysis
+
+Ask *"how does X flow from A to B?"* or `/skill:data-flow-analysis <subject>`. The report has a hop table (function, `path:line`, shape in → out, how it is passed, transformation, conditions), alternative paths, and diagrams: data-flow flowchart, call-stack sequence diagram, shape-evolution class diagram (+ lifecycle / ER when useful). pi draws Mermaid right in the terminal.
+
+```bash
+S=~/Shop/config/pi/skills/data-flow-analysis/scripts
+node $S/check-mermaid.mjs report.md --show   # validate (same renderer as pi) + lint for mermaid.js pitfalls
+node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the browser
+```
+
+---
+
+## 7. `orchestra.json` reference
+
+| Key | Default | Meaning |
+|---|---|---|
+| `orchestrator` | `{thinking: high}` | model/thinking of the main session during `/rpi` |
+| `defaults` | `{}` | fallback for roles without an entry |
+| `roles.<name>` | see table above | `{model: "provider/id", thinking: "off…max"}` |
+| `defaultMode` | `human` | mode preselected by `/rpi <task>` |
+| `maxConcurrency` | 4 | subagents running at once (per pi process) |
+| `maxParallelTasks` | 8 | tasks per `subagent` call |
+| `maxDepth` | 2 | main → subagent → sub-subagent |
+| `questionTimeoutMinutes` | `{auto: 20, human: 240}` | how long a subagent waits for an answer |
+| `taskTimeoutMinutes` | 90 | kill a subagent after this (0 = never) |
+| `artifactsDir` | `thoughts` | where research/plans/runs go (per project) |
+| `persistSubagentSessions` | true | keep subagent session files |
+| `budgets` / `budgetCeiling` | 2,1,2,2,2 / 6 | starting review budgets / hard max |
+| `autoNudges` | 3 | nudges for a stalled auto flow |
+| `ralph` | 25 iterations, `<promise>COMPLETE</promise>`, 3 failures | Ralph defaults |
+
+---
+
+## 8. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Changed a skill, agent, keybinding or the extension | `/reload` |
+| A subagent "model not available" | the role's model has no credentials: `/orchestra` → pick another, or `/login` |
+| `Shift+Enter` sends the prompt | Ptyxis/GNOME Terminal can't send it (see [Terminals](#terminals-kitty-vs-the-fedora-terminal-ptyxis)): use `\`+`Enter` or kitty. In kitty + tmux: restart the tmux server once (`tmux kill-server`) |
+| `Ctrl+H` deletes / `Ctrl+J` sends or breaks the line | the terminal-keys extension is not loaded: `/reload`, check `pi list` |
+| Flow stopped in auto mode | `/rpi status`, then `/rpi resume` |
+| A batch seems stuck | a subagent is waiting for an answer: the model must call `subagent_continue`; or ask pi to cancel the batch |
+| Disk use | delete `~/.pi/agent/orchestra/sessions/*` and old `thoughts/` runs |
+| Check what is loaded | `pi list`, `/hotkeys`, startup listing (`pi --verbose`) |

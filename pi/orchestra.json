@@ -1,0 +1,30 @@
+{
+  "$comment": "Model + thinking per agent role for the orchestra extension. Change with /orchestra inside pi or edit here. defaults = roles without an entry (e.g. your own .pi/agents roles); a missing model/thinking = inherit from the parent agent. deepseek-flash thinking levels: off, low, high, max. Docs: docs/pi.md",
+  "orchestrator": {"thinking": "high"},
+  "defaults": {"model": "deepseek/deepseek-flash", "thinking": "high"},
+  "roles": {
+    "scout":                  {"model": "deepseek/deepseek-flash", "thinking": "low"},
+    "worker":                 {"model": "deepseek/deepseek-flash", "thinking": "high"},
+    "reviewer":               {"model": "anthropic/claude-sonnet-5-5", "thinking": "high"},
+    "data-flow-tracer":       {"model": "deepseek/deepseek-flash", "thinking": "high"},
+    "ralph":                  {"model": "deepseek/deepseek-flash", "thinking": "high"},
+    "rpi-researcher":         {"model": "deepseek/deepseek-flash", "thinking": "high"},
+    "rpi-research-reviewer":  {"model": "anthropic/claude-opus-5-5", "thinking": "high"},
+    "rpi-planner":            {"model": "anthropic/claude-opus-5-5", "thinking": "high"},
+    "rpi-plan-reviewer":      {"model": "anthropic/claude-opus-5-5", "thinking": "high"},
+    "rpi-implementer":        {"model": "deepseek/deepseek-flash", "thinking": "high"},
+    "rpi-implement-reviewer": {"model": "anthropic/claude-sonnet-5-5", "thinking": "high"}
+  },
+  "defaultMode": "human",
+  "maxConcurrency": 4,
+  "maxParallelTasks": 8,
+  "maxDepth": 2,
+  "questionTimeoutMinutes": {"auto": 20, "human": 240},
+  "taskTimeoutMinutes": 90,
+  "artifactsDir": "thoughts",
+  "persistSubagentSessions": true,
+  "budgets": {"research_review": 2, "idea_check": 1, "plan_review": 2, "implement_review": 2, "final_review": 2},
+  "budgetCeiling": 6,
+  "autoNudges": 3,
+  "ralph": {"maxIterations": 25, "completionMarker": "<promise>COMPLETE</promise>", "maxConsecutiveFailures": 3}
+}

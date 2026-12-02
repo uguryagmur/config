@@ -1,0 +1,705 @@
+/**
+ * rpi-flow: research -> plan -> implement, orchestrated by the main session.
+ *
+ * The model is the orchestrator; this module is the rail it runs on. It
+ *   - enforces the transitions of the flow diagram (see skills/rpi-flow/SKILL.md),
+ *   - counts review loops against budgets the orchestrator sets (with a hard ceiling),
+ *   - runs the human review gates (or passes them in fully-automated mode),
+ *   - keeps all state on disk (<artifacts>/rpi/<run>/state.json) so a flow survives
+ *     compaction, crashes and restarts, and shows progress in a widget.
+ */
+import * as fs from "node:fs";
+import * as path from "node:path";
+import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { StringEnum } from "@earendil-works/pi-ai";
+import { Text } from "@earendil-works/pi-tui";
+import { Type } from "typebox";
+import { type Gate, GATES, loadConfig, type OrchestraConfig } from "./config.ts";
+import { type Mode, oneLine, packageRoot, slugify, timestampId } from "./shared.ts";
+
+export type Stage =
+	| "research"
+	| "research_review"
+	| "idea_check"
+	| "plan"
+	| "plan_review"
+	| "implement"
+	| "implement_review"
+	| "final_review"
+	| "done";
+
+export const STAGES: Stage[] = ["research", "research_review", "idea_check", "plan", "plan_review", "implement", "implement_review", "final_review", "done"];
+const STAGE_LABEL: Record<Stage, string> = {
+	research: "research",
+	research_review: "research review",
+	idea_check: "idea check",
+	plan: "plan",
+	plan_review: "plan review",
+	implement: "implement",
+	implement_review: "implement review",
+	final_review: "final review",
+	done: "done",
+};
+
+const EDGES: Record<Stage, Stage[]> = {
+	research: ["research_review"],
+	research_review: ["research", "idea_check"],
+	idea_check: ["research_review", "plan"],
+	plan: ["plan_review"],
+	plan_review: ["plan", "implement"],
+	implement: ["implement_review"],
+	implement_review: ["implement", "final_review", "plan"], // plan = replan when implementation proves the plan wrong
+	final_review: ["research", "plan", "implement", "done"],
+	done: [],
+};
+
+/** The review stage that owns each loop budget. */
+const STAGE_GATE: Partial<Record<Stage, Gate>> = {
+	research_review: "research_review",
+	idea_check: "idea_check",
+	plan_review: "plan_review",
+	implement_review: "implement_review",
+	final_review: "final_review",
+};
+
+type GateName = "research" | "plan" | "final";
+const GATE_STAGE: Record<GateName, Stage> = { research: "idea_check", plan: "plan_review", final: "final_review" };
+
+interface Approval {
+	decision: string;
+	feedback?: string;
+	by: "user" | "auto";
+	at: string;
+}
+
+export interface RpiState {
+	version: 1;
+	id: string;
+	task: string;
+	mode: Mode;
+	status: "active" | "done" | "aborted";
+	stage: Stage;
+	runDir: string;
+	cwd: string;
+	createdAt: string;
+	updatedAt: string;
+	budgets: Record<Gate, number>;
+	used: Record<Gate, number>;
+	phaseReworks: Record<string, number>;
+	phases: { name: string; goal: string }[];
+	phase: number;
+	idea?: { title: string; reasoning: string };
+	approvals: Partial<Record<GateName, Approval>>;
+	/** Set when the human sends work back; the matching transition does not use a budget. */
+	humanRequest?: { gate: GateName; decision: string; feedback?: string; at: string };
+	history: { at: string; from: Stage; to: Stage; reason: string; phase?: number }[];
+	nudges: number;
+}
+
+export const RPI_TOOLS = ["rpi_status", "rpi_transition", "rpi_gate", "rpi_config", "rpi_record"];
+
+const now = () => new Date().toISOString();
+
+// ── persistence ──────────────────────────────────────────────────────────────
+
+export function rpiRoot(cwd: string, config: OrchestraConfig): string {
+	return path.resolve(cwd, config.artifactsDir, "rpi");
+}
+
+export function saveState(state: RpiState) {
+	state.updatedAt = now();
+	fs.mkdirSync(state.runDir, { recursive: true });
+	fs.writeFileSync(path.join(state.runDir, "state.json"), `${JSON.stringify(state, null, 2)}\n`, "utf8");
+}
+
+export function loadState(runDir: string): RpiState | undefined {
+	try {
+		const state = JSON.parse(fs.readFileSync(path.join(runDir, "state.json"), "utf8")) as RpiState;
+		return state?.version === 1 ? state : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function log(state: RpiState, line: string) {
+	const stamp = new Date().toLocaleString("sv-SE").slice(0, 16);
+	fs.appendFileSync(path.join(state.runDir, "log.md"), `- ${stamp} ${line}\n`, "utf8");
+}
+
+export function createRun(cwd: string, config: OrchestraConfig, task: string, mode: Mode): RpiState {
+	const id = `${timestampId()}-${slugify(task, 32)}`;
+	const runDir = path.join(rpiRoot(cwd, config), id);
+	for (const sub of ["research", "reviews", "agents"]) fs.mkdirSync(path.join(runDir, sub), { recursive: true });
+	const state: RpiState = {
+		version: 1,
+		id,
+		task,
+		mode,
+		status: "active",
+		stage: "research",
+		runDir,
+		cwd,
+		createdAt: now(),
+		updatedAt: now(),
+		budgets: { ...config.budgets },
+		used: Object.fromEntries(GATES.map((g) => [g, 0])) as Record<Gate, number>,
+		phaseReworks: {},
+		phases: [],
+		phase: 0,
+		approvals: {},
+		history: [],
+		nudges: 0,
+	};
+	fs.writeFileSync(path.join(runDir, "task.md"), `# Task\n\n${task}\n\n- Run: ${id}\n- Mode: ${mode}\n- Started: ${state.createdAt}\n`, "utf8");
+	fs.writeFileSync(path.join(runDir, "log.md"), `# RPI flow log: ${id}\n\n`, "utf8");
+	fs.writeFileSync(path.join(runDir, "decisions.md"), `# Decisions, assumptions and risks: ${id}\n\n`, "utf8");
+	saveState(state);
+	log(state, `started in **${mode}** mode`);
+	return state;
+}
+
+export function listRuns(cwd: string, config: OrchestraConfig): RpiState[] {
+	const root = rpiRoot(cwd, config);
+	let dirs: string[] = [];
+	try {
+		dirs = fs.readdirSync(root);
+	} catch {
+		return [];
+	}
+	return dirs
+		.map((d) => loadState(path.join(root, d)))
+		.filter((s): s is RpiState => !!s)
+		.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+// ── stage cards (skills/rpi-flow/references/stages.md) ───────────────────────
+
+function stageCard(stage: Stage): string {
+	try {
+		const text = fs.readFileSync(path.join(packageRoot(), "skills", "rpi-flow", "references", "stages.md"), "utf8");
+		const match = text.split(/^## /m).find((section) => section.startsWith(`${stage}\n`) || section.startsWith(`${stage} `));
+		return match ? `## ${match.trim()}` : `(no stage card for ${stage})`;
+	} catch {
+		return "(stage cards not found: skills/rpi-flow/references/stages.md)";
+	}
+}
+
+// ── summaries ────────────────────────────────────────────────────────────────
+
+function loopGate(from: Stage, to: Stage, verdict?: string): Gate | undefined {
+	if (from === "research_review" && to === "research") return "research_review";
+	if (from === "idea_check" && to === "research_review") return "idea_check";
+	if (from === "plan_review" && to === "plan") return "plan_review";
+	if (from === "implement_review" && to === "implement" && verdict !== "pass") return "implement_review";
+	if (from === "implement_review" && to === "plan") return "plan_review";
+	if (from === "final_review" && to !== "done") return "final_review";
+	return undefined;
+}
+
+function used(state: RpiState, gate: Gate): number {
+	return gate === "implement_review" ? (state.phaseReworks[String(state.phase)] ?? 0) : state.used[gate];
+}
+
+function budgetsLine(state: RpiState): string {
+	return GATES.map((g) => `${g} ${used(state, g)}/${state.budgets[g]}${g === "implement_review" ? " (per phase)" : ""}`).join(", ");
+}
+
+export function summary(state: RpiState): string {
+	const rel = path.relative(state.cwd, state.runDir) || state.runDir;
+	const lines = [
+		`RPI run ${state.id} - ${state.status}, ${state.mode} mode, stage: ${state.stage}${state.phase ? ` (phase ${state.phase}/${state.phases.length})` : ""}`,
+		`Run dir: ${rel}  (task.md, state.json, log.md, decisions.md, research/, plan.md, reviews/, agents/)`,
+		`Task: ${oneLine(state.task, 300)}`,
+	];
+	if (state.idea) lines.push(`Chosen idea: ${state.idea.title}`);
+	if (state.phases.length) lines.push(`Phases: ${state.phases.map((p, i) => `${i + 1}. ${p.name}${i + 1 < state.phase || state.stage === "final_review" || state.stage === "done" ? " ✓" : i + 1 === state.phase ? " ●" : ""}`).join("  ")}`);
+	lines.push(`Review budgets used: ${budgetsLine(state)}`);
+	const approvals = (Object.keys(state.approvals) as GateName[]).map((g) => `${g}: ${state.approvals[g]!.decision} (${state.approvals[g]!.by})`);
+	if (approvals.length) lines.push(`Gates passed: ${approvals.join(", ")}`);
+	if (state.humanRequest) lines.push(`Pending human request: ${state.humanRequest.decision}${state.humanRequest.feedback ? ` - "${oneLine(state.humanRequest.feedback, 200)}"` : ""}`);
+	return lines.join("\n");
+}
+
+function nextMoves(state: RpiState): string {
+	const moves = EDGES[state.stage].map((to) => {
+		const gate = loopGate(state.stage, to);
+		const notes: string[] = [];
+		if (gate) notes.push(`review loop, ${used(state, gate)}/${state.budgets[gate]} used`);
+		if (state.stage === "research_review" && to === "idea_check") notes.push("needs idea_title + idea_reasoning");
+		if (state.stage === "idea_check" && to === "plan" && state.mode === "human") notes.push("needs rpi_gate research approved");
+		if (state.stage === "plan_review" && to === "implement") notes.push(`needs phases (rpi_config set_phases)${state.mode === "human" ? " + rpi_gate plan approved" : ""}`);
+		if (state.stage === "implement_review" && to === "implement") notes.push('verdict "changes" = rework this phase, "pass" = next phase');
+		if (state.stage === "implement_review" && to === "final_review") notes.push('verdict "pass" on the last phase');
+		if (state.stage === "implement_review" && to === "plan") notes.push("replan: only when implementation proved the plan wrong");
+		if (state.stage === "final_review" && to === "done") notes.push(state.mode === "human" ? "needs rpi_gate final accepted" : "reason = acceptance summary");
+		return `${to}${notes.length ? ` (${notes.join("; ")})` : ""}`;
+	});
+	return moves.length ? `Next allowed: ${moves.join(" | ")}` : "The flow is finished.";
+}
+
+// ── widget ───────────────────────────────────────────────────────────────────
+
+export function renderWidget(ctx: ExtensionContext, state: RpiState | undefined, extra: string[]) {
+	if (!ctx.hasUI) return;
+	if (!state && !extra.length) {
+		ctx.ui.setWidget("orchestra", undefined);
+		return;
+	}
+	ctx.ui.setWidget("orchestra", (_tui, theme) => {
+		const lines: string[] = [];
+		if (state) {
+			const current = STAGES.indexOf(state.stage);
+			const parts = STAGES.map((stage, i) => {
+				let label = STAGE_LABEL[stage];
+				if (stage === "implement" && state.phases.length) label += ` ${Math.max(state.phase, 0)}/${state.phases.length}`;
+				const gate = STAGE_GATE[stage];
+				if (i === current && gate) label += ` (${used(state, gate)}/${state.budgets[gate]})`;
+				if (state.status !== "active") return theme.fg("dim", label);
+				if (i < current) return theme.fg("success", `${label} ✓`);
+				if (i === current) return theme.bold(theme.fg("accent", `● ${label}`));
+				return theme.fg("dim", label);
+			});
+			const head =
+				theme.fg(state.mode === "auto" ? "warning" : "accent", ` RPI ${state.mode === "auto" ? "AUTO" : "HUMAN"} `) +
+				theme.fg("muted", ` ${state.id}${state.status !== "active" ? ` (${state.status})` : ""}`);
+			lines.push(head, ` ${parts.join(theme.fg("dim", " › "))}`);
+		}
+		for (const e of extra) lines.push(theme.fg("warning", ` ${e}`));
+		return new Text(lines.join("\n"), 0, 0);
+	});
+}
+
+// ── tools & command ──────────────────────────────────────────────────────────
+
+export interface RpiHost {
+	get(): RpiState | undefined;
+	set(state: RpiState | undefined, ctx: ExtensionContext): void;
+	refresh(ctx: ExtensionContext): void;
+}
+
+const text = (t: string, details: Record<string, unknown> = {}, isError = false) => ({
+	content: [{ type: "text" as const, text: t }],
+	details,
+	isError,
+});
+
+export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
+	const requireRun = () => {
+		const state = host.get();
+		if (!state || state.status !== "active") return undefined;
+		return state;
+	};
+	const noRun = () => text("No active RPI flow. The user starts one with /rpi <task> (or /rpi resume).", {}, true);
+	const progressed = (state: RpiState, ctx: ExtensionContext) => {
+		state.nudges = 0;
+		saveState(state);
+		host.refresh(ctx);
+	};
+
+	pi.registerTool({
+		name: "rpi_status",
+		label: "RPI status",
+		defaultActive: false,
+		description: "Show the active RPI flow: stage, phase, budgets, gates, artifacts, the instructions for the current stage, and the allowed next transitions.",
+		promptSnippet: "Show the RPI flow state and the instructions for the current stage",
+		parameters: Type.Object({}),
+		async execute() {
+			const state = requireRun();
+			if (!state) return noRun();
+			return text(`${summary(state)}\n\n${stageCard(state.stage)}\n\n${nextMoves(state)}`, { stage: state.stage });
+		},
+	});
+
+	pi.registerTool({
+		name: "rpi_transition",
+		label: "RPI transition",
+		defaultActive: false,
+		description:
+			"Move the RPI flow to its next stage. Only the edges of the flow diagram are allowed; review loops consume budget. Returns the instructions for the new stage.",
+		promptSnippet: "Move the RPI flow to the next stage (validated against the flow diagram and budgets)",
+		promptGuidelines: [
+			"Call rpi_transition only after the current stage's exit criteria are met and its artifact is written; give a concrete reason.",
+		],
+		parameters: Type.Object({
+			to: StringEnum(STAGES as [string, ...string[]], { description: "Target stage" }),
+			reason: Type.String({ description: "Why: review verdict, what changed, acceptance summary for done" }),
+			verdict: Type.Optional(StringEnum(["pass", "changes"], { description: "For implement_review -> implement: pass = next phase, changes = rework" })),
+			idea_title: Type.Optional(Type.String({ description: "research_review -> idea_check: the chosen idea" })),
+			idea_reasoning: Type.Optional(Type.String({ description: "research_review -> idea_check: why it beats the alternatives" })),
+			phase: Type.Optional(Type.Number({ description: "final_review -> implement: phase to rework (default: last)" })),
+		}),
+		renderCall(args, theme) {
+			return new Text(theme.fg("toolTitle", theme.bold("rpi ")) + theme.fg("accent", `→ ${args.to}`) + theme.fg("dim", ` ${oneLine(args.reason ?? "", 80)}`), 0, 0);
+		},
+		async execute(_id, params, _signal, _onUpdate, ctx) {
+			const state = requireRun();
+			if (!state) return noRun();
+			const config = loadConfig(ctx.cwd, ctx.isProjectTrusted());
+			const from = state.stage;
+			const to = params.to as Stage;
+			const refuse = (why: string) => text(`✗ Cannot go ${from} → ${to}: ${why}\n\n${nextMoves(state)}`, { refused: true }, true);
+
+			if (!EDGES[from].includes(to)) return refuse("not an edge of the flow diagram.");
+			const human = state.humanRequest;
+			const humanDriven =
+				!!human &&
+				((human.decision === "revise" && to !== "done" && STAGES.indexOf(to) < STAGES.indexOf(from)) ||
+					(human.decision === "back:research" && to === "research") ||
+					(human.decision === "back:plan" && to === "plan") ||
+					(human.decision === "back:implement" && to === "implement"));
+
+			// Guards
+			if (from === "research_review" && to === "idea_check") {
+				if (!params.idea_title || !params.idea_reasoning) return refuse("pick the best idea: pass idea_title and idea_reasoning.");
+				state.idea = { title: params.idea_title, reasoning: params.idea_reasoning };
+			}
+			if (from === "idea_check" && to === "plan" && state.mode === "human" && state.approvals.research?.decision !== "approve") {
+				return refuse("the research gate is not approved yet - call rpi_gate with gate: research.");
+			}
+			if (from === "plan_review" && to === "implement") {
+				if (!state.phases.length) return refuse("set the plan's phases first (rpi_config action set_phases).");
+				if (state.mode === "human" && state.approvals.plan?.decision !== "approve") return refuse("the plan gate is not approved yet - call rpi_gate with gate: plan.");
+			}
+			if (from === "implement_review" && to === "implement" && params.verdict === "pass" && state.phase >= state.phases.length) {
+				return refuse(`phase ${state.phase} is the last one; go to final_review instead.`);
+			}
+			if (from === "implement_review" && to === "implement" && !params.verdict) return refuse('give verdict "pass" (next phase) or "changes" (rework).');
+			if (from === "implement_review" && to === "final_review" && (params.verdict === "changes" || state.phase < state.phases.length)) {
+				return refuse(`phase ${state.phase}/${state.phases.length} - finish and pass every phase first.`);
+			}
+			if (from === "final_review" && to === "done" && state.mode === "human" && state.approvals.final?.decision !== "approve") {
+				return refuse("the user has not accepted the result - call rpi_gate with gate: final.");
+			}
+
+			// Budgets (human-requested loops are free)
+			const gate = loopGate(from, to, params.verdict as string | undefined);
+			if (gate && !humanDriven) {
+				const count = used(state, gate);
+				if (count >= state.budgets[gate]) {
+					return refuse(
+						`the ${gate} budget is used up (${count}/${state.budgets[gate]}). Either raise it with rpi_config set_budget (max ${config.budgetCeiling}) and a reason, or move forward and record the remaining issues as known limitations with rpi_record.`,
+					);
+				}
+				if (gate === "implement_review") state.phaseReworks[String(state.phase)] = count + 1;
+				else state.used[gate] = count + 1;
+			}
+
+			// Effects
+			if (to === "research" || to === "research_review") delete state.approvals.research;
+			if (to === "research") {
+				delete state.idea;
+				delete state.approvals.plan;
+				state.phase = 0;
+			}
+			if (to === "plan") {
+				delete state.approvals.plan;
+				state.phase = 0;
+			}
+			if (to === "implement") {
+				delete state.approvals.final;
+				if (from === "plan_review") state.phase = Math.max(1, state.phase);
+				else if (from === "implement_review" && params.verdict === "pass") state.phase += 1;
+				else if (from === "final_review") state.phase = Math.min(Math.max(1, params.phase ?? state.phases.length), state.phases.length);
+			}
+			if (to === "done") state.status = "done";
+			if (humanDriven) delete state.humanRequest;
+
+			state.stage = to;
+			state.history.push({ at: now(), from, to, reason: params.reason, phase: state.phase || undefined });
+			log(state, `**${from} → ${to}**${state.phase && to.startsWith("implement") ? ` (phase ${state.phase})` : ""}: ${params.reason}`);
+			progressed(state, ctx);
+			if (to === "done") {
+				host.set(state, ctx);
+				return text(`✓ Flow ${state.id} is done.\n\n${summary(state)}\n\nWrite the final report for the user now (see the rpi-flow skill).`, { stage: to });
+			}
+			return text(`✓ ${from} → ${to}\n\n${summary(state)}\n\n${stageCard(to)}\n\n${nextMoves(state)}`, { stage: to });
+		},
+	});
+
+	pi.registerTool({
+		name: "rpi_gate",
+		label: "RPI gate",
+		defaultActive: false,
+		description:
+			"Review gate after research (stage idea_check), plan (plan_review) and implementation (final_review). Human mode: shows your summary to the user and returns their decision and feedback. Auto mode: passes immediately.",
+		promptSnippet: "Ask the user to review research / plan / final result (passes automatically in auto mode)",
+		parameters: Type.Object({
+			gate: StringEnum(["research", "plan", "final"]),
+			summary: Type.String({ description: "What the user should review: key findings/decisions/changes, risks, and artifact paths. Concise." }),
+		}),
+		renderCall(args, theme) {
+			return new Text(theme.fg("toolTitle", theme.bold("rpi gate ")) + theme.fg("warning", String(args.gate ?? "?")), 0, 0);
+		},
+		async execute(_id, params, signal, _onUpdate, ctx) {
+			const state = requireRun();
+			if (!state) return noRun();
+			const gate = params.gate as GateName;
+			if (state.stage !== GATE_STAGE[gate]) {
+				return text(`The ${gate} gate belongs to stage ${GATE_STAGE[gate]}; the flow is at ${state.stage}.`, {}, true);
+			}
+			const record = (decision: string, by: "user" | "auto", feedback?: string) => {
+				if (decision === "approve") {
+					state.approvals[gate] = { decision, feedback, by, at: now() };
+					delete state.humanRequest;
+				} else if (decision !== "stop") {
+					state.humanRequest = { gate, decision, feedback, at: now() };
+				}
+				log(state, `gate **${gate}**: ${decision} (${by})${feedback ? ` - ${oneLine(feedback, 300)}` : ""}`);
+				if (feedback) fs.appendFileSync(path.join(state.runDir, "decisions.md"), `- [human feedback, ${gate} gate] ${feedback}\n`, "utf8");
+				progressed(state, ctx);
+			};
+
+			if (state.mode === "auto" || !ctx.hasUI) {
+				record("approve", "auto");
+				return text(
+					`Gate ${gate} passed automatically (fully-automated mode). Make sure you completed the self-review checklist for this gate in the stage instructions before continuing.`,
+					{ decision: "approve", by: "auto" },
+				);
+			}
+
+			const options: Record<GateName, [string, string][]> = {
+				research: [
+					["approve", "✓ Approve - continue to planning"],
+					["revise", "✎ Revise the research / idea (write feedback)"],
+					["back:research", "↺ Research again in a new direction (write feedback)"],
+					["auto", "⚙ Approve and switch to fully-automated mode"],
+					["stop", "✗ Stop the flow"],
+				],
+				plan: [
+					["approve", "✓ Approve - start implementing"],
+					["revise", "✎ Revise the plan (write feedback)"],
+					["back:research", "↺ Back to research (write feedback)"],
+					["auto", "⚙ Approve and switch to fully-automated mode"],
+					["stop", "✗ Stop the flow"],
+				],
+				final: [
+					["approve", "✓ Accept - finish the flow"],
+					["back:implement", "✎ Fix in implementation (write feedback)"],
+					["back:plan", "↺ Back to the plan (write feedback)"],
+					["back:research", "↺ Back to research (write feedback)"],
+					["stop", "✗ Stop the flow"],
+				],
+			};
+			const rel = path.relative(state.cwd, state.runDir);
+			const title = `RPI ${gate} review - ${state.id}\n\n${params.summary}\n\nArtifacts: ${rel}/  (open them in nvim in another pane)`;
+			const choice = await ctx.ui.select(
+				title,
+				options[gate].map(([, label]) => label),
+				{ signal, blockedKind: "question" },
+			);
+			const decision = options[gate].find(([, label]) => label === choice)?.[0];
+			if (!decision) {
+				return text("The user closed the review without deciding. Ask them in chat what they want, or call rpi_gate again.", { decision: "none" });
+			}
+			if (decision === "stop") {
+				record("stop", "user");
+				state.status = "aborted";
+				saveState(state);
+				host.set(state, ctx);
+				return text("The user stopped the flow. Briefly summarize where things stand and end your turn.", { decision });
+			}
+			if (decision === "auto") {
+				state.mode = "auto";
+				record("approve", "user", "switched to fully-automated mode");
+				return text("Approved. The user switched the flow to fully-automated mode: no more human gates; decide questions yourself and record decisions.", {
+					decision: "approve",
+					mode: "auto",
+				});
+			}
+			let feedback: string | undefined;
+			if (decision !== "approve") {
+				feedback = (await ctx.ui.editor(`Feedback for the ${gate} (${decision}):`, "")) || undefined;
+			}
+			record(decision, "user", feedback);
+			const next =
+				decision === "approve"
+					? "Approved. Continue with the next transition."
+					: `The user wants: ${decision}${feedback ? `\nFeedback: ${feedback}` : ""}\nGo back accordingly with rpi_transition (this loop does not count against budgets) and address the feedback.`;
+			return text(next, { decision, feedback });
+		},
+	});
+
+	pi.registerTool({
+		name: "rpi_config",
+		label: "RPI config",
+		defaultActive: false,
+		description:
+			"Set a review budget (max review loops for a gate, with a reason; capped by the ceiling) or record the plan's implementation phases (in order; each depends on the previous).",
+		promptSnippet: "Set RPI review budgets or the plan's implementation phases",
+		parameters: Type.Object({
+			action: StringEnum(["set_budget", "set_phases"]),
+			gate: Type.Optional(StringEnum(GATES as [string, ...string[]])),
+			max: Type.Optional(Type.Number({ description: "set_budget: max loops" })),
+			reason: Type.Optional(Type.String({ description: "set_budget: why this budget fits the task" })),
+			phases: Type.Optional(Type.Array(Type.Object({ name: Type.String(), goal: Type.String() }), { description: "set_phases: ordered phases from plan.md" })),
+		}),
+		async execute(_id, params, _signal, _onUpdate, ctx) {
+			const state = requireRun();
+			if (!state) return noRun();
+			const config = loadConfig(ctx.cwd, ctx.isProjectTrusted());
+			if (params.action === "set_budget") {
+				if (!params.gate || params.max === undefined || !params.reason) return text("set_budget needs gate, max and reason.", {}, true);
+				const gate = params.gate as Gate;
+				const max = Math.floor(params.max);
+				if (max < used(state, gate)) return text(`${gate} has already used ${used(state, gate)} loops; the budget cannot go below that.`, {}, true);
+				if (max > config.budgetCeiling) return text(`The ceiling is ${config.budgetCeiling} (orchestra.json budgetCeiling).`, {}, true);
+				const old = state.budgets[gate];
+				state.budgets[gate] = max;
+				log(state, `budget **${gate}** ${old} → ${max}: ${params.reason}`);
+				progressed(state, ctx);
+				return text(`Budget ${gate}: ${old} → ${max}. Current: ${budgetsLine(state)}`, { gate, max });
+			}
+			if (!params.phases?.length) return text("set_phases needs at least one phase.", {}, true);
+			if (!["plan", "plan_review", "final_review"].includes(state.stage)) {
+				return text(`Phases can be set during plan / plan_review (or final_review before going back), not at ${state.stage}.`, {}, true);
+			}
+			state.phases = params.phases.map((p) => ({ name: p.name.trim(), goal: p.goal.trim() }));
+			state.phase = 0;
+			log(state, `phases set: ${state.phases.map((p, i) => `${i + 1}. ${p.name}`).join("; ")}`);
+			progressed(state, ctx);
+			return text(`Phases recorded (${state.phases.length}):\n${state.phases.map((p, i) => `${i + 1}. ${p.name} - ${p.goal}`).join("\n")}`, {
+				phases: state.phases.length,
+			});
+		},
+	});
+
+	pi.registerTool({
+		name: "rpi_record",
+		label: "RPI record",
+		defaultActive: false,
+		description:
+			"Record a decision, assumption, risk or note in the run's decisions.md and log.md. Use it for every decision a human would want to audit, especially in fully-automated mode.",
+		promptSnippet: "Record decisions / assumptions / risks for the human to audit later",
+		parameters: Type.Object({
+			kind: StringEnum(["decision", "assumption", "risk", "note", "known-issue"]),
+			text: Type.String(),
+		}),
+		async execute(_id, params, _signal, _onUpdate, ctx) {
+			const state = requireRun();
+			if (!state) return noRun();
+			fs.appendFileSync(path.join(state.runDir, "decisions.md"), `- [${params.kind}, ${state.stage}] ${params.text}\n`, "utf8");
+			log(state, `${params.kind}: ${oneLine(params.text, 300)}`);
+			progressed(state, ctx);
+			return text(`Recorded ${params.kind}.`, { kind: params.kind });
+		},
+	});
+
+	// ── /rpi command ─────────────────────────────────────────────────────────
+	const SUB = ["status", "resume", "list", "mode", "abort", "detach", "auto", "human"];
+	pi.registerCommand("rpi", {
+		description: "Research → plan → implement flow: /rpi [auto|human] <task>, /rpi status|resume|list|mode|abort",
+		getArgumentCompletions(prefix) {
+			const items = SUB.filter((s) => s.startsWith(prefix.trim())).map((s) => ({ value: s, label: s }));
+			return items.length ? items : null;
+		},
+		async handler(args, ctx) {
+			await handleRpiCommand(pi, host, args.trim(), ctx);
+		},
+	});
+}
+
+async function startFlow(pi: ExtensionAPI, host: RpiHost, ctx: ExtensionCommandContext, state: RpiState, resume: boolean) {
+	const config = loadConfig(ctx.cwd, ctx.isProjectTrusted());
+	const o = config.orchestrator;
+	if (o.model) {
+		const slash = o.model.indexOf("/");
+		const model = slash > 0 ? ctx.modelRegistry.find(o.model.slice(0, slash), o.model.slice(slash + 1)) : undefined;
+		if (!model || !(await pi.setModel(model))) ctx.ui.notify(`orchestrator model ${o.model} is not available; keeping ${ctx.model?.id ?? "the current model"}`, "warning");
+	}
+	if (o.thinking) pi.setThinkingLevel(o.thinking);
+	pi.appendEntry("orchestra-rpi", { runDir: state.runDir });
+	host.set(state, ctx);
+	if (!pi.getSessionName()) pi.setSessionName(`rpi: ${oneLine(state.task, 50)}`);
+	const rel = path.relative(ctx.cwd, state.runDir);
+	const message = resume
+		? `/skill:rpi-flow Resume RPI run ${state.id} (${state.mode} mode, stage ${state.stage}, run dir ${rel}). Call rpi_status first, re-read the artifacts you need, and continue.`
+		: `/skill:rpi-flow Start RPI run ${state.id} in ${state.mode} mode. Run dir: ${rel}. Task:\n\n${state.task}`;
+	pi.sendUserMessage(message, { expandPromptTemplates: true });
+}
+
+async function handleRpiCommand(pi: ExtensionAPI, host: RpiHost, args: string, ctx: ExtensionCommandContext) {
+	const config = loadConfig(ctx.cwd, ctx.isProjectTrusted());
+	const [first = "", ...rest] = args.split(/\s+/);
+	const restText = args.slice(first.length).trim();
+	const active = host.get();
+
+	if (!args || first === "status") {
+		if (!active) {
+			ctx.ui.notify("No RPI flow in this session. Start: /rpi <task>  ·  /rpi auto <task>  ·  /rpi resume  ·  /rpi list", "info");
+			return;
+		}
+		ctx.ui.notify(`${summary(active)}\n${nextMoves(active)}`, "info");
+		return;
+	}
+	if (first === "list") {
+		const runs = listRuns(ctx.cwd, config);
+		ctx.ui.notify(runs.length ? runs.slice(0, 15).map((r) => `${r.id}  ${r.status}  ${r.mode}  ${r.stage}`).join("\n") : "No RPI runs in this project.", "info");
+		return;
+	}
+	if (first === "mode") {
+		if (!active) return ctx.ui.notify("No active RPI flow.", "warning");
+		const mode = rest[0] === "auto" || rest[0] === "human" ? (rest[0] as Mode) : await ctx.ui.select("Mode for this flow", ["human", "auto"]);
+		if (mode !== "auto" && mode !== "human") return;
+		active.mode = mode;
+		saveState(active);
+		log(active, `mode switched to **${mode}** by the user`);
+		host.refresh(ctx);
+		ctx.ui.notify(`RPI flow is now in ${mode} mode${mode === "auto" ? " - no more gates; the orchestrator decides" : " - gates ask you again"}.`, "info");
+		if (!ctx.isIdle()) pi.sendUserMessage(`Note: the user switched the RPI flow to ${mode} mode.`, { deliverAs: "steer" });
+		return;
+	}
+	if (first === "abort") {
+		if (!active) return ctx.ui.notify("No active RPI flow.", "warning");
+		const ok = await ctx.ui.confirm("Abort RPI flow?", `${active.id} at stage ${active.stage}. Artifacts stay on disk.`);
+		if (!ok) return;
+		if (!ctx.isIdle()) ctx.abort();
+		active.status = "aborted";
+		saveState(active);
+		log(active, "aborted by the user");
+		host.set(active, ctx);
+		ctx.ui.notify("RPI flow aborted.", "info");
+		return;
+	}
+	if (first === "detach") {
+		pi.appendEntry("orchestra-rpi", { runDir: null });
+		host.set(undefined, ctx);
+		ctx.ui.notify("Detached from the RPI flow (it stays on disk; /rpi resume to continue).", "info");
+		return;
+	}
+	if (first === "resume") {
+		const runs = listRuns(ctx.cwd, config).filter((r) => r.status === "active");
+		let state = rest[0] ? runs.find((r) => r.id.startsWith(rest[0])) : undefined;
+		if (!state && runs.length === 1) state = runs[0];
+		if (!state && runs.length > 1) {
+			const pick = await ctx.ui.select("Resume which RPI run?", runs.map((r) => `${r.id}  (${r.mode}, ${r.stage})`));
+			state = runs.find((r) => pick?.startsWith(r.id));
+		}
+		if (!state) return ctx.ui.notify("No unfinished RPI run found in this project.", "warning");
+		if (!ctx.isIdle()) return ctx.ui.notify("Wait until the agent is idle, then /rpi resume.", "warning");
+		await startFlow(pi, host, ctx, state, true);
+		return;
+	}
+
+	// start a new flow
+	if (active?.status === "active") {
+		const ok = await ctx.ui.confirm("Start a new RPI flow?", `The flow ${active.id} is still active here (it stays on disk and can be resumed).`);
+		if (!ok) return;
+	}
+	if (!ctx.isIdle()) return ctx.ui.notify("Wait until the agent is idle, then start the flow.", "warning");
+	let mode: Mode | undefined = first === "auto" || first === "human" ? first : undefined;
+	let task = mode ? restText : args;
+	if (!task) task = (await ctx.ui.editor("Describe the task for the RPI flow:", "")) ?? "";
+	if (!task.trim()) return;
+	if (!mode) {
+		const choices = [
+			"human - you review after research, plan and implementation",
+			"auto - fully automated (overnight); the orchestrator decides everything",
+		];
+		if (config.defaultMode === "auto") choices.reverse();
+		const pick = await ctx.ui.select("How should this flow run?", choices);
+		if (!pick) return;
+		mode = pick.startsWith("auto") ? "auto" : "human";
+	}
+	const state = createRun(ctx.cwd, config, task.trim(), mode);
+	await startFlow(pi, host, ctx, state, false);
+}

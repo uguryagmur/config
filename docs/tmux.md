@@ -150,14 +150,19 @@ pi docs. Check that it works:
 | In pi | Should |
 |---|---|
 | `Enter` | Send the message |
-| `Shift+Enter` (or `Ctrl+J`) | Insert a new line |
+| `Shift+Enter` (kitty) or `\` then `Enter` (any terminal) | Insert a new line |
 | `Alt+Enter` | Queue a follow-up message while pi is working |
-| `Esc` | Stop the current task (reacts instantly because `escape-time` is 10 ms) |
+| `Esc` `Esc` | Stop the current task: the first `Esc` leaves INSERT mode (pi-vim), the second interrupts. It reacts instantly because `escape-time` is 10 ms |
 | `Ctrl+G` | Edit the message in nvim (uses `$VISUAL` from the bashrc) |
+
+`Ctrl+H/J/K/L` move the cursor in pi's editor; tmux does not bind them. All pi keys,
+subagents and the `/rpi` flow: [pi.md](pi.md).
 
 If `Shift+Enter` sends the message instead, restart the tmux server
 (`tmux kill-server`, which closes all sessions). Extended-key settings only
-apply to a new server.
+apply to a new server. In Ptyxis / GNOME Terminal, Shift+Enter can never work:
+the terminal sends the same byte for Shift+Enter and Enter, so tmux can't tell
+them apart either ([details](pi.md#terminals-kitty-vs-the-fedora-terminal-ptyxis)).
 
 Other things set up for pi and nvim:
 

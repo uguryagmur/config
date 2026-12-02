@@ -42,10 +42,30 @@ install_one bashrc    "$HOME/.bashrc"
 install_one tmux.conf "$HOME/.tmux.conf"
 install_one nvim      "$HOME/.config/nvim"
 
+# pi (pi.dev). settings.json declares the packages: this repo's pi/ (loaded in
+# place, never copied) as ~/Shop/config/pi, and npm:pi-vim. pi writes some
+# settings itself (default model, changelog version); with a symlink they land
+# in the repo. Credentials (auth.json), sessions and the npm cache stay local.
+agent_dir=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
+install_one pi/settings.json    "$agent_dir/settings.json"
+install_one pi/keybindings.json "$agent_dir/keybindings.json"
+install_one pi/orchestra.json   "$agent_dir/orchestra.json"
+if [[ $repo != "$HOME/Shop/config" ]]; then
+    echo "warning pi/settings.json loads the pi package from ~/Shop/config/pi, but this repo is at $repo:"
+    echo "        move the repo there, or edit \"packages\" in pi/settings.json"
+fi
+if command -v pi >/dev/null 2>&1; then
+    # Installs/updates the npm packages declared in settings.json (pi-vim).
+    pi update --extensions >/dev/null && echo "pi      packages installed: $(pi list 2>/dev/null | grep -c '^  [^ ]') (pi list)"
+else
+    echo "skip    pi packages: pi is not installed (https://pi.dev); pi installs them on its first start"
+fi
+
 cat <<'EOF'
 
 Done. To apply:
   bash   open a new terminal (or run: source ~/.bashrc)
   tmux   inside tmux press  Ctrl+/ then r   (or restart tmux)
   nvim   start nvim - missing plugins, parsers and LSP servers install on first run
+  pi     restart pi (or /reload); check models per agent role with /orchestra
 EOF

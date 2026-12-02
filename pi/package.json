@@ -1,0 +1,12 @@
+{
+  "name": "uguryagmur-pi-config",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal pi setup: orchestra extension (subagents, question escalation, file ownership, rpi-flow, ralph), terminal-keys extension (Ctrl+H/J in VTE terminals) and skills",
+  "keywords": ["pi-package"],
+  "license": "MIT",
+  "pi": {
+    "extensions": ["./extensions/orchestra/index.ts", "./extensions/terminal-keys.ts"],
+    "skills": ["./skills"]
+  }
+}
