@@ -41,6 +41,7 @@ install_one() {
 install_one bashrc    "$HOME/.bashrc"
 install_one tmux.conf "$HOME/.tmux.conf"
 install_one nvim      "$HOME/.config/nvim"
+install_one kitty     "${XDG_CONFIG_HOME:-$HOME/.config}/kitty"
 
 # pi (pi.dev). settings.json declares the packages: this repo's pi/ (loaded in
 # place, never copied) as ~/Shop/config/pi, and npm:pi-vim. pi writes some
@@ -60,6 +61,11 @@ if command -v pi >/dev/null 2>&1; then
 else
     echo "skip    pi packages: pi is not installed (https://pi.dev); pi installs them on its first start"
 fi
+
+# Optional extras (not required; the docs say what they add)
+for c in mmdc magick; do
+    command -v $c >/dev/null 2>&1 || echo "optional $c not installed (see docs/kitty.md)"
+done
 
 cat <<'EOF'
 

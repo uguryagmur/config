@@ -7,10 +7,12 @@ My Linux (Fedora) setup for coding in the terminal: **bash + tmux + Neovim + [pi
 | [`bashrc`](bashrc) | `~/.bashrc` | [docs/bash.md](docs/bash.md): prompt, history, keys, aliases, `t` / `dev` |
 | [`tmux.conf`](tmux.conf) | `~/.tmux.conf` | [docs/tmux.md](docs/tmux.md): sessions, windows, panes, copy mode, pi in tmux |
 | [`nvim/`](nvim) | `~/.config/nvim` | [docs/nvim.md](docs/nvim.md): every keymap, plugins, LSP, maintenance |
+| [`kitty/`](kitty) | `~/.config/kitty` | [docs/kitty.md](docs/kitty.md): look of the Fedora terminal, images, Mermaid in nvim |
 | [`pi/`](pi) | `~/.pi/agent/{settings,keybindings,orchestra}.json`; the package loads from the repo | [docs/pi.md](docs/pi.md): vim keys, subagents, skills, `/rpi` flow, Ralph |
 | [`install.sh`](install.sh) | | Puts the files above in place (with backups) |
 
-bash, tmux and nvim share the same **kanagawa-dragon** colors.
+bash, tmux and nvim share the same **kanagawa-dragon** colors; kitty ships two themes:
+the Ptyxis palette (default, looks like the Fedora terminal) and kanagawa-dragon.
 
 `pi/` contains:
 - **orchestra** extension: parallel subagents with their own model and thinking level, questions that climb up to you, enforced file ownership for parallel work, the `/rpi` research → plan → implement flow (human-reviewed or fully automated overnight), and Ralph loops;
@@ -21,7 +23,7 @@ bash, tmux and nvim share the same **kanagawa-dragon** colors.
 ## Install
 
 ```bash
-sudo dnf install neovim tmux git gcc make ripgrep fd-find tree-sitter-cli nodejs wl-clipboard
+sudo dnf install neovim tmux kitty git gcc make ripgrep fd-find tree-sitter-cli nodejs wl-clipboard
 git clone git@github.com:uguryagmur/config.git ~/Shop/config && cd ~/Shop/config
 ./install.sh          # symlinks: edit files in the repo, changes apply immediately
 ./install.sh --copy   # or: copy the files instead
@@ -115,3 +117,14 @@ slow commands took. → [all bash details](docs/bash.md)
 | `/skill:data-flow-analysis`, `/skill:ralph-loop`, `/skill:parallel-orchestration` | The other skills |
 
 → [all pi details](docs/pi.md)
+
+### nvim: images and Mermaid (kitty only)
+
+| Keys | Action |
+|---|---|
+| markdown with `![..](x.png)` or ```` ```mermaid ```` | drawn inline in the buffer |
+| `Space m i` | Image under the cursor in a float |
+| `Space m I` | Picker with every image in the project |
+
+Mermaid needs `npm install -g --prefix ~/.local @mermaid-js/mermaid-cli` once.
+→ [kitty, images, terminals](docs/kitty.md)

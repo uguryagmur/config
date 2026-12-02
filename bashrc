@@ -59,6 +59,7 @@ bind '"\e[A": history-search-backward'    # Up/Down: search history for what is
 bind '"\e[B": history-search-forward'     # already typed (empty line = normal)
 bind '"\eOA": history-search-backward'
 bind '"\eOB": history-search-forward'
+bind '"\e[13;2u": accept-line'          # Shift+Enter from kitty (kitty.conf) = Enter
 
 # ── Aliases ──────────────────────────────────────────────────────────────────
 # (Fedora already provides: ls/grep with colors, ll, l.)

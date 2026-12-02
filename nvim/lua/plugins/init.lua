@@ -57,6 +57,8 @@ vim.pack.add({
 
   -- Markdown
   gh('MeanderingProgrammer/render-markdown.nvim'),
+  -- Images and mermaid diagrams in kitty (only the 'image' module; see plugins/images.lua)
+  { src = gh('folke/snacks.nvim'), version = vim.version.range('2.*') },
 }, { confirm = false })
 
 require('plugins.colorscheme')
@@ -69,3 +71,4 @@ require('plugins.completion')
 require('plugins.format')
 require('plugins.git')
 require('plugins.markdown')
+require('plugins.images')

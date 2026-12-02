@@ -144,7 +144,7 @@ terminal's own selection instead of tmux's.
 ## Using pi inside tmux
 
 pi needs to tell `Enter`, `Shift+Enter` and `Alt+Enter` apart, which tmux does not
-do by default. This config turns on `extended-keys` (CSI-u format), following the
+do by default. This also lets nvim draw images through tmux ([kitty.md](kitty.md#images-and-mermaid-in-nvim)). This config turns on `extended-keys` (CSI-u format), following the
 pi docs. Check that it works:
 
 | In pi | Should |

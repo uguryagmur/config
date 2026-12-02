@@ -60,13 +60,15 @@ New line, all options: `Shift+Enter` (kitty), `\`+`Enter`, `o`/`O` in NORMAL, `A
 
 ### Terminals: kitty vs. the Fedora terminal (Ptyxis)
 
+See also [docs/kitty.md](kitty.md) for the kitty setup and [Images in nvim](kitty.md#images-and-mermaid-in-nvim).
+
 A terminal turns key presses into bytes. Old-style terminals send ASCII control codes, and several keys share one code:
 
 | Key | kitty (kitty keyboard protocol) | Ptyxis / GNOME Terminal (VTE, legacy codes) |
 |---|---|---|
 | `Ctrl+H` | its own code `ESC[104;5u` | `0x08` = the code for Backspace |
 | `Ctrl+J` | its own code `ESC[106;5u` | `0x0A` = line feed, the code for "new line" |
-| `Shift+Enter` | its own code `ESC[13;2u` | `0x0D` = exactly the same as `Enter` |
+| `Shift+Enter` | its own code `ESC[13;2u` (kitty.conf forces this even for tmux) | `0x0D` = exactly the same as `Enter` |
 | `Backspace` / `Enter` | own codes | `0x7F` / `0x0D` |
 
 So in Ptyxis, pi sees Ctrl+H as Backspace and Ctrl+J as "new line". NORMAL mode is not affected: there pi-vim reads every key itself. INSERT mode uses pi's own key handling.

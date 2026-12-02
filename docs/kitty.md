@@ -1,0 +1,122 @@
+# kitty
+
+Config: [`kitty/`](../kitty), installed as `~/.config/kitty`. Reload after editing:
+`Ctrl+Shift+F5`.
+
+```bash
+sudo dnf install kitty
+./install.sh          # links kitty/kitty.conf and kitty/themes/
+```
+
+## Look: the same as the Fedora terminal
+
+Ptyxis is set to **Symbols Nerd Font Mono 10**. That font only contains icons, so
+Ptyxis takes the letters from the next font in line, **Noto Sans Mono**. kitty has
+the Nerd Font icons built in (`/usr/lib64/kitty/fonts/`), so:
+
+| | Ptyxis | kitty |
+|---|---|---|
+| Letters | Noto Sans Mono 10 | `font_family "Noto Sans Mono"`, `font_size 10.0` |
+| Icons | Symbols Nerd Font (fallback) | built in |
+| Text / background | `#cfcfcf` on `#000000` (High Contrast, dark) | `themes/ptyxis-high-contrast.conf` |
+| 16 colors | gnome-high-contrast palette | same values |
+| Selection | GNOME accent color (yours: red) | `#e62d42` |
+| Window | 158×69 characters | `initial_window_width/height 158c/69c` |
+| Cursor | block, not blinking | `cursor_shape block`, `cursor_blink_interval -1` |
+| Window titlebar | `#303030` | `wayland_titlebar_color #303030` |
+
+Tweaks:
+- **Font size**: `Ctrl+=` / `Ctrl+-` / `Ctrl+0` (also in the config), or `font_size`
+  (fractions work: `9.5`).
+- **Thicker or thinner text**: `modify_font cell_height 105%` or
+  `text_composition_strategy 1.2 0`. Font *rendering* still differs slightly:
+  kitty draws glyphs itself, VTE uses Pango.
+- **Palette**: swap the `include` in `kitty.conf` to `themes/kanagawa-dragon.conf`
+  (the nvim/tmux colors). [Gogh](https://gogh-co.github.io/Gogh/) has hundreds more.
+- **Padding**: `window_padding_width 3 6` (top/bottom, left/right).
+
+## What works where
+
+| | kitty | Ptyxis |
+|---|---|---|
+| Ctrl+H / Ctrl+J in pi (INSERT mode) | native | through `terminal-keys` (pi extension) |
+| Shift+Enter in pi | native, also in tmux | impossible (same byte as Enter) |
+| Images: nvim (snacks.nvim), pi | yes | no (Ptyxis has no graphics protocol) |
+| Mermaid in nvim | drawn as a picture | rendered text only ([pi.md](pi.md#6-data-flow-analysis)) |
+| Mermaid in pi | text art | text art |
+| True color, curly underlines, clickable links | yes | yes |
+| `t`, `dev`, tmux sessions | yes | yes |
+| Jump between prompts (`Ctrl+Shift+Z`/`X`), last output in a pager (`Ctrl+Shift+G`) | yes, kitty shell integration | messages only |
+| Notification when a command >15 s finishes in an unfocused window | yes | no |
+
+## Keys (kitty's defaults, plus what Ptyxis had)
+
+| Keys | Action |
+|---|---|
+| `Ctrl+=` `Ctrl+-` `Ctrl+0` | Font bigger / smaller / reset |
+| `Ctrl+Shift+T` / `Ctrl+Shift+W` | New tab / close tab |
+| `Ctrl+PageDown` / `Ctrl+PageUp`, `Ctrl+Shift+>` / `<` | Next / previous tab |
+| `Ctrl+Alt+Shift+>` / `<` | Move tab right / left |
+| `Ctrl+Shift+C` / `Ctrl+Shift+V` | Copy / paste |
+| `Ctrl+Shift+Up` / `Down` | Scroll |
+| `Ctrl+Shift+Z` / `X` | Jump to the next / previous prompt (shell integration) |
+| `Ctrl+Shift+G` | Show the last command's output in a pager |
+| `Ctrl+click` | Open a link (a plain click only selects, like Ptyxis) |
+| `Ctrl+Shift+F5` | Reload the config |
+| `Ctrl+Shift+F2` | Open the full default config with all options documented |
+
+Every key can be changed with `map`/`mouse_map` in `kitty.conf`; `kitten
+choose-fonts` (run in a kitty window) picks a font interactively and prints it in
+the right syntax. `kitty +kitten themes` previews color themes.
+
+## Shift+Enter
+
+```conf
+map shift+enter send_text all \x1b[13;2u
+```
+
+In kitty every program already receives a distinct Shift+Enter, except behind
+something that expects old-style keys. This map makes kitty send the extended
+code unconditionally, so:
+
+- **tmux** understands it and gives pi a real Shift+Enter (new line) - this is the
+  one place where it is needed;
+- **bash** gets a byte it would otherwise print as text; the bashrc binds it to
+  `accept-line` (so Shift+Enter works as Enter);
+- **nvim / pi** read it natively anyway.
+
+## Images and Mermaid in nvim
+
+`nvim/lua/plugins/images.lua` enables [snacks.nvim](https://github.com/folke/snacks.nvim)'s
+image module (only that one; the picker, explorer etc. stay off).
+
+- Markdown images and ```` ```mermaid ```` blocks are drawn inline in the buffer.
+- `Space m i` / `:SnacksImage` shows the image under the cursor; `Space m I` opens
+  a picker with all images in the project.
+- Mermaid is converted with **mermaid-cli**, installed for your user only:
+  `npm install -g --prefix ~/.local @mermaid-js/mermaid-cli` (≈1.1 GB with its
+  bundled headless Chrome). Without it, mermaid blocks stay text; a notification
+  says so. Remove it with
+  `npm uninstall -g --prefix ~/.local @mermaid-js/mermaid-cli && rm -rf ~/.cache/puppeteer`.
+- Inside tmux this needs `allow-passthrough on` (set in `tmux.conf`), and
+  `images.lua` wraps the sequences itself: snacks' own tmux support only wraps
+  them when it can name the client terminal, which does not work with
+  `extended-keys on`.
+- `:checkhealth snacks` reports what is missing.
+
+## Is it safe to make kitty the default terminal?
+
+Yes - bash, tmux, nvim and pi were all tested in it, including inside tmux. The
+one difference to remember is that Ptyxis cannot show images while kitty can, so
+in Ptyxis nvim simply shows the markdown source and pi's mermaid text.
+
+Set it as the default for `Ctrl+Alt+T` in GNOME Settings → Keyboard → Custom
+Shortcuts:
+
+```bash
+kitty --single-instance        # new window; kitty starts fast either way
+kitty --single-instance -d .   # new window in the current directory
+```
+
+`--single-instance` makes new windows open as tabs in the running kitty (like
+Ptyxis). Start it from the app grid once, then bind the command above.

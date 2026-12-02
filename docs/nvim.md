@@ -45,6 +45,7 @@ nvim-pack-lock.json        exact plugin versions (commit it)
 | Formatting | conform.nvim |
 | Git | gitsigns.nvim |
 | Markdown | render-markdown.nvim |
+| Images, Mermaid in buffers | snacks.nvim (image module only) |
 | Small tools | mini.nvim: icons, statusline, pairs, surround, ai, bufremove, clue, notify, indentscope, hipatterns, starter |
 | Themes | kanagawa (default: **kanagawa-dragon**), tokyonight, catppuccin, nightfox/carbonfox |
 
@@ -270,6 +271,19 @@ The line under the cursor shows the raw text, and so does insert mode.
 |---|---|
 | `<leader>mr` | Toggle rendering |
 | `<leader>mp` | Rendered preview in a side window |
+
+**Images and Mermaid** (snacks.nvim's image module, `lua/plugins/images.lua`): in
+kitty, `![alt](image.png)` and ```` ```mermaid ```` blocks are drawn as pictures
+right in the buffer; inside tmux too (`allow-passthrough on`). Mermaid needs
+mermaid-cli once: `npm install -g --prefix ~/.local @mermaid-js/mermaid-cli`.
+Ptyxis cannot display images, so there the source stays text.
+
+| Keys | Action |
+|---|---|
+| `<leader>mi` | Image under the cursor, in a float (`:SnacksImage`) |
+| `<leader>mI` | Picker with every image in the project |
+
+Full setup and why: [kitty.md](kitty.md#images-and-mermaid-in-nvim).
 
 ### Terminal
 
