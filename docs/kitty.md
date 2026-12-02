@@ -43,6 +43,8 @@ Tweaks:
 | Shift+Enter in pi | native, also in tmux | impossible (same byte as Enter) |
 | Images: nvim (snacks.nvim), pi | yes | no (Ptyxis has no graphics protocol) |
 | Mermaid in nvim | drawn as a picture | rendered text only ([pi.md](pi.md#6-data-flow-analysis)) |
+| LaTeX formulas in markdown ($x^2$, $$...$$, ```math) | rendered as Unicode maths under the source | same |
+| LaTeX formulas in pi messages | Unicode maths (pi renders them itself) | same |
 | Mermaid in pi | text art | text art |
 | True color, curly underlines, clickable links | yes | yes |
 | `t`, `dev`, tmux sessions | yes | yes |
@@ -84,6 +86,13 @@ code unconditionally, so:
 - **bash** gets a byte it would otherwise print as text; the bashrc binds it to
   `accept-line` (so Shift+Enter works as Enter);
 - **nvim / pi** read it natively anyway.
+
+## LaTeX formulas
+
+Formulas are rendered as Unicode maths by render-markdown.nvim, using pi's own
+renderer (`pi-latex`, linked into `~/.local/bin`), so nvim and pi agree and no TeX
+installation is needed. Works in both terminals. Details, the 2-D layout option and
+the image-based alternative: [nvim.md](nvim.md#formulas-latex).
 
 ## Images and Mermaid in nvim
 

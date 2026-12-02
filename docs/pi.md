@@ -77,6 +77,11 @@ So in Ptyxis, pi sees Ctrl+H as Backspace and Ctrl+J as "new line". NORMAL mode 
 
 **Shift+Enter cannot be fixed in Ptyxis**: it sends exactly the same byte as Enter, and tmux can't tell them apart either. Use `\`+`Enter`, `Alt+O` or `o`, or use kitty (everything works there, also through tmux).
 
+Math in messages: pi renders `$x^2$` and `$$...$$` as Unicode maths
+(`∫₀¹ x² dx = 1/3`, `α β`, `ℝⁿ`); display blocks get the 2-D layout, and a formula
+wider than the window falls back to its LaTeX source. nvim uses the same renderer
+([nvim.md](nvim.md#formulas-latex)).
+
 ### Other pi keys worth knowing
 
 | Keys | Action |

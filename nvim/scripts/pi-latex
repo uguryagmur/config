@@ -1,0 +1,38 @@
+#!/bin/sh
+# pi-latex - render a LaTeX formula as Unicode text, exactly like pi does.
+# pi-latex-display - a symlink to this file; same, but in display (2D) layout.
+#
+# Used by render-markdown.nvim as its LaTeX converter (stdin: LaTeX, stdout:
+# the rendered formula). pi bundles the renderer, so nvim and pi show formulas
+# the same way; it is not a general LaTeX engine.
+#
+# Falls back to pylatexenc's latex2text when pi or node is missing (that binary
+# parses stdin itself, so no arguments are passed). Exit status 1 if neither
+# works, which makes render-markdown try its next converter.
+set -u
+
+version=$(cat "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/install/current-version" 2>/dev/null)
+entry="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/install/releases/$version/node_modules/@earendil-works/pi-tui/dist/latex.js"
+
+# Invoked as pi-latex-display (a symlink to this file): typeset like display
+# math - stacked fractions, limits above/below the sum/integral. Nicer, but a
+# formula becomes several lines, so it suits long formulas, not words in a sentence.
+display=false
+[ "${0##*/}" = "pi-latex-display" ] && display=true
+
+if [ -n "$version" ] && [ -f "$entry" ] && command -v node >/dev/null 2>&1; then
+    exec node --input-type=module -e '
+const chunks = [];
+for await (const chunk of process.stdin) chunks.push(chunk);
+const { renderLatex } = await import(process.argv[1]);
+const display = process.argv[2] === "display";
+process.stdout.write(renderLatex(Buffer.concat(chunks).toString("utf8"), { display }));
+' "file://$entry" "$($display && echo display || echo inline)"
+fi
+
+if command -v latex2text >/dev/null 2>&1; then
+    exec latex2text
+fi
+
+echo "pi-latex: neither pi's renderer nor latex2text is available" >&2
+exit 1

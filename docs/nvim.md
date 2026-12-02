@@ -44,7 +44,7 @@ nvim-pack-lock.json        exact plugin versions (commit it)
 | Completion | blink.cmp + friendly-snippets |
 | Formatting | conform.nvim |
 | Git | gitsigns.nvim |
-| Markdown | render-markdown.nvim |
+| Markdown | render-markdown.nvim (also renders LaTeX formulas as Unicode) |
 | Images, Mermaid in buffers | snacks.nvim (image module only) |
 | Small tools | mini.nvim: icons, statusline, pairs, surround, ai, bufremove, clue, notify, indentscope, hipatterns, starter |
 | Themes | kanagawa (default: **kanagawa-dragon**), tokyonight, catppuccin, nightfox/carbonfox |
@@ -271,6 +271,57 @@ The line under the cursor shows the raw text, and so does insert mode.
 |---|---|
 | `<leader>mr` | Toggle rendering |
 | `<leader>mp` | Rendered preview in a side window |
+
+#### Formulas (LaTeX)
+
+`$E = mc^2$`, `$$\int_0^1 x^2\,dx$$` and ```` ```math ```` blocks are rendered as
+Unicode maths on a line under the source; the source text stays editable.
+
+```text
+  1   Inline $E = mc^2$ and $a^2+b^2=c^2$ mid-text.
+             E = mc²        a²+b² = c²
+  3 $$
+  4 \int_0^1 x^2\,dx = \frac{1}{3}
+  5 $$
+      ∫₀¹ x² dx = 1/3
+```
+
+- The converter is `pi-latex` (`nvim/scripts/pi-latex`, linked into `~/.local/bin`),
+  which calls **pi's own renderer**, so pi and nvim show formulas identically.
+  Fallback: `latex2text` (install with
+  `python3 -m venv ~/.local/venvs/latex && ~/.local/venvs/latex/bin/pip install pylatexenc`).
+- **No LaTeX distribution is needed** and it works in every terminal (kitty, Ptyxis,
+  inside tmux), because the result is text, not an image.
+- What it does: superscripts/subscripts, Greek, operators, roots, `\frac` → `(a+b)/c`,
+  sums/integrals with limits, matrices as `⎛ a │ b ⎞`. What it cannot do: stacked
+  fractions, multi-line integration limits, custom macros - it is a reading aid,
+  not a typesetter.
+- `.tex` files get syntax highlighting (treesitter `latex` parser). Formula
+  rendering applies to markdown only.
+- Nothing to install for pi itself: it already renders formulas in messages this way.
+
+Prefer the 2-D layout (stacked fractions, limits under the sum/integral)? Run a
+second symlink under the name `pi-latex-display` and point the converter at it in
+`lua/plugins/markdown.lua`:
+
+```lua
+converter = { 'pi-latex-display', 'latex2text' },
+```
+
+```text
+\frac{a+b}{c}                                        pi-latex:  (a+b)/c
+                                                      pi-latex-display:  a+b
+                                                                         ───
+                                                                          c
+```
+
+That makes long formulas read like typeset maths, at the cost of several lines per
+formula - noisy for `$x^2$` in a sentence. pi does exactly this for `$$...$$` blocks
+and keeps inline formulas on one line.
+
+For typeset-quality images inside kitty instead, a TeX engine is required
+(`texlive-scheme-basic`, or a `tectonic` binary) plus re-enabling snacks' math
+renderer (`math = { enabled = true }` in `lua/plugins/images.lua`).
 
 **Images and Mermaid** (snacks.nvim's image module, `lua/plugins/images.lua`): in
 kitty, `![alt](image.png)` and ```` ```mermaid ```` blocks are drawn as pictures

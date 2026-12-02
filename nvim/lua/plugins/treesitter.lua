@@ -5,6 +5,7 @@ local ensure = {
   'c', 'cpp', 'python', 'rust', 'lua', 'luadoc', 'vim', 'vimdoc', 'query',
   'markdown', 'markdown_inline', 'bash', 'json', 'toml', 'yaml', 'cmake', 'make',
   'diff', 'gitcommit', 'git_rebase', 'gitignore', 'regex', 'html', 'doxygen', 'printf',
+  'latex', -- .tex files; also lets render-markdown find $math$ in markdown
 }
 
 local ts = require('nvim-treesitter')

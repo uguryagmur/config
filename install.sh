@@ -62,9 +62,20 @@ else
     echo "skip    pi packages: pi is not installed (https://pi.dev); pi installs them on its first start"
 fi
 
+# nvim helper scripts on PATH (pi-latex: LaTeX formulas -> Unicode, see docs/nvim.md)
+for script in "$repo"/nvim/scripts/*; do
+    [[ -f $script ]] || continue
+    install_one "nvim/scripts/${script##*/}" "$HOME/.local/bin/${script##*/}"
+done
+# pi-latex-display: same script, invoked under a second name (2D formula layout)
+if [[ -L $HOME/.local/bin/pi-latex ]]; then
+    ln -sfn -- "$(readlink -- "$HOME/.local/bin/pi-latex")" "$HOME/.local/bin/pi-latex-display"
+    echo "link    $HOME/.local/bin/pi-latex-display"
+fi
+
 # Optional extras (not required; the docs say what they add)
-for c in mmdc magick; do
-    command -v $c >/dev/null 2>&1 || echo "optional $c not installed (see docs/kitty.md)"
+for c in mmdc magick latex2text; do
+    command -v $c >/dev/null 2>&1 || echo "optional $c not installed (see docs/kitty.md, docs/nvim.md)"
 done
 
 cat <<'EOF'

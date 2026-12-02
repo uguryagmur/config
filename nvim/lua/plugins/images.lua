@@ -16,6 +16,9 @@ require('snacks').setup({
     -- are lost. pi renders mermaid itself, so no tmux query here either.
     env = { TERM = 'tmux' }, -- no TMUX flag: skips snacks' client-termname lookup
     detect = false, -- ... and overrides what it detected from $TERM
+    -- Formulas are rendered as Unicode text by render-markdown (plugins/markdown.lua),
+    -- so do not draw them as pictures too (that would need a TeX distribution).
+    math = { enabled = false },
   },
 })
 

@@ -125,6 +125,7 @@ slow commands took. → [all bash details](docs/bash.md)
 | markdown with `![..](x.png)` or ```` ```mermaid ```` | drawn inline in the buffer |
 | `Space m i` | Image under the cursor in a float |
 | `Space m I` | Picker with every image in the project |
+| `$x^2$`, `$$...$$`, ```` ```math ```` | LaTeX formulas rendered as Unicode maths (also in pi) |
 
 Mermaid needs `npm install -g --prefix ~/.local @mermaid-js/mermaid-cli` once.
 → [kitty, images, terminals](docs/kitty.md)
