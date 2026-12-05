@@ -35,7 +35,8 @@ flowchart TD
     N -->|pass, last phase| O{"final review: full suite + public API diff / gate: final"}
     N -.->|"replan: plan proved wrong"| H
     O -->|feedback| B & H & J
-    O --> P(done)
+    O --> LS["lessons: agents-md-proposal.md for the project's AGENTS.md (human decides)"]
+    LS --> P(done)
 ```
 
 Small tasks skip the optional boxes (area researchers, impact map, Mikado probe); the tools refuse to skip what the task size requires. At any point the orchestrator's context can be compacted (below).
@@ -58,6 +59,7 @@ Small tasks skip the optional boxes (area researchers, impact map, Mikado probe)
   research/03-probe-<idea>.md   Mikado graph: what really breaks, leaves first
   research/00-questions.md, area-<n>-<slug>.md, idea-<n>-<slug>.md
   decision.md        chosen idea + why                 plan.md, progress.md, summary.md
+  agents-md-proposal.md     verified commands, constraints, pitfalls for the project's AGENTS.md
   reviews/           every review document             agents/   full subagent reports
 ```
 
@@ -121,4 +123,4 @@ Each transition returns the instructions ("stage card") for the new stage - foll
 
 ## Final report (stage done)
 
-In chat: outcome in two sentences; what changed (files/phases); how to verify manually; decisions and assumptions (from decisions.md); known issues; artifacts path; branch/commits.
+In chat: outcome in two sentences; what changed (files/phases); how to verify manually; decisions and assumptions (from decisions.md); known issues; the AGENTS.md proposal (apply with `/skill:project-context`); artifacts path; branch/commits.

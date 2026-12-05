@@ -16,7 +16,7 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 
    Re-size later (`set_size` again, with a reason) when research reveals more coupling; budgets never drop below what is used.
 3. Not small: in ONE `subagent` call, read-only `scout`s on different areas plus one `worker` that builds and tests; write `research/01-baseline.md`:
-   - map of the relevant code (areas, entry points, ownership boundaries); the repo's agent instructions (AGENTS.md / CLAUDE.md / CONTRIBUTING) and the conventions they state;
+   - map of the relevant code (areas, entry points, ownership boundaries); the repo's agent instructions (AGENTS.md / CLAUDE.md / CONTRIBUTING) and the conventions they state. If AGENTS.md has a project-context block, audit it first (`skills/project-context/scripts/verify-context.sh AGENTS.md`): its verified commands are the starting point, its failures are findings;
    - exact build, test, lint commands; how long each takes; **targeted** test commands per area (implementers cannot run a one-hour suite per WP);
    - the **current** test result: failing/flaky tests BEFORE any change (later reviews compare against this);
    - the commit (`git rev-parse HEAD`);
@@ -101,9 +101,10 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 1. Full verification once (build, full test suite, lint/type-check) - via one `worker` if verbose. Compare with the baseline: new failures, fixed failures, unchanged pre-existing failures.
    Libraries: diff the public API against the run's start commit with the ecosystem's tool where available (`cargo semver-checks`, `cargo public-api`, japicmp, API Extractor, `abi-compliance-checker`/`abidiff`, `griffe check`), or by comparing exported symbols/headers. Every change must be intended by the plan, and breaking ones must be called out in summary.md.
 2. Write `reviews/final-review-<k>.md` from the plan's Traceability table: each requirement and compatibility boundary → evidence (test, command, commit, file:line) → met / not met.
-3. Write `summary.md`: what changed and why, files/phases, how to verify manually, decisions and assumptions (from decisions.md), known issues, branch/commits.
-4. Human mode: `rpi_gate` gate `final` with that summary. Accept → `rpi_transition` to `done`. Feedback → transition back to `implement` / `plan` / `research` as decided (free) and address it.
-5. Auto mode: unmet requirements and budget left → back to `implement` (or `plan`). Otherwise `rpi_transition` to `done` with an acceptance summary as the reason, listing known issues.
+3. **Lessons for the project:** write `agents-md-proposal.md` - a proposed project-context block for the project's AGENTS.md (format: `skills/project-context`): commands verified during this run (baseline, phase checks) with durations, constraints found, and pitfalls this run hit (plan mismatches, review must-fixes, failed attempts in log.md/decisions.md). Only verified facts. Never apply it yourself; the human decides (mention it in summary.md and at the final gate).
+4. Write `summary.md`: what changed and why, files/phases, how to verify manually, decisions and assumptions (from decisions.md), known issues, branch/commits.
+5. Human mode: `rpi_gate` gate `final` with that summary. Accept → `rpi_transition` to `done`. Feedback → transition back to `implement` / `plan` / `research` as decided (free) and address it.
+6. Auto mode: unmet requirements and budget left → back to `implement` (or `plan`). Otherwise `rpi_transition` to `done` with an acceptance summary as the reason, listing known issues.
 
 ## done
 The flow is finished. Give the user the final report described in the skill (outcome, changes, manual verification steps, decisions/assumptions, known issues, artifacts, branch).

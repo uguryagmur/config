@@ -192,6 +192,7 @@ flowchart TD
     I -.->|"many independent edits"| PO["parallel-orchestration: split into orthogonal waves"]
     I -.->|"same edit at many call sites"| LSC["large-scale-change: codemod, expand, shards, contract"]
     I --> D(["done"])
+    D -.->|"lessons learned"| PC["project-context: short, verified AGENTS.md block for the project"]
     RL["ralph-loop: same prompt in a loop, unattended, for a backlog"]
 ```
 
@@ -202,6 +203,7 @@ flowchart TD
 | `rpi-plan` | turn research into small, reviewable phases; inside a phase, work that can run in parallel without touching the same files | a plan document |
 | `rpi-analyze` | read every document of a change (task, constraints, research, plan) and check they agree: each requirement has a phase and a test, no phase does unrequested work, no rule is broken; changes nothing | a traceability table and a list of findings by severity |
 | `rpi-implement` | carry out a plan phase by phase, verify, review, record progress | code + an updated plan |
+| `project-context` | keep a short block in a project's AGENTS.md with what agents cannot see in the code: commands that really work (each one run and timed), generated directories, conventions with their source, mistakes made before | a verified AGENTS.md block; `verify-context.sh` re-checks it |
 | `mikado-probe` | before a risky refactor, try it for real in a throwaway checkout and let the compiler show what depends on what; recurse; delete the attempt | a prerequisite graph: where to start safely, and surprises the research missed |
 | `characterization-tests` | before changing code that has no tests, record what it does **today** (outputs for many inputs) as tests that pass now; afterwards every difference is either intended or a bug | tests that pin today's behavior; `golden.sh` for anything with a command line |
 | `large-scale-change` | the same edit at hundreds of places (rename, API migration): a tool makes the edit, the old and new form coexist, the files are split into small shards that are built, tested and committed one by one (in parallel), then the old form is removed | a codemod script, one commit per shard, nothing half-migrated |

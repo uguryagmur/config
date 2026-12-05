@@ -201,6 +201,7 @@ Skills load when the task matches; force one with `/skill:<name> <request>`.
 | `ralph-loop` | set up and run a Ralph loop | `thoughts/ralph/<run>/` |
 | `characterization-tests` | pin what untested code does today (snapshot / golden / approval tests that pass on the unchanged code) before changing it; in `/rpi` it becomes phase 0 ([how](../pi/skills/characterization-tests/SKILL.md)) | tests; `golden.sh` cases in `tests/golden/` |
 | `large-scale-change` | one mechanical edit across many files: codemod, expand, disjoint shards (built/tested/committed separately, in parallel), contract ([how](../pi/skills/large-scale-change/SKILL.md)) | codemod script, a commit per shard |
+| `project-context` | create / refresh / audit a short verified block in a project's AGENTS.md (commands run and timed, layout, conventions with sources, pitfalls); `/rpi` proposes one at the end ([how](../pi/skills/project-context/SKILL.md)) | AGENTS.md block (shown as a diff, never committed by the agent) |
 | `mikado-probe` | before a risky move/cut/API change: try it in a throwaway git worktree, let the build reveal the prerequisites, recurse, report the graph ([how](../pi/skills/mikado-probe/SKILL.md)) | `research/03-probe-<idea>.md` or `thoughts/research/<date>-probe-<slug>.md` |
 
 `thoughts/` is the `artifactsDir` in `orchestra.json`. Commit it if you want the research and plans as team documentation; otherwise add it to the project's `.gitignore`.
@@ -252,7 +253,8 @@ flowchart TD
     N -->|pass, last phase| O{"final review: full suite + public API diff / gate: final"}
     N -.->|"replan: plan proved wrong"| H
     O -->|feedback| B & H & J
-    O --> P(done)
+    O --> LS["lessons: agents-md-proposal.md for the project's AGENTS.md (human decides)"]
+    LS --> P(done)
 ```
 
 The `rpi_*` tools only allow these edges. Each transition hands the orchestrator the instructions for the next stage (`pi/skills/rpi-flow/references/stages.md`). This diagram is a copy of the one in `pi/skills/rpi-flow/SKILL.md`; `node pi/scripts/check-sync.mjs` checks that they, the stage cards and the state machine agree.
@@ -310,6 +312,7 @@ Research describes the code at one commit. On `rpi_status`, `/rpi resume` and wh
 | `decisions.md` | every decision, assumption, risk and your gate feedback |
 | `log.md` | timeline of transitions, budgets, gates, compactions |
 | `handoff.md` | the orchestrator's notes at the last intentional compaction |
+| `agents-md-proposal.md` | lessons of the run for the project's AGENTS.md (verified commands, constraints, pitfalls); you decide whether to apply it |
 | `agents/` | full reports of all subagents |
 | `state.json` | the flow state (resume uses it) |
 
