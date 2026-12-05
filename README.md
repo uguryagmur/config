@@ -202,7 +202,7 @@ flowchart TD
 |---|---|---|
 | `rpi-flow` | the orchestrated research → plan → implement pipeline with review loops and gates; start it with `/rpi` | `thoughts/rpi/<run>/` with every document, a branch with one commit per phase |
 | `rpi-research` | find out how the relevant code works **today**, with sources (`file:line`), before anyone decides anything | a research document |
-| `rpi-plan` | turn research into small, reviewable phases; inside a phase, work that can run in parallel without touching the same files | a plan document |
+| `rpi-plan` | turn research into small, reviewable phases; inside a phase, work that can run in parallel without touching the same files. It picks a named change pattern first ([change patterns](pi/skills/rpi-plan/references/change-patterns.md): expand/migrate/contract, branch by abstraction, strangler fig, feature flag, ...) | a plan document |
 | `rpi-analyze` | read every document of a change (task, constraints, research, plan) and check they agree: each requirement has a phase and a test, no phase does unrequested work, no rule is broken; changes nothing | a traceability table and a list of findings by severity |
 | `rpi-implement` | carry out a plan phase by phase, verify, review, record progress | code + an updated plan |
 | `project-context` | keep a short block in a project's AGENTS.md with what agents cannot see in the code: commands that really work (each one run and timed), generated directories, conventions with their source, mistakes made before | a verified AGENTS.md block; `verify-context.sh` re-checks it |

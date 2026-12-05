@@ -26,7 +26,8 @@ Every requirement, compatibility boundary and constraint, where it is delivered 
 | C1 | ... (baseline: constraint, or task.md: boundary) | all | ... | planned |
 
 ## Approach
-The design and why; alternatives rejected and why.
+**Pattern:** <expand / migrate / contract | branch by abstraction | strangler fig | feature flag | characterization first | leaves first | sharded large-scale change - see change-patterns.md>
+The design and why; alternatives rejected and why. How the phases follow the pattern.
 
 ---
 

@@ -17,7 +17,8 @@ Check, in this order:
 8. **Compatibility** - public API / format changes are intended, staged (add, migrate, deprecate, remove) and called out; dependents are handled.
 9. **Reviewability** - phases a human can review in one sitting; mechanical bulk edits done by a codemod in expand / sharded migrate / contract phases, with disjoint shard `owns`.
 10. **Safety net** - every touched behavior is covered by an existing test or by phase 0 characterization tests.
-11. **Traceability** (the rpi-analyze checks) - fill or verify the plan's `## Traceability` table: every requirement and compatibility boundary from task.md, and every constraint from the baseline, maps to a phase/WP and a verification; every WP maps back to a requirement; no contradictions or terminology drift between task, research, decision and plan. Report findings by severity (CRITICAL / HIGH / MEDIUM / LOW); any CRITICAL makes the verdict UPDATE NEEDED.
+11. **Pattern** - the Approach names a change pattern that fits (pi/skills/rpi-plan/references/change-patterns.md) and the phases follow it (e.g. no contract before migration is complete, both flag states tested, characterization tests before the change).
+12. **Traceability** (the rpi-analyze checks) - fill or verify the plan's `## Traceability` table: every requirement and compatibility boundary from task.md, and every constraint from the baseline, maps to a phase/WP and a verification; every WP maps back to a requirement; no contradictions or terminology drift between task, research, decision and plan. Report findings by severity (CRITICAL / HIGH / MEDIUM / LOW); any CRITICAL makes the verdict UPDATE NEEDED.
 
 Write the review to the path you own:
 

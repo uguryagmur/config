@@ -192,7 +192,7 @@ Skills load when the task matches; force one with `/skill:<name> <request>`.
 | Skill | Use it for | Output |
 |---|---|---|
 | `rpi-research` | understand how code works today (+ assess candidate approaches) with parallel scouts/researchers | `thoughts/research/<date>-<slug>.md` |
-| `rpi-plan` | phased plan, orthogonal work packages with file ownership, success criteria; interactive | `thoughts/plans/<date>-<slug>.md` |
+| `rpi-plan` | phased plan, orthogonal work packages with file ownership, success criteria; interactive. Phases follow a named change pattern ([change-patterns.md](../pi/skills/rpi-plan/references/change-patterns.md), each with a diagram) | `thoughts/plans/<date>-<slug>.md` |
 | `rpi-analyze` | cross-check task, constraints, research, decision and plan: traceability matrix (requirement → phase → verification) and findings by severity; read-only ([how](../pi/skills/rpi-analyze/SKILL.md)) | the plan's Traceability table + findings |
 | `rpi-implement` | execute a plan phase by phase with parallel implementers, verify, review, record progress | code + updated plan |
 | `rpi-flow` | the whole flow, orchestrated - start it with `/rpi` (not by itself) | `thoughts/rpi/<run>/` |
@@ -242,7 +242,7 @@ flowchart TD
     F -->|"pick best idea, with reasoning"| G{idea check}
     G -->|idea update needed| F
     G -->|"gate: research (human reads impact map + decision)"| ST1["stale-research check"]
-    ST1 --> H["plan (phase 0 pins untested behavior)"]
+    ST1 --> H["plan: change pattern, phase 0 pins untested behavior"]
     H --> I{"plan review: every caller handled, every requirement traced?"}
     I -->|update needed| H
     I -->|"gate: plan (phases leaves-first)"| ST2["stale-research check"]
@@ -346,6 +346,7 @@ ACE-FCA's own failure case (removing hadoop from parquet-java) was research that
 And the rules that follow from it:
 - a claim like "X can be moved safely" is a gap unless backed by a reference search and the dependency graph;
 - the plan has an **Impact and compatibility** section, every caller from the impact map is handled, public APIs stay compatible (add, migrate, deprecate, remove) unless the task says otherwise;
+- the plan names its change pattern (expand / migrate / contract, branch by abstraction, strangler fig, feature flag, characterization first, leaves first, sharded LSC) and its phases follow it;
 - phases are reviewable in one sitting; mechanical bulk edits use a codemod in expand / sharded migrate / contract phases (`large-scale-change`), not dozens of hand edits;
 - the baseline records the project's **constraints** with evidence and the task's **compatibility boundaries**; plan review traces every requirement, boundary and constraint to a phase and a check (`rpi-analyze`);
 - touched behavior without tests is pinned first (phase 0, characterization tests passing on the unchanged code);

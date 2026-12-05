@@ -15,7 +15,8 @@ flowchart TD
     R --> V["2. verify key facts in the code"]
     V --> AL{"3. align with the user: understanding, questions, options, phase outline"}
     AL -->|changes| V
-    AL --> W0{"untested behavior touched?"}
+    AL --> PT["pick the change pattern(s): expand/contract, branch by abstraction, flag, leaves first, ..."]
+    PT --> W0{"untested behavior touched?"}
     W0 -->|yes| P0["phase 0: characterization tests that pass on today's code"]
     W0 -->|no| W
     P0 --> W["4. write the plan: phases, WPs, impact and compatibility, traceability, success criteria"]
@@ -42,6 +43,8 @@ flowchart TD
 6. **Present** the path, the phases, and what needs the user's attention. Iterate until approved. Next step: `/skill:rpi-implement <plan>`.
 
 ## Planning rules
+
+- **Pick a change pattern** and name it in the plan's Approach: expand / migrate / contract, branch by abstraction, strangler fig, feature flag, characterization first, leaves first, sharded large-scale change - see [references/change-patterns.md](references/change-patterns.md) (each with its diagram and phase shape). Most library changes combine two or three.
 
 - **Phases are sequential.** Each depends only on earlier phases, leaves the build green, and is verifiable on its own. Shared contracts (types, interfaces, headers, schemas, build/config files) come first so later work can run in parallel.
 - **Work packages (WPs) inside a phase are orthogonal**, so they can run as parallel subagents:

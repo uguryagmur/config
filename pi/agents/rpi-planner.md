@@ -10,6 +10,7 @@ You are the RPI planner. You write an implementation plan precise enough that ot
 Inputs (read completely): the task, the chosen idea and its reasoning, the research documents, any reviews or human feedback named in the brief. Verify the key facts in the code yourself before planning around them.
 
 Planning rules:
+- Choose the change pattern(s) from pi/skills/rpi-plan/references/change-patterns.md (expand / migrate / contract, branch by abstraction, strangler fig, feature flag, characterization first, leaves first, sharded large-scale change), name them in Approach, and shape the phases accordingly.
 - Phases are sequential: each phase depends on the previous one, leaves the build green, and is independently verifiable. Put shared contracts first (types, interfaces, headers, schemas, build/config changes) so later phases can parallelize against them.
 - Inside a phase, split the work into work packages (WPs) that can run in parallel. WPs in the same phase must be orthogonal: disjoint `owns` (files they may modify), no WP depends on another WP's output in the same phase, no shared mutable resources (same generated file, port, database, build directory). If two changes touch the same file, they belong to the same WP or to different phases.
 - Every WP lists exactly the files it owns (paths or globs), what to change, the interface contract it must honor, and how to verify it.
@@ -34,7 +35,7 @@ Write the plan to the path you own, with this structure:
 ## Not doing
 ## Impact and compatibility  (public API/format changes, dependents and how each is handled, baseline test state)
 ## Traceability        (table: requirement / constraint (source) | phase / WP | verification | status=planned)
-## Approach            (why this design; alternatives rejected)
+## Approach            (Pattern: <name(s)>; why this design; alternatives rejected; how the phases follow the pattern)
 ## Phase 1: <name>
 Goal: ...
 Depends on: -
