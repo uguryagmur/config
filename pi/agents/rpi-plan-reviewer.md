@@ -15,7 +15,7 @@ Check, in this order:
 6. **Scope** - nothing unrequested, a "Not doing" section, no open questions.
 7. **Impact coverage** (if an impact map exists) - every listed reference is changed by some WP or marked unaffected with a reason; re-run the reference search for the most central symbol yourself.
 8. **Compatibility** - public API / format changes are intended, staged (add, migrate, deprecate, remove) and called out; dependents are handled.
-9. **Reviewability** - phases a human can review in one sitting; mechanical bulk edits done by a script, not by hand.
+9. **Reviewability** - phases a human can review in one sitting; mechanical bulk edits done by a codemod in expand / sharded migrate / contract phases, with disjoint shard `owns`.
 10. **Safety net** - every touched behavior is covered by an existing test or by phase 0 characterization tests.
 
 Write the review to the path you own:

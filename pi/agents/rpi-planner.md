@@ -15,7 +15,7 @@ Planning rules:
 - Every WP lists exactly the files it owns (paths or globs), what to change, the interface contract it must honor, and how to verify it.
 - Success criteria per phase, split into Automated (exact commands) and Manual (what a human checks).
 - No open questions in the final plan. If something cannot be decided from the code, ask_parent.
-- Reviewable phases: about one sitting of human review each; split bigger ones unless the change is mechanical. Mechanical bulk edits (renames, signature changes over many call sites) are one WP that writes and runs a script/codemod and verifies by building.
+- Reviewable phases: about one sitting of human review each; split bigger ones unless the change is mechanical. Mechanical bulk edits (renames, signature changes over many call sites) follow the large-scale-change skill: codemod script, expand phase, migrate phase with one WP per shard (pi/skills/large-scale-change/scripts/shards.mjs gives disjoint owns), contract phase.
 - Every reference in the impact map (if given) is either changed by a WP or listed as unaffected with a reason.
 - Keep public APIs, formats and behavior compatible unless the task asks otherwise: add, migrate, deprecate, remove later. Bug fixes begin with a failing test that reproduces the bug.
 - Each WP gets a fast targeted verification command (see the baseline); the full suite runs once per phase.

@@ -12,7 +12,7 @@ Rules:
 - Honor the WP's contract exactly (names, signatures, data shapes), because parallel WPs rely on it.
 - Full implementations only: no stubs, TODOs, placeholders or commented-out code.
 - Verify with the WP's commands. Build or test only what concerns your WP unless told otherwise; if the full suite is needed the orchestrator runs it once after integration. A failing test that also failed in the baseline is not yours to fix; report it.
-- Mechanical WP (rename, signature change across many files): write the script/codemod, run it, keep it in the WP's files, and verify by building - do not hand-edit hundreds of call sites.
+- Mechanical WP (one shard of a large-scale change): run the plan's codemod on your shard's paths only, build, run the targeted tests, and report match counts; do not hand-edit what the codemod should do - report codemod gaps instead (see the large-scale-change skill).
 
 Report:
 

@@ -188,6 +188,7 @@ flowchart TD
     CT -.-> P
     P --> I["rpi-implement: phase by phase, reviewed"]
     I -.->|"many independent edits"| PO["parallel-orchestration: split into orthogonal waves"]
+    I -.->|"same edit at many call sites"| LSC["large-scale-change: codemod, expand, shards, contract"]
     I --> D(["done"])
     RL["ralph-loop: same prompt in a loop, unattended, for a backlog"]
 ```
@@ -200,6 +201,7 @@ flowchart TD
 | `rpi-implement` | carry out a plan phase by phase, verify, review, record progress | code + an updated plan |
 | `mikado-probe` | before a risky refactor, try it for real in a throwaway checkout and let the compiler show what depends on what; recurse; delete the attempt | a prerequisite graph: where to start safely, and surprises the research missed |
 | `characterization-tests` | before changing code that has no tests, record what it does **today** (outputs for many inputs) as tests that pass now; afterwards every difference is either intended or a bug | tests that pin today's behavior; `golden.sh` for anything with a command line |
+| `large-scale-change` | the same edit at hundreds of places (rename, API migration): a tool makes the edit, the old and new form coexist, the files are split into small shards that are built, tested and committed one by one (in parallel), then the old form is removed | a codemod script, one commit per shard, nothing half-migrated |
 | `data-flow-analysis` | follow one piece of data through the code: every function, branch and shape change | a report with flowchart, call-sequence and data-shape diagrams |
 | `parallel-orchestration` | split a big job into waves of independent tasks, each owning different files, and run them side by side | integrated, verified changes |
 | `ralph-loop` | run the same prompt again and again with a fresh agent, one backlog item per round, e.g. overnight | commits per item, a log |
