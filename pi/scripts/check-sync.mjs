@@ -7,7 +7,8 @@
 //   docs/pi.md                         a verbatim copy of the diagram, the size/budget table
 //   all skills + docs                  every mermaid diagram renders (check-mermaid.mjs)
 //
-//   skills/*/SKILL.md                  every skill: listed in README.md and docs/pi.md
+//   skills/*/SKILL.md                  every skill: a "For humans" section with a diagram,
+//                                      listed in README.md and docs/pi.md
 //
 // Run from anywhere: node pi/scripts/check-sync.mjs   (exit 1 on any mismatch)
 //                    node pi/scripts/check-sync.mjs --fix   (first copies the skill's flow
@@ -86,7 +87,10 @@ check("every rpi_* tool is mentioned in the skill or the stage cards", !undocume
 // --- every skill is explained where humans look ------------------------------------------
 const skillNames = fs.readdirSync(path.join(pkg, "skills")).filter((d) => fs.existsSync(path.join(pkg, "skills", d, "SKILL.md")));
 for (const name of skillNames) {
-	const front = read(`skills/${name}/SKILL.md`).match(/^---\n(?:[\s\S]*?\n)?name: ([\w-]+)/);
+	const body = read(`skills/${name}/SKILL.md`);
+	const front = body.match(/^---\n(?:[\s\S]*?\n)?name: ([\w-]+)/);
+	const humans = body.indexOf("## For humans");
+	check(`skill ${name}: has a "## For humans" section with a diagram`, humans >= 0 && body.indexOf("```mermaid", humans) >= 0 && body.indexOf("```mermaid", humans) < (body.indexOf("\n## ", humans + 5) === -1 ? Infinity : body.indexOf("\n## ", humans + 5)));
 	check(`skill ${name}: frontmatter name matches the directory`, front?.[1] === name, `name: ${front?.[1]}`);
 	const docsSkills = docs.slice(docs.indexOf("## 3. Skills"), docs.indexOf("## 4."));
 	check(`skill ${name}: listed in docs/pi.md "Skills"`, docsSkills.includes(`\`${name}\``));

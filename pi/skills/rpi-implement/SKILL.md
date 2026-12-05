@@ -5,6 +5,14 @@ description: Implement an approved plan phase by phase - parallel subagents for 
 
 # RPI implement
 
+## For humans: what this does and why
+
+Executes an approved plan one phase at a time: one implementer subagent per work package
+(in parallel, each limited to its own files - edits outside them are blocked), then the
+phase's checks, a review, a record of what was done in the plan, and a pause for you to
+check what only a human can. When reality differs from the plan, small differences are
+fixed and noted; big ones stop the run and come back to you with options.
+
 Third step of research -> plan -> implement. The plan is your guide; your judgment matters when reality differs.
 
 > Inside an active `/rpi` flow, follow the flow's stage card (`rpi_status`) instead; this skill is the standalone version.

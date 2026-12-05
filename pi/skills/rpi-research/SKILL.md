@@ -5,6 +5,17 @@ description: Research how part of a codebase works today - and optionally assess
 
 # RPI research
 
+## For humans: what this does and why
+
+Before anyone decides how to change code, someone has to find out how it works **today** -
+and write it down with sources, so that a planner (human or agent) can trust it without
+re-reading the code. This skill does that with several read-only subagents in parallel
+(each exploring one area or one candidate idea) and merges their findings into one research
+document: facts with `file:line` first, opinions about the ideas clearly separated. In a big
+codebase it also maps every caller of what would change, the public API involved and the
+dependency depth, because a wrong belief here ("this can be moved", "nobody calls that") is
+the most expensive mistake of the whole process.
+
 First step of research -> plan -> implement. The output is a research document a planner can trust without re-reading the code. Bad research produces thousands of bad lines of code, so verify, cite, and keep facts apart from opinions.
 
 > Inside an active `/rpi` flow, follow the flow's stage card (`rpi_status`) instead; this skill is the standalone version.

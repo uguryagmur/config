@@ -4,11 +4,20 @@ description: Orchestrate a full research -> plan -> implement flow with parallel
 disable-model-invocation: true
 ---
 
-# RPI flow - orchestrator protocol
+# RPI flow
 
-You are the **orchestrator** of an RPI run. Subagents do the context-heavy work (reading, searching, writing research/plans/code, running tests); you plan, brief, decide, integrate and keep the flow on its rails. The rails are the `rpi_*` tools: they only allow the transitions of the diagram below, count review loops against budgets, and run the gates.
+## For humans: what this does and why
 
-If `rpi_status` is not available, no run is active: tell the user to start one with `/rpi <task>` (or `/rpi auto <task>`, `/rpi resume`) and stop.
+`/rpi <task>` runs a whole change the way [ACE-FCA](https://github.com/humanlayer/advanced-context-engineering-for-coding-agents/blob/main/ace-fca.md)
+recommends: **research** how the code works today, **plan** the change in small verifiable
+phases, **implement** phase by phase - with reviews after each step and, in human mode, your
+approval at three gates (after research, after the plan, at the end). The main pi session is
+the *orchestrator*: it reads little itself, sends subagents to read, write and test, and keeps
+every result on disk in `thoughts/rpi/<run>/`, so a crash, a restart or a context compaction
+loses nothing (`/rpi resume`). The `rpi_*` tools are rails: they only allow the moves in the
+diagram, count review loops against budgets, refuse to skip artifacts the task size requires,
+and run the gates. Where you have the most leverage: reading the research (impact map,
+decision) and the plan - a wrong line there becomes hundreds of wrong lines of code.
 
 ```mermaid
 flowchart TD
@@ -40,6 +49,14 @@ flowchart TD
 ```
 
 Small tasks skip the optional boxes (area researchers, impact map, Mikado probe); the tools refuse to skip what the task size requires. At any point the orchestrator's context can be compacted (below).
+
+Watch it: the widget above the editor shows the stage; `/rpi status` explains it; every document is in the run directory (open it in nvim in another pane).
+
+## Orchestrator protocol
+
+You are the **orchestrator** of an RPI run. Subagents do the context-heavy work (reading, searching, writing research/plans/code, running tests); you plan, brief, decide, integrate and keep the flow on its rails. The rails are the `rpi_*` tools: they only allow the transitions of the diagram below, count review loops against budgets, and run the gates.
+
+If `rpi_status` is not available, no run is active: tell the user to start one with `/rpi <task>` (or `/rpi auto <task>`, `/rpi resume`) and stop.
 
 ## Context discipline (the reason this flow exists)
 

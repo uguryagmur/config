@@ -5,6 +5,15 @@ description: Turn a task (and research) into a phased implementation plan - sequ
 
 # RPI plan
 
+## For humans: what this does and why
+
+A plan turns research into steps small enough to review and safe enough to execute: phases
+that each leave the build green and can be verified on their own, and inside each phase
+*work packages* that different agents can do in parallel because they never touch the same
+files. It follows a named change pattern (for example "expand / migrate / contract"), pins
+untested behavior with tests first, and traces every requirement to the phase and the test
+that delivers it. You review the plan, not the code: it is where your corrections are cheapest.
+
 Second step of research -> plan -> implement. A bad line of plan becomes hundreds of bad lines of code, so be skeptical, verify against the code, and resolve every question before the plan is final.
 
 > Inside an active `/rpi` flow, follow the flow's stage card (`rpi_status`) instead; this skill is the standalone, interactive version.
