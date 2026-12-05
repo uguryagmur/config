@@ -17,6 +17,14 @@ Explicitly out of scope.
 - Dependents affected (inside the repo: packages, bindings, examples; outside: known users) and how each is handled.
 - Baseline test state this plan starts from (pre-existing failures: `research/01-baseline.md`).
 
+## Traceability
+Every requirement, compatibility boundary and constraint, where it is delivered and how it is proven (see the rpi-analyze skill).
+
+| # | Requirement / constraint (source) | Phase / WP | Verification | Status |
+|---|---|---|---|---|
+| R1 | ... (task.md) | 1 / WP 1.1 | `command` or test name | planned |
+| C1 | ... (baseline: constraint, or task.md: boundary) | all | ... | planned |
+
 ## Approach
 The design and why; alternatives rejected and why.
 

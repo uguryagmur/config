@@ -18,8 +18,10 @@ flowchart TD
     AL --> W0{"untested behavior touched?"}
     W0 -->|yes| P0["phase 0: characterization tests that pass on today's code"]
     W0 -->|no| W
-    P0 --> W["4. write the plan: phases, WPs, impact and compatibility, success criteria"]
-    W --> O{"orthogonality + coverage: disjoint owns, every caller handled?"}
+    P0 --> W["4. write the plan: phases, WPs, impact and compatibility, traceability, success criteria"]
+    W --> AN{"rpi-analyze: every requirement traced, no scope creep, no contradictions?"}
+    AN -->|findings| W
+    AN --> O{"orthogonality + coverage: disjoint owns, every caller handled?"}
     O -->|conflict| W
     O --> RV{"5. plan review (medium / large)"}
     RV -->|blocking issues| W
@@ -36,7 +38,7 @@ flowchart TD
    - design options with trade-offs, if the approach is not decided;
    - a phase outline (names + one-line goals) for buy-in.
 4. **Write the plan** with [references/plan-template.md](references/plan-template.md) to `thoughts/plans/YYYY-MM-DD-<slug>.md` (`artifactsDir` from `~/.pi/agent/orchestra.json`; default `thoughts`).
-5. **Review it.** Medium/large plans: run an `rpi-plan-reviewer` subagent (owns its review file) and fix what it finds. Always do the orthogonality check below yourself.
+5. **Review it.** Fill the Traceability table and run the cross-document check (`/skill:rpi-analyze`). Medium/large plans: run an `rpi-plan-reviewer` subagent (owns its review file; it includes those checks) and fix what it finds. Always do the orthogonality check below yourself.
 6. **Present** the path, the phases, and what needs the user's attention. Iterate until approved. Next step: `/skill:rpi-implement <plan>`.
 
 ## Planning rules

@@ -186,6 +186,8 @@ flowchart TD
     R --> P["rpi-plan: phases, parallel work packages, tests"]
     P -.->|"untested behavior touched"| CT["characterization-tests: pin today's behavior first (phase 0)"]
     CT -.-> P
+    P -.->|"before approving"| AN["rpi-analyze: requirements traced to phases and tests, no contradictions"]
+    AN -.-> P
     P --> I["rpi-implement: phase by phase, reviewed"]
     I -.->|"many independent edits"| PO["parallel-orchestration: split into orthogonal waves"]
     I -.->|"same edit at many call sites"| LSC["large-scale-change: codemod, expand, shards, contract"]
@@ -198,6 +200,7 @@ flowchart TD
 | `rpi-flow` | the orchestrated research → plan → implement pipeline with review loops and gates; start it with `/rpi` | `thoughts/rpi/<run>/` with every document, a branch with one commit per phase |
 | `rpi-research` | find out how the relevant code works **today**, with sources (`file:line`), before anyone decides anything | a research document |
 | `rpi-plan` | turn research into small, reviewable phases; inside a phase, work that can run in parallel without touching the same files | a plan document |
+| `rpi-analyze` | read every document of a change (task, constraints, research, plan) and check they agree: each requirement has a phase and a test, no phase does unrequested work, no rule is broken; changes nothing | a traceability table and a list of findings by severity |
 | `rpi-implement` | carry out a plan phase by phase, verify, review, record progress | code + an updated plan |
 | `mikado-probe` | before a risky refactor, try it for real in a throwaway checkout and let the compiler show what depends on what; recurse; delete the attempt | a prerequisite graph: where to start safely, and surprises the research missed |
 | `characterization-tests` | before changing code that has no tests, record what it does **today** (outputs for many inputs) as tests that pass now; afterwards every difference is either intended or a bug | tests that pin today's behavior; `golden.sh` for anything with a command line |

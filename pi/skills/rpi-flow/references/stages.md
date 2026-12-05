@@ -19,8 +19,10 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
    - map of the relevant code (areas, entry points, ownership boundaries); the repo's agent instructions (AGENTS.md / CLAUDE.md / CONTRIBUTING) and the conventions they state;
    - exact build, test, lint commands; how long each takes; **targeted** test commands per area (implementers cannot run a one-hour suite per WP);
    - the **current** test result: failing/flaky tests BEFORE any change (later reviews compare against this);
-   - the commit (`git rev-parse HEAD`).
-**Exit:** size set; baseline written unless small. → `research` (the tool records the commit for the stale-research check).
+   - the commit (`git rev-parse HEAD`);
+   - **Constraints**: project rules that are already true, each with its evidence (README, CONTRIBUTING, AGENTS.md, CI config, Cargo.toml/pyproject settings): supported platforms and toolchain versions, API stability / semver policy, formatting and lint gates, dependency policy. Do not invent rules; no evidence, no constraint.
+4. Append **Compatibility boundaries** to `task.md`: what this task must NOT change (public APIs, file/wire formats, behavior of untouched features, performance budgets), from the task text and the constraints. Unclear ones: ask (human mode) or decide and `rpi_record` (auto).
+**Exit:** size set; baseline written unless small; compatibility boundaries in task.md. → `research` (the tool records the commit for the stale-research check).
 
 ## research
 **Goal:** understand the code as it is today and explore several candidate ideas in parallel.
@@ -68,10 +70,11 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 ## plan_review
 **Goal:** catch plan errors before they become code.
 1. Dispatch `rpi-plan-reviewer` (owns `reviews/plan-review-<k>.md`).
-2. Check orthogonality yourself as well: inside each phase, are the WPs' `owns` disjoint, free of mutual dependencies and shared mutable resources? Are shared contracts in an earlier phase?
+2. The reviewer also runs the cross-document check (`skills/rpi-analyze`): every requirement and compatibility boundary → phase/WP → verification in the plan's `## Traceability` table; work without a requirement; constraint violations; contradictions. Any CRITICAL finding = update needed.
+3. Check orthogonality yourself as well: inside each phase, are the WPs' `owns` disjoint, free of mutual dependencies and shared mutable resources? Are shared contracts in an earlier phase?
    Check coverage: every reference in `research/02-impact.md` is handled by some WP (changed, or explicitly unaffected with a reason). An unhandled caller is a blocking issue.
-3. Update needed → `rpi_transition` to `plan` with the blocking issues.
-4. Pass → `rpi_gate` gate `plan` (summary: phases with goals and WP counts, success criteria, risks, what is not being done, git branch you will use).
+4. Update needed → `rpi_transition` to `plan` with the blocking issues.
+5. Pass → `rpi_gate` gate `plan` (summary: phases with goals and WP counts, success criteria, risks, what is not being done, git branch you will use).
    - Auto mode self-review first: every requirement maps to a phase; every phase verifiable; WPs orthogonal; no open questions.
    - Approved → apply the git policy (branch `rpi/<run-id>` if nothing outside the artifacts directory is uncommitted), then `rpi_transition` to `implement`.
 
@@ -97,7 +100,7 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 **Goal:** accept the whole task.
 1. Full verification once (build, full test suite, lint/type-check) - via one `worker` if verbose. Compare with the baseline: new failures, fixed failures, unchanged pre-existing failures.
    Libraries: diff the public API against the run's start commit with the ecosystem's tool where available (`cargo semver-checks`, `cargo public-api`, japicmp, API Extractor, `abi-compliance-checker`/`abidiff`, `griffe check`), or by comparing exported symbols/headers. Every change must be intended by the plan, and breaking ones must be called out in summary.md.
-2. Write `reviews/final-review-<k>.md`: each requirement of task.md → evidence (test, command, file:line) → met / not met.
+2. Write `reviews/final-review-<k>.md` from the plan's Traceability table: each requirement and compatibility boundary → evidence (test, command, commit, file:line) → met / not met.
 3. Write `summary.md`: what changed and why, files/phases, how to verify manually, decisions and assumptions (from decisions.md), known issues, branch/commits.
 4. Human mode: `rpi_gate` gate `final` with that summary. Accept → `rpi_transition` to `done`. Feedback → transition back to `implement` / `plan` / `research` as decided (free) and address it.
 5. Auto mode: unmet requirements and budget left → back to `implement` (or `plan`). Otherwise `rpi_transition` to `done` with an acceptance summary as the reason, listing known issues.

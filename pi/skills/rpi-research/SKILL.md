@@ -50,6 +50,7 @@ The dashed branch is for large codebases; one extra subagent pass at most for op
 - Document what IS. Opinions, recommendations and risks go only into the "Assessment" part, clearly separated.
 - Every factual claim has a `path:line` reference.
 - Do not conclude that something does not exist after one search - try synonyms, call sites, config, tests, build files.
+- Record the project's **constraints** you find (supported platforms, toolchain versions, API stability policy, lint gates) with their evidence (README, CONTRIBUTING, AGENTS.md, CI config); the plan is checked against them.
 - "X can be moved / removed / changed safely" is a claim like any other: it needs the reference search and the dependency graph as evidence, or it goes under Open questions.
 - Keep your own context lean: subagents read and search, you synthesize.
 - Follow-up questions: update the same document in place (and its `last_updated`), do not start a new one.

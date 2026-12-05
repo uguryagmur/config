@@ -12,7 +12,7 @@ If `rpi_status` is not available, no run is active: tell the user to start one w
 
 ```mermaid
 flowchart TD
-    A(["/rpi task"]) --> BL["baseline: size the task, build + test today, code map"]
+    A(["/rpi task"]) --> BL["baseline: size, build + test today, code map, constraints + compatibility boundaries"]
     BL --> B[research]
     B --> AR["area researchers: facts per area (large codebases)"]
     AR --> IM["impact map: every reference, public API, dependency depth"]
@@ -24,7 +24,7 @@ flowchart TD
     G -->|idea update needed| F
     G -->|"gate: research (human reads impact map + decision)"| ST1["stale-research check"]
     ST1 --> H["plan (phase 0 pins untested behavior)"]
-    H --> I{"plan review: every caller handled?"}
+    H --> I{"plan review: every caller handled, every requirement traced?"}
     I -->|update needed| H
     I -->|"gate: plan (phases leaves-first)"| ST2["stale-research check"]
     ST2 --> J[implement phase k]
