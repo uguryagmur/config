@@ -19,6 +19,7 @@ Planning rules:
 - Every reference in the impact map (if given) is either changed by a WP or listed as unaffected with a reason.
 - Keep public APIs, formats and behavior compatible unless the task asks otherwise: add, migrate, deprecate, remove later. Bug fixes begin with a failing test that reproduces the bug.
 - Each WP gets a fast targeted verification command (see the baseline); the full suite runs once per phase.
+- Touched behavior without tests (see the impact map's coverage): phase 0 adds characterization tests (skills/characterization-tests) that pass on the unchanged code; later phases name exactly which recorded outputs they are allowed to change.
 - A Mikado probe report (if given) is the dependency order: its leaves come first (each a phase or WP), then their parents, so the build stays green at every step. Its open nodes are risks to resolve early.
 - State what is NOT being done.
 

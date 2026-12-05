@@ -31,6 +31,7 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 3. **Impact map** (required for large/brownfield - the tool refuses research_review without it; medium: when a public API, shared type, build file or module boundary may change): a researcher or scouts write `research/02-impact.md`:
    - every symbol/file the candidate ideas would touch → **all** its references: callers, implementations/overrides, tests, examples, benchmarks, bindings/FFI, macros/codegen, docs, other packages of the workspace, reflection or string-based lookups;
    - public API surface affected (exported items, headers, wire/file formats, config keys) and who outside the repo may depend on it;
+   - **test coverage** of each touched behavior: covered by which test, or untested (this decides whether the plan needs a phase 0 with characterization tests);
    - **dependency depth**: for anything that would move, split or drop a dependency, follow the transitive imports to the leaves and list what would come along. (This is how the published parquet-java attempt failed: classes "could be moved" until nested dependencies surfaced.)
    - use the build tool's own graph where it exists (`cargo tree`, `cargo metadata`, `mvn dependency:tree`, `gradle dependencies`, `pipdeptree`, `nm`/`ldd`, compile_commands.json) and the language server or `rg` for references; record the commands so they can be re-run.
 4. **Mikado probe** (large/brownfield; for every idea that moves, splits, deletes or re-wires modules, dependencies or widely used signatures): `skills/mikado-probe/scripts/probe-worktree.sh create <idea>` → one `mikado-prober` per idea with `cwd` = the printed worktree path and `owns: ["**"]` (parallel probes are fine, one worktree each); save each report to `research/03-probe-<idea>.md`; add its surprises to the impact map; `probe-worktree.sh remove <idea>`. The probe tries the change in a throwaway copy and lets the build reveal the prerequisites - evidence that reading alone misses.
@@ -58,7 +59,7 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 
 ## plan
 **Goal:** a phased plan that other agents can implement without guessing.
-1. Dispatch `rpi-planner` (owns `plan.md`) with: task.md, decision.md, research docs, baseline, impact map, probe report of the chosen idea, reviews and human feedback to address. With a probe: phases follow its graph **leaves first**. Small tasks: write `plan.md` yourself following the same template.
+1. Dispatch `rpi-planner` (owns `plan.md`) with: task.md, decision.md, research docs, baseline, impact map, probe report of the chosen idea, reviews and human feedback to address. With a probe: phases follow its graph **leaves first**. When the impact map lists touched behavior without tests: **phase 0 pins it** with characterization tests (`skills/characterization-tests`) that pass on the unchanged code. Small tasks: write `plan.md` yourself following the same template.
    The transition into `plan` runs the stale-research check: commits not from this run that changed files the research cites are listed. If there are any, a scout re-checks the affected claims and the docs are updated before planning (`rpi_record` what changed).
 2. Read `plan.md` completely (it is the contract you will execute).
 3. `rpi_config set_phases` with the plan's phases in order.
@@ -79,8 +80,9 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 1. Read the phase in `plan.md` (and `progress.md`, review must-fix lists if this is rework).
 2. Several WPs → one `subagent` call with one `rpi-implementer` per WP; `owns` = the WP's files exactly; brief = WP section, phase goal, the contracts it must honor, verification commands, and "report plan mismatches". One small WP → do it yourself or one implementer.
 3. Answer questions with `subagent_continue`. A worker reporting a plan mismatch: decide (record it) - adjust within scope, or plan a fix.
-4. Integrate: run the phase's automated success criteria once (yourself, or one `worker` if the output is verbose). Compare test results with the baseline: only failures that are NEW count against the phase; pre-existing ones are listed, not fixed (unless the plan says so). Fix small integration issues yourself.
-5. Update `plan.md` checkboxes and append to `progress.md`: what was done, deviations from the plan, files changed, verification results.
+4. Phase 0 (characterization tests): they must pass on the code as it was - run them before anything else changes; a test that fails there is recording the wrong thing. Later phases: a changed recorded output is either intended by the plan (updated, with the reason in progress.md) or a regression.
+5. Integrate: run the phase's automated success criteria once (yourself, or one `worker` if the output is verbose). Compare test results with the baseline: only failures that are NEW count against the phase; pre-existing ones are listed, not fixed (unless the plan says so). Fix small integration issues yourself.
+6. Update `plan.md` checkboxes and append to `progress.md`: what was done, deviations from the plan, files changed, verification results.
 **Exit:** phase implemented and its automated criteria run. → `implement_review`.
 
 ## implement_review

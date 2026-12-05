@@ -22,6 +22,14 @@ The design and why; alternatives rejected and why.
 
 ---
 
+## Phase 0: Pin current behavior (only when untested behavior is touched)
+**Goal:** characterization tests for the behavior the change touches, passing on the unchanged code.
+- **Owns:** `tests/characterization/` (or the project's test location)
+- **Covers:** which entry points / callers from the impact map, which inputs
+- **Verify:** the new tests pass at the base commit; run twice to rule out flakiness
+
+---
+
 ## Phase 1: <descriptive name>
 **Goal:** what this phase accomplishes.  **Depends on:** -
 

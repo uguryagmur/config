@@ -184,6 +184,8 @@ flowchart TD
     R -.->|"how does data move?"| DF["data-flow-analysis: trace + diagrams"]
     MP & DF -.-> R
     R --> P["rpi-plan: phases, parallel work packages, tests"]
+    P -.->|"untested behavior touched"| CT["characterization-tests: pin today's behavior first (phase 0)"]
+    CT -.-> P
     P --> I["rpi-implement: phase by phase, reviewed"]
     I -.->|"many independent edits"| PO["parallel-orchestration: split into orthogonal waves"]
     I --> D(["done"])
@@ -197,6 +199,7 @@ flowchart TD
 | `rpi-plan` | turn research into small, reviewable phases; inside a phase, work that can run in parallel without touching the same files | a plan document |
 | `rpi-implement` | carry out a plan phase by phase, verify, review, record progress | code + an updated plan |
 | `mikado-probe` | before a risky refactor, try it for real in a throwaway checkout and let the compiler show what depends on what; recurse; delete the attempt | a prerequisite graph: where to start safely, and surprises the research missed |
+| `characterization-tests` | before changing code that has no tests, record what it does **today** (outputs for many inputs) as tests that pass now; afterwards every difference is either intended or a bug | tests that pin today's behavior; `golden.sh` for anything with a command line |
 | `data-flow-analysis` | follow one piece of data through the code: every function, branch and shape change | a report with flowchart, call-sequence and data-shape diagrams |
 | `parallel-orchestration` | split a big job into waves of independent tasks, each owning different files, and run them side by side | integrated, verified changes |
 | `ralph-loop` | run the same prompt again and again with a fresh agent, one backlog item per round, e.g. overnight | commits per item, a log |

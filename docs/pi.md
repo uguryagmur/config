@@ -198,6 +198,7 @@ Skills load when the task matches; force one with `/skill:<name> <request>`.
 | `parallel-orchestration` | split any big task into orthogonal waves with disjoint ownership, then dispatch and integrate | - |
 | `data-flow-analysis` | trace how data moves (functions, alternative paths, shape changes) with Mermaid diagrams | `thoughts/dataflow/<date>-<subject>.md` (+ HTML) |
 | `ralph-loop` | set up and run a Ralph loop | `thoughts/ralph/<run>/` |
+| `characterization-tests` | pin what untested code does today (snapshot / golden / approval tests that pass on the unchanged code) before changing it; in `/rpi` it becomes phase 0 ([how](../pi/skills/characterization-tests/SKILL.md)) | tests; `golden.sh` cases in `tests/golden/` |
 | `mikado-probe` | before a risky move/cut/API change: try it in a throwaway git worktree, let the build reveal the prerequisites, recurse, report the graph ([how](../pi/skills/mikado-probe/SKILL.md)) | `research/03-probe-<idea>.md` or `thoughts/research/<date>-probe-<slug>.md` |
 
 `thoughts/` is the `artifactsDir` in `orchestra.json`. Commit it if you want the research and plans as team documentation; otherwise add it to the project's `.gitignore`.
@@ -237,7 +238,7 @@ flowchart TD
     F -->|"pick best idea, with reasoning"| G{idea check}
     G -->|idea update needed| F
     G -->|"gate: research (human reads impact map + decision)"| ST1["stale-research check"]
-    ST1 --> H[plan]
+    ST1 --> H["plan (phase 0 pins untested behavior)"]
     H --> I{"plan review: every caller handled?"}
     I -->|update needed| H
     I -->|"gate: plan (phases leaves-first)"| ST2["stale-research check"]
@@ -339,6 +340,7 @@ And the rules that follow from it:
 - a claim like "X can be moved safely" is a gap unless backed by a reference search and the dependency graph;
 - the plan has an **Impact and compatibility** section, every caller from the impact map is handled, public APIs stay compatible (add, migrate, deprecate, remove) unless the task says otherwise;
 - phases are reviewable in one sitting; mechanical bulk edits are one scripted WP (codemod, language-server rename), not dozens of hand edits;
+- touched behavior without tests is pinned first (phase 0, characterization tests passing on the unchanged code);
 - bug fixes start with a failing test; the final review diffs the public API (`cargo semver-checks`, japicmp, API Extractor, `abidiff`, ...);
 - stale research is detected automatically (see above) and re-checked before planning and implementing.
 

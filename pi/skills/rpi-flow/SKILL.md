@@ -23,7 +23,7 @@ flowchart TD
     F -->|"pick best idea, with reasoning"| G{idea check}
     G -->|idea update needed| F
     G -->|"gate: research (human reads impact map + decision)"| ST1["stale-research check"]
-    ST1 --> H[plan]
+    ST1 --> H["plan (phase 0 pins untested behavior)"]
     H --> I{"plan review: every caller handled?"}
     I -->|update needed| H
     I -->|"gate: plan (phases leaves-first)"| ST2["stale-research check"]

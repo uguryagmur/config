@@ -15,7 +15,10 @@ flowchart TD
     R --> V["2. verify key facts in the code"]
     V --> AL{"3. align with the user: understanding, questions, options, phase outline"}
     AL -->|changes| V
-    AL --> W["4. write the plan: phases, WPs, impact and compatibility, success criteria"]
+    AL --> W0{"untested behavior touched?"}
+    W0 -->|yes| P0["phase 0: characterization tests that pass on today's code"]
+    W0 -->|no| W
+    P0 --> W["4. write the plan: phases, WPs, impact and compatibility, success criteria"]
     W --> O{"orthogonality + coverage: disjoint owns, every caller handled?"}
     O -->|conflict| W
     O --> RV{"5. plan review (medium / large)"}
@@ -50,6 +53,7 @@ flowchart TD
 - **Phases stay reviewable**: roughly one sitting of human review each (as a guide, a few hundred changed lines or a dozen files). Bigger means split, unless the change is mechanical.
 - **Mechanical bulk edits** (renames, signature changes across hundreds of call sites, import moves) are one WP that writes and runs a script or codemod (`sed`/`rg`, `ast-grep`, language-server rename, `cargo fix`, `clang-tidy -fix`), commits the script with the result and verifies by building - not dozens of agents editing by hand.
 - **Bug fixes start with a failing test** that reproduces the bug, in the same phase as the fix or the one before.
+- **Untested behavior is pinned first.** When the change touches behavior no test covers, phase 0 adds characterization tests (`/skill:characterization-tests`) that pass on the unchanged code; later phases may change their recorded output only where the plan says the behavior changes.
 - **Every caller is accounted for.** With an impact map: each reference is either changed by a WP or listed as unaffected with a reason.
 - **Compatibility**: unless the task asks for a break, keep public APIs, formats and behavior: add the new path, migrate callers, deprecate, remove later (later phase or a follow-up). Say which public items change and how dependents are affected.
 - **Targeted verification**: each WP names a fast command for its area (from the baseline); the full suite runs once per phase.
