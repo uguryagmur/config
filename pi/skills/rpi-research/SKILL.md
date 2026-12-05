@@ -36,7 +36,7 @@ The dashed branch is for large codebases; one extra subagent pass at most for op
    - `rpi-researcher` - deep dive on one idea or one area; give it an output file it owns, e.g. `<dir>/idea-1-<slug>.md`;
    - `data-flow-tracer` - when the question is how data moves.
    Briefs are self-contained: question, directories to focus on, what to return, "facts with path:line".
-   In a large codebase, add to the same call:
+   In a large codebase, run `/skill:repo-map` first (seconds) and hand the map to every subagent, then add to the same call:
    - a `worker` that establishes the **baseline**: exact build/test/lint commands, their duration, targeted test commands per area, and which tests fail or flake *before* any change;
    - an **impact** pass when the change may touch a public API, shared type, build file or module boundary: every reference of the affected symbols (callers, implementations, tests, examples, bindings, codegen, docs, other workspace packages, string-based lookups), the public surface involved, and the transitive dependencies of anything that would move or be removed - followed to the leaves, using the build tool's dependency graph (`cargo tree`, `mvn dependency:tree`, ...);
    - **prior art**: `git log -S<symbol>` / `git log --grep` for the most similar past change.

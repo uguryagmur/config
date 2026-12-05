@@ -12,7 +12,7 @@ If `rpi_status` is not available, no run is active: tell the user to start one w
 
 ```mermaid
 flowchart TD
-    A(["/rpi task"]) --> BL["baseline: size, build + test today, code map, constraints + compatibility boundaries"]
+    A(["/rpi task"]) --> BL["baseline: size, build + test today, repo map, constraints + compatibility boundaries"]
     BL --> B[research]
     B --> AR["area researchers: facts per area (large codebases)"]
     AR --> IM["impact map: every reference, public API, dependency depth"]
@@ -55,6 +55,7 @@ Small tasks skip the optional boxes (area researchers, impact map, Mikado probe)
   task.md            the task (read first)            state.json / log.md     managed by the rpi tools
   decisions.md       rpi_record + human feedback       handoff.md              your notes at the last compaction
   research/01-baseline.md   code map, commands, current test result
+  research/repo-map.md      ranked definitions (large/brownfield), the scouts' starting map
   research/02-impact.md     references, public API, dependency depth
   research/03-probe-<idea>.md   Mikado graph: what really breaks, leaves first
   research/00-questions.md, area-<n>-<slug>.md, idea-<n>-<slug>.md

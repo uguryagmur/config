@@ -202,6 +202,7 @@ Skills load when the task matches; force one with `/skill:<name> <request>`.
 | `characterization-tests` | pin what untested code does today (snapshot / golden / approval tests that pass on the unchanged code) before changing it; in `/rpi` it becomes phase 0 ([how](../pi/skills/characterization-tests/SKILL.md)) | tests; `golden.sh` cases in `tests/golden/` |
 | `large-scale-change` | one mechanical edit across many files: codemod, expand, disjoint shards (built/tested/committed separately, in parallel), contract ([how](../pi/skills/large-scale-change/SKILL.md)) | codemod script, a commit per shard |
 | `project-context` | create / refresh / audit a short verified block in a project's AGENTS.md (commands run and timed, layout, conventions with sources, pitfalls); `/rpi` proposes one at the end ([how](../pi/skills/project-context/SKILL.md)) | AGENTS.md block (shown as a diff, never committed by the agent) |
+| `repo-map` | ranked map of the most-used definitions per file (Aider-style, regex-based, no dependencies); the starting point for scouts in big repos ([how](../pi/skills/repo-map/SKILL.md)) | stdout, or `research/repo-map.md` in `/rpi` |
 | `mikado-probe` | before a risky move/cut/API change: try it in a throwaway git worktree, let the build reveal the prerequisites, recurse, report the graph ([how](../pi/skills/mikado-probe/SKILL.md)) | `research/03-probe-<idea>.md` or `thoughts/research/<date>-probe-<slug>.md` |
 
 `thoughts/` is the `artifactsDir` in `orchestra.json`. Commit it if you want the research and plans as team documentation; otherwise add it to the project's `.gitignore`.
@@ -230,7 +231,7 @@ A widget above the editor shows the stages, the current one and its review budge
 
 ```mermaid
 flowchart TD
-    A(["/rpi task"]) --> BL["baseline: size, build + test today, code map, constraints + compatibility boundaries"]
+    A(["/rpi task"]) --> BL["baseline: size, build + test today, repo map, constraints + compatibility boundaries"]
     BL --> B[research]
     B --> AR["area researchers: facts per area (large codebases)"]
     AR --> IM["impact map: every reference, public API, dependency depth"]
@@ -302,6 +303,7 @@ Research describes the code at one commit. On `rpi_status`, `/rpi resume` and wh
 |---|---|
 | `task.md` | the task |
 | `research/01-baseline.md` | code map, build/test commands and durations, current test result |
+| `research/repo-map.md` | ranked definitions of a large repository (scouts start from it) |
 | `research/02-impact.md` | every reference of the touched symbols, public API, dependency depth |
 | `research/03-probe-<idea>.md` | Mikado probe: prerequisite graph, leaves to start with, surprises |
 | `research/00-questions.md`, `area-<n>-*.md`, `idea-<n>-*.md` | research questions, facts per area, one doc per idea |

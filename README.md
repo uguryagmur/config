@@ -179,6 +179,8 @@ How they fit together - `/rpi` runs the whole chain, every skill also works on i
 ```mermaid
 flowchart TD
     T(["task"]) --> BL["baseline: size, build + test today"]
+    BL -.->|"big repo"| RM["repo-map: the most-used definitions, ranked"]
+    RM -.-> R
     BL --> R["rpi-research: how the code works today, ideas"]
     R -.->|"risky move / cut / API change"| MP["mikado-probe: try it in a throwaway copy, map what breaks"]
     R -.->|"how does data move?"| DF["data-flow-analysis: trace + diagrams"]
@@ -204,6 +206,7 @@ flowchart TD
 | `rpi-analyze` | read every document of a change (task, constraints, research, plan) and check they agree: each requirement has a phase and a test, no phase does unrequested work, no rule is broken; changes nothing | a traceability table and a list of findings by severity |
 | `rpi-implement` | carry out a plan phase by phase, verify, review, record progress | code + an updated plan |
 | `project-context` | keep a short block in a project's AGENTS.md with what agents cannot see in the code: commands that really work (each one run and timed), generated directories, conventions with their source, mistakes made before | a verified AGENTS.md block; `verify-context.sh` re-checks it |
+| `repo-map` | a one-page overview of a big repository: the definitions the rest of the code uses most, with line numbers, so agents know where to look first | a ranked map (`research/repo-map.md` in `/rpi`) |
 | `mikado-probe` | before a risky refactor, try it for real in a throwaway checkout and let the compiler show what depends on what; recurse; delete the attempt | a prerequisite graph: where to start safely, and surprises the research missed |
 | `characterization-tests` | before changing code that has no tests, record what it does **today** (outputs for many inputs) as tests that pass now; afterwards every difference is either intended or a bug | tests that pin today's behavior; `golden.sh` for anything with a command line |
 | `large-scale-change` | the same edit at hundreds of places (rename, API migration): a tool makes the edit, the old and new form coexist, the files are split into small shards that are built, tested and committed one by one (in parallel), then the old form is removed | a codemod script, one commit per shard, nothing half-migrated |

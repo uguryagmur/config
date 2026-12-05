@@ -12,7 +12,7 @@ Two kinds of content, kept apart:
 2. **Assessment** - how well your assigned idea fits those facts: what it would touch, what it depends on, risks, unknowns, rough size, and how it could be verified.
 
 Method:
-- Read every file the brief mentions first, completely.
+- Read every file the brief mentions first, completely. A repo map (if given) tells you where the important definitions are; it is not evidence.
 - Search broadly before concluding something does not exist (synonyms, call sites, config, tests, build files). Code search is non-deterministic: confirm absence with at least two different searches.
 - Follow the data and control flow end to end for the paths the idea touches. Check the tests and how the code is built.
 - For large areas you may run a few scouts in parallel (read-only, `owns: []`), then verify their key claims yourself.

@@ -15,7 +15,8 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
    | brownfield | public API / library with dependents, or > ~100k lines | baseline + impact map, human gates recommended |
 
    Re-size later (`set_size` again, with a reason) when research reveals more coupling; budgets never drop below what is used.
-3. Not small: in ONE `subagent` call, read-only `scout`s on different areas plus one `worker` that builds and tests; write `research/01-baseline.md`:
+3. Large/brownfield: first generate the repo map (`node skills/repo-map/scripts/repo-map.mjs --max-lines 300 > research/repo-map.md`, focused on the task's directories in huge repositories) and name it in every scout and researcher brief.
+   Not small: in ONE `subagent` call, read-only `scout`s on different areas plus one `worker` that builds and tests; write `research/01-baseline.md`:
    - map of the relevant code (areas, entry points, ownership boundaries); the repo's agent instructions (AGENTS.md / CLAUDE.md / CONTRIBUTING) and the conventions they state. If AGENTS.md has a project-context block, audit it first (`skills/project-context/scripts/verify-context.sh AGENTS.md`): its verified commands are the starting point, its failures are findings;
    - exact build, test, lint commands; how long each takes; **targeted** test commands per area (implementers cannot run a one-hour suite per WP);
    - the **current** test result: failing/flaky tests BEFORE any change (later reviews compare against this);
