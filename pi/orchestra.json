@@ -9,9 +9,9 @@
     "data-flow-tracer":       {"model": "deepseek/deepseek-flash", "thinking": "high"},
     "ralph":                  {"model": "deepseek/deepseek-flash", "thinking": "high"},
     "rpi-researcher":         {"model": "deepseek/deepseek-flash", "thinking": "high"},
-    "rpi-research-reviewer":  {"model": "anthropic/claude-opus-5-5", "thinking": "high"},
+    "rpi-research-reviewer":  {"model": "anthropic/claude-sonnet-5-5", "thinking": "high"},
     "rpi-planner":            {"model": "anthropic/claude-opus-5-5", "thinking": "high"},
-    "rpi-plan-reviewer":      {"model": "anthropic/claude-opus-5-5", "thinking": "high"},
+    "rpi-plan-reviewer":      {"model": "anthropic/claude-sonnet-5-5", "thinking": "high"},
     "rpi-implementer":        {"model": "deepseek/deepseek-flash", "thinking": "high"},
     "rpi-implement-reviewer": {"model": "anthropic/claude-sonnet-5-5", "thinking": "high"}
   },
@@ -26,5 +26,6 @@
   "budgets": {"research_review": 2, "idea_check": 1, "plan_review": 2, "implement_review": 2, "final_review": 2},
   "budgetCeiling": 6,
   "autoNudges": 3,
+  "contextCompactPercent": 60,
   "ralph": {"maxIterations": 25, "completionMarker": "<promise>COMPLETE</promise>", "maxConsecutiveFailures": 3}
 }

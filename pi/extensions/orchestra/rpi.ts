@@ -18,6 +18,7 @@ import { type Gate, GATES, loadConfig, type OrchestraConfig } from "./config.ts"
 import { type Mode, oneLine, packageRoot, slugify, timestampId } from "./shared.ts";
 
 export type Stage =
+	| "baseline"
 	| "research"
 	| "research_review"
 	| "idea_check"
@@ -28,8 +29,9 @@ export type Stage =
 	| "final_review"
 	| "done";
 
-export const STAGES: Stage[] = ["research", "research_review", "idea_check", "plan", "plan_review", "implement", "implement_review", "final_review", "done"];
+export const STAGES: Stage[] = ["baseline", "research", "research_review", "idea_check", "plan", "plan_review", "implement", "implement_review", "final_review", "done"];
 const STAGE_LABEL: Record<Stage, string> = {
+	baseline: "baseline",
 	research: "research",
 	research_review: "research review",
 	idea_check: "idea check",
@@ -42,6 +44,7 @@ const STAGE_LABEL: Record<Stage, string> = {
 };
 
 const EDGES: Record<Stage, Stage[]> = {
+	baseline: ["research"],
 	research: ["research_review"],
 	research_review: ["research", "idea_check"],
 	idea_check: ["research_review", "plan"],
@@ -64,6 +67,19 @@ const STAGE_GATE: Partial<Record<Stage, Gate>> = {
 
 type GateName = "research" | "plan" | "final";
 const GATE_STAGE: Record<GateName, Stage> = { research: "idea_check", plan: "plan_review", final: "final_review" };
+
+/** Task size, set in the baseline stage; it decides which artifacts research must produce. */
+export type TaskSize = "small" | "medium" | "large" | "brownfield";
+export const TASK_SIZES: TaskSize[] = ["small", "medium", "large", "brownfield"];
+/** Starting review budgets per size (the skill's budget table). Never lowered below what is used. */
+const SIZE_BUDGETS: Record<TaskSize, Record<Gate, number>> = {
+	small: { research_review: 1, idea_check: 0, plan_review: 1, implement_review: 1, final_review: 1 },
+	medium: { research_review: 2, idea_check: 1, plan_review: 2, implement_review: 2, final_review: 1 },
+	large: { research_review: 3, idea_check: 1, plan_review: 3, implement_review: 3, final_review: 2 },
+	brownfield: { research_review: 4, idea_check: 2, plan_review: 4, implement_review: 3, final_review: 2 },
+};
+const BASELINE_DOC = "research/01-baseline.md";
+const IMPACT_DOC = "research/02-impact.md";
 
 interface Approval {
 	decision: string;
@@ -94,9 +110,24 @@ export interface RpiState {
 	humanRequest?: { gate: GateName; decision: string; feedback?: string; at: string };
 	history: { at: string; from: Stage; to: Stage; reason: string; phase?: number }[];
 	nudges: number;
+	/** Set with rpi_config set_size in the baseline stage. */
+	size?: TaskSize;
+	/** HEAD when the baseline was taken / when research was handed to review (staleness checks). */
+	baseCommit?: string;
+	researchCommit?: string;
+	/** Intentional compaction of the orchestrator's context (see index.ts). */
+	context?: {
+		nudged?: boolean;
+		requested?: boolean;
+		compactions: number;
+		/** Set at compaction; the next usage reading tells whether it got under the threshold. */
+		afterCompact?: boolean;
+		/** Compaction could not get the context under the threshold: stop enforcing for this run. */
+		disabled?: boolean;
+	};
 }
 
-export const RPI_TOOLS = ["rpi_status", "rpi_transition", "rpi_gate", "rpi_config", "rpi_record"];
+export const RPI_TOOLS = ["rpi_status", "rpi_transition", "rpi_gate", "rpi_config", "rpi_record", "rpi_compact"];
 
 const now = () => new Date().toISOString();
 
@@ -136,7 +167,7 @@ export function createRun(cwd: string, config: OrchestraConfig, task: string, mo
 		task,
 		mode,
 		status: "active",
-		stage: "research",
+		stage: "baseline",
 		runDir,
 		cwd,
 		createdAt: now(),
@@ -170,6 +201,74 @@ export function listRuns(cwd: string, config: OrchestraConfig): RpiState[] {
 		.map((d) => loadState(path.join(root, d)))
 		.filter((s): s is RpiState => !!s)
 		.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+// ── git: commits and stale research ──────────────────────────────────────────
+
+async function git(pi: ExtensionAPI, cwd: string, args: string[]): Promise<string | undefined> {
+	try {
+		const res = await pi.exec("git", args, { cwd, timeout: 15_000 });
+		return res.code === 0 ? res.stdout : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+export async function gitHead(pi: ExtensionAPI, cwd: string): Promise<string | undefined> {
+	return (await git(pi, cwd, ["rev-parse", "HEAD"]))?.trim() || undefined;
+}
+
+/** Paths the run's research, decision and plan documents cite (`path` or `path:12-40`). */
+function citedPaths(state: RpiState): Set<string> {
+	const files: string[] = [];
+	const add = (f: string) => fs.existsSync(f) && files.push(f);
+	try {
+		for (const f of fs.readdirSync(path.join(state.runDir, "research"))) if (f.endsWith(".md")) add(path.join(state.runDir, "research", f));
+	} catch {}
+	add(path.join(state.runDir, "decision.md"));
+	add(path.join(state.runDir, "plan.md"));
+	const cited = new Set<string>();
+	for (const f of files) {
+		const text = fs.readFileSync(f, "utf8");
+		for (const m of text.matchAll(/`([^`\s]+?\.[A-Za-z0-9_+-]+|[^`\s]+\/)(?::\d+(?:-\d+)?)?`/g)) {
+			const p = m[1].replace(/^\.\//, "").replace(/\/$/, "");
+			if (!p.includes("://") && !p.startsWith("-")) cited.add(p);
+		}
+	}
+	return cited;
+}
+
+/**
+ * Has the code the research describes changed since it was written? Looks at commits after
+ * the research commit that are not this run's own phase commits (`rpi <id>: ...`), and
+ * reports changed files the run's documents cite. Undefined = nothing to report.
+ */
+export async function staleResearch(pi: ExtensionAPI, state: RpiState): Promise<string | undefined> {
+	const since = state.researchCommit ?? state.baseCommit;
+	if (!since) return undefined;
+	if ((await git(pi, state.cwd, ["cat-file", "-e", `${since}^{commit}`])) === undefined) {
+		if ((await git(pi, state.cwd, ["rev-parse", "--git-dir"])) === undefined) return undefined;
+		return `⚠ Stale-research check: commit ${since.slice(0, 10)} (when research was done) no longer exists - history was rewritten. Re-verify the research's key claims before relying on them.`;
+	}
+	const log = await git(pi, state.cwd, ["log", "--format=%H%x09%s", `${since}..HEAD`]);
+	if (!log?.trim()) return undefined;
+	const foreign = log
+		.trim()
+		.split("\n")
+		.map((l) => l.split("\t"))
+		.filter(([, subject]) => !subject?.startsWith(`rpi ${state.id}:`));
+	if (!foreign.length) return undefined;
+	const changed = new Set<string>();
+	for (const [hash] of foreign.slice(0, 200)) {
+		const files = await git(pi, state.cwd, ["diff-tree", "--no-commit-id", "--name-only", "-r", hash]);
+		for (const f of files?.split("\n") ?? []) if (f.trim()) changed.add(f.trim());
+	}
+	const prefix = ((await git(pi, state.cwd, ["rev-parse", "--show-prefix"])) ?? "").trim();
+	const cited = [...citedPaths(state)];
+	const hits = [...changed].filter((f) => cited.some((c) => f === c || f === prefix + c || f.startsWith(`${c}/`) || f.startsWith(`${prefix}${c}/`)));
+	const head = `${foreign.length} commit(s) not from this run landed since the research (${since.slice(0, 10)}), changing ${changed.size} file(s)`;
+	if (!hits.length) return `ℹ Stale-research check: ${head}; none of them is cited by the research, decision or plan.`;
+	return `⚠ Stale-research check: ${head}. Cited by this run's documents: ${hits.slice(0, 15).join(", ")}${hits.length > 15 ? " …" : ""}.\nBefore relying on claims about these files, have a scout re-check them (git diff ${since.slice(0, 10)}..HEAD -- <path>) and update the research/plan; rpi_record what changed.`;
 }
 
 // ── stage cards (skills/rpi-flow/references/stages.md) ───────────────────────
@@ -211,6 +310,7 @@ export function summary(state: RpiState): string {
 		`Run dir: ${rel}  (task.md, state.json, log.md, decisions.md, research/, plan.md, reviews/, agents/)`,
 		`Task: ${oneLine(state.task, 300)}`,
 	];
+	if (state.size) lines.push(`Task size: ${state.size}`);
 	if (state.idea) lines.push(`Chosen idea: ${state.idea.title}`);
 	if (state.phases.length) lines.push(`Phases: ${state.phases.map((p, i) => `${i + 1}. ${p.name}${i + 1 < state.phase || state.stage === "final_review" || state.stage === "done" ? " ✓" : i + 1 === state.phase ? " ●" : ""}`).join("  ")}`);
 	lines.push(`Review budgets used: ${budgetsLine(state)}`);
@@ -225,6 +325,8 @@ function nextMoves(state: RpiState): string {
 		const gate = loopGate(state.stage, to);
 		const notes: string[] = [];
 		if (gate) notes.push(`review loop, ${used(state, gate)}/${state.budgets[gate]} used`);
+		if (state.stage === "baseline" && to === "research") notes.push(`needs rpi_config set_size${state.size && state.size !== "small" ? ` + ${BASELINE_DOC}` : " (+ the baseline document unless small)"}`);
+		if (state.stage === "research" && to === "research_review" && (state.size === "large" || state.size === "brownfield")) notes.push(`needs ${IMPACT_DOC}`);
 		if (state.stage === "research_review" && to === "idea_check") notes.push("needs idea_title + idea_reasoning");
 		if (state.stage === "idea_check" && to === "plan" && state.mode === "human") notes.push("needs rpi_gate research approved");
 		if (state.stage === "plan_review" && to === "implement") notes.push(`needs phases (rpi_config set_phases)${state.mode === "human" ? " + rpi_gate plan approved" : ""}`);
@@ -306,7 +408,8 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 		async execute() {
 			const state = requireRun();
 			if (!state) return noRun();
-			return text(`${summary(state)}\n\n${stageCard(state.stage)}\n\n${nextMoves(state)}`, { stage: state.stage });
+			const stale = await staleResearch(pi, state);
+			return text(`${summary(state)}${stale ? `\n\n${stale}` : ""}\n\n${stageCard(state.stage)}\n\n${nextMoves(state)}`, { stage: state.stage });
 		},
 	});
 
@@ -340,6 +443,13 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 			const refuse = (why: string) => text(`✗ Cannot go ${from} → ${to}: ${why}\n\n${nextMoves(state)}`, { refused: true }, true);
 
 			if (!EDGES[from].includes(to)) return refuse("not an edge of the flow diagram.");
+			// Intentional compaction is a rail too: stage boundaries are where everything is on disk.
+			const percent = ctx.getContextUsage()?.percent;
+			if (state.context?.nudged && !state.context.disabled && config.contextCompactPercent && percent != null && percent >= config.contextCompactPercent) {
+				return refuse(
+					`the orchestrator's context is at ${Math.round(percent)}% (threshold ${config.contextCompactPercent}%). Compact first: call rpi_compact with your handoff notes, then end your turn. You continue automatically and make this transition after the compaction.`,
+				);
+			}
 			const human = state.humanRequest;
 			const humanDriven =
 				!!human &&
@@ -349,6 +459,28 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 					(human.decision === "back:implement" && to === "implement"));
 
 			// Guards
+			const notes: string[] = [];
+			const has = (rel: string) => {
+				try {
+					return fs.statSync(path.join(state.runDir, rel)).size > 200;
+				} catch {
+					return false;
+				}
+			};
+			if (from === "baseline" && to === "research") {
+				if (!state.size) return refuse("size the task first: rpi_config action set_size (small | medium | large | brownfield) with a reason.");
+				if (state.size !== "small" && !has(BASELINE_DOC)) {
+					return refuse(`write ${BASELINE_DOC} first (code map, build/test commands and durations, targeted test commands, the current test result). Only small tasks may skip it.`);
+				}
+				state.baseCommit = await gitHead(pi, state.cwd);
+			}
+			if (from === "research" && to === "research_review") {
+				if ((state.size === "large" || state.size === "brownfield") && !has(IMPACT_DOC)) {
+					return refuse(`a ${state.size} task needs the impact map ${IMPACT_DOC} (every reference of the touched symbols, public API involved, transitive dependencies) before review.`);
+				}
+				if (state.size === "medium" && !has(IMPACT_DOC)) notes.push(`Note: no ${IMPACT_DOC}. If a public API, shared type, build file or module boundary may change, write it now; otherwise rpi_record why it is not needed.`);
+				state.researchCommit = await gitHead(pi, state.cwd);
+			}
 			if (from === "research_review" && to === "idea_check") {
 				if (!params.idea_title || !params.idea_reasoning) return refuse("pick the best idea: pass idea_title and idea_reasoning.");
 				state.idea = { title: params.idea_title, reasoning: params.idea_reasoning };
@@ -412,7 +544,12 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 				host.set(state, ctx);
 				return text(`✓ Flow ${state.id} is done.\n\n${summary(state)}\n\nWrite the final report for the user now (see the rpi-flow skill).`, { stage: to });
 			}
-			return text(`✓ ${from} → ${to}\n\n${summary(state)}\n\n${stageCard(to)}\n\n${nextMoves(state)}`, { stage: to });
+			if (to === "plan" || (to === "implement" && from === "plan_review")) {
+				const stale = await staleResearch(pi, state);
+				if (stale) notes.push(stale);
+			}
+			const extra = notes.length ? `\n\n${notes.join("\n")}` : "";
+			return text(`✓ ${from} → ${to}\n\n${summary(state)}${extra}\n\n${stageCard(to)}\n\n${nextMoves(state)}`, { stage: to });
 		},
 	});
 
@@ -524,19 +661,36 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 		label: "RPI config",
 		defaultActive: false,
 		description:
-			"Set a review budget (max review loops for a gate, with a reason; capped by the ceiling) or record the plan's implementation phases (in order; each depends on the previous).",
-		promptSnippet: "Set RPI review budgets or the plan's implementation phases",
+			"Size the task (sets the starting review budgets and which research artifacts are required), set a review budget (max review loops for a gate, with a reason; capped by the ceiling), or record the plan's implementation phases (in order; each depends on the previous).",
+		promptSnippet: "Size the RPI task, set review budgets or the plan's implementation phases",
 		parameters: Type.Object({
-			action: StringEnum(["set_budget", "set_phases"]),
+			action: StringEnum(["set_size", "set_budget", "set_phases"]),
+			size: Type.Optional(StringEnum(TASK_SIZES as [string, ...string[]], { description: "set_size: small | medium | large | brownfield" })),
 			gate: Type.Optional(StringEnum(GATES as [string, ...string[]])),
 			max: Type.Optional(Type.Number({ description: "set_budget: max loops" })),
-			reason: Type.Optional(Type.String({ description: "set_budget: why this budget fits the task" })),
+			reason: Type.Optional(Type.String({ description: "set_size / set_budget: why" })),
 			phases: Type.Optional(Type.Array(Type.Object({ name: Type.String(), goal: Type.String() }), { description: "set_phases: ordered phases from plan.md" })),
 		}),
 		async execute(_id, params, _signal, _onUpdate, ctx) {
 			const state = requireRun();
 			if (!state) return noRun();
 			const config = loadConfig(ctx.cwd, ctx.isProjectTrusted());
+			if (params.action === "set_size") {
+				if (!params.size || !params.reason) return text("set_size needs size and reason.", {}, true);
+				const size = params.size as TaskSize;
+				const old = state.size;
+				state.size = size;
+				for (const gate of GATES) {
+					state.budgets[gate] = Math.min(config.budgetCeiling, Math.max(used(state, gate), SIZE_BUDGETS[size][gate]));
+				}
+				log(state, `task size **${old ?? "-"} → ${size}**: ${params.reason}; budgets ${budgetsLine(state)}`);
+				progressed(state, ctx);
+				const needs =
+					size === "small"
+						? "Small: the baseline document is optional; research may go straight to ideas."
+						: `Required: ${BASELINE_DOC} before research${size === "large" || size === "brownfield" ? `, ${IMPACT_DOC} before research review` : ` (${IMPACT_DOC} when shared code may change)`}.`;
+				return text(`Task size: ${size}. Budgets: ${budgetsLine(state)}\n${needs}`, { size });
+			}
 			if (params.action === "set_budget") {
 				if (!params.gate || params.max === undefined || !params.reason) return text("set_budget needs gate, max and reason.", {}, true);
 				const gate = params.gate as Gate;
@@ -560,6 +714,31 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 			return text(`Phases recorded (${state.phases.length}):\n${state.phases.map((p, i) => `${i + 1}. ${p.name} - ${p.goal}`).join("\n")}`, {
 				phases: state.phases.length,
 			});
+		},
+	});
+
+	pi.registerTool({
+		name: "rpi_compact",
+		label: "RPI compact",
+		defaultActive: false,
+		description:
+			"Intentional compaction: save your working state to handoff.md in the run directory, then end your turn. The session is compacted and you continue automatically with a fresh context (rpi_status + handoff.md). Use it when told the context is filling up, or before a large stage.",
+		promptSnippet: "Write handoff.md and compact the orchestrator's context (continues automatically)",
+		parameters: Type.Object({
+			handoff: Type.String({
+				description:
+					"Markdown: current stage/phase and the step you are on; work in flight (subagent batch ids, pending question ids); what you learned that is not yet in the run's documents; the next 3 concrete steps; open questions.",
+			}),
+		}),
+		async execute(_id, params, _signal, _onUpdate, ctx) {
+			const state = requireRun();
+			if (!state) return noRun();
+			const file = path.join(state.runDir, "handoff.md");
+			fs.writeFileSync(file, `# Handoff - ${new Date().toISOString()} (stage ${state.stage}${state.phase ? `, phase ${state.phase}` : ""})\n\n${params.handoff.trim()}\n`, "utf8");
+			state.context = { ...(state.context ?? { compactions: 0 }), requested: true };
+			log(state, `intentional compaction requested at stage ${state.stage} (handoff.md written)`);
+			progressed(state, ctx);
+			return text("handoff.md written. End your turn now (no more tool calls): the session will be compacted and you will continue automatically.", { file });
 		},
 	});
 
@@ -611,8 +790,11 @@ async function startFlow(pi: ExtensionAPI, host: RpiHost, ctx: ExtensionCommandC
 	host.set(state, ctx);
 	if (!pi.getSessionName()) pi.setSessionName(`rpi: ${oneLine(state.task, 50)}`);
 	const rel = path.relative(ctx.cwd, state.runDir);
+	const stale = resume ? await staleResearch(pi, state) : undefined;
+	if (stale && ctx.hasUI) ctx.ui.notify(stale, stale.startsWith("⚠") ? "warning" : "info");
+	const handoff = resume && fs.existsSync(path.join(state.runDir, "handoff.md")) ? ` Read ${rel}/handoff.md (your last handoff notes).` : "";
 	const message = resume
-		? `/skill:rpi-flow Resume RPI run ${state.id} (${state.mode} mode, stage ${state.stage}, run dir ${rel}). Call rpi_status first, re-read the artifacts you need, and continue.`
+		? `/skill:rpi-flow Resume RPI run ${state.id} (${state.mode} mode, stage ${state.stage}, run dir ${rel}). Call rpi_status first, re-read the artifacts you need, and continue.${handoff}${stale ? `\n\n${stale}` : ""}`
 		: `/skill:rpi-flow Start RPI run ${state.id} in ${state.mode} mode. Run dir: ${rel}. Task:\n\n${state.task}`;
 	pi.sendUserMessage(message, { expandPromptTemplates: true });
 }

@@ -1,0 +1,91 @@
+# AGENTS.md - working on this repository
+
+This repo is the **live configuration** of one Fedora machine: bash, tmux, Neovim,
+kitty and pi (pi.dev). `install.sh` symlinks every file into `$HOME`, so **an edit here
+changes the running setup immediately**. Treat it like production.
+
+## Ground rules
+
+- **Never commit or push.** Stage changes (`git add`) and let the owner review them.
+- **Never edit the installed paths** (`~/.bashrc`, `~/.tmux.conf`, `~/.config/nvim`,
+  `~/.config/kitty`, `~/.pi/agent/*.json`). They are symlinks to this repo; edit the repo file.
+- **Tools must not write into the configs.** Installers that append to rc files
+  (`rustup-init`, conda, nvm, sdkman, ...) get their "no modify" flag
+  (`rustup-init --no-modify-path`); environment setup belongs in `bashrc`, guarded by
+  a file test, or in `~/.bashrc.d/` (machine-local, not in the repo).
+- **Test without touching the real session** (see "Testing" below): fake `HOME`,
+  isolated tmux servers (`tmux -L <name>`), a scratch pi agent dir. Clean up afterwards.
+- **Every user-visible change updates the docs** in the same change: `docs/<tool>.md`
+  and, for keys/commands, the cheat sheet in `README.md`.
+- Keep the owner's choices (models in `pi/orchestra.json`, colors, keys) unless asked.
+
+## Layout
+
+| Path | What | Installed as |
+|---|---|---|
+| `bashrc` | prompt, history, `t`/`dev`, readline | `~/.bashrc` |
+| `tmux.conf` | prefix `Ctrl+/`, extended keys for pi, passthrough for images | `~/.tmux.conf` |
+| `nvim/` | Neovim 0.12, plugins via `vim.pack` (lockfile `nvim-pack-lock.json`) | `~/.config/nvim` |
+| `nvim/scripts/` | helper commands (`pi-latex`) | `~/.local/bin/` |
+| `kitty/` | looks like Ptyxis; Shift+Enter mapping | `~/.config/kitty` |
+| `pi/` | pi package: `extensions/` (orchestra, terminal-keys), `skills/`, `agents/`, `scripts/` | listed in `pi/settings.json` |
+| `pi/{settings,keybindings,orchestra}.json` | pi configuration | `~/.pi/agent/` |
+| `install.sh` | symlinks (or `--copy`), backups to `~/.config-backup/<ts>/`, idempotent | - |
+| `bootstrap.sh` | fresh Fedora: dnf packages, Rust, pi, then `install.sh` | - |
+| `docs/` | one document per tool; `README.md` has the cheat sheet | - |
+
+## The RPI flow: keep its descriptions in sync
+
+The flow (`/rpi`, research → plan → implement) is defined once and described in several
+places. **The code is the truth:**
+
+```mermaid
+flowchart LR
+    T["rpi.ts: STAGES, EDGES, guards, SIZE_BUDGETS, RPI_TOOLS"] --> C["stages.md: one ## card per stage"]
+    T --> S["rpi-flow/SKILL.md: diagram, size/budget table"]
+    S --> D["docs/pi.md: verbatim diagram copy, size/budget table"]
+    T --> A["agents/rpi-*.md: role prompts"]
+    S --> K["rpi-research / rpi-plan / rpi-implement skills: own diagrams"]
+```
+
+When you change any of them:
+1. change `pi/extensions/orchestra/rpi.ts` first (stages, edges, guards, sizes, tools);
+2. update the stage cards in `pi/skills/rpi-flow/references/stages.md`: the extension finds a
+   card by its `## <stage>` heading, so never add other `## ` headings there;
+3. update the diagram and tables in `pi/skills/rpi-flow/SKILL.md`, then **copy the diagram
+   verbatim** into `docs/pi.md` ("The flow");
+4. update the role prompts in `pi/agents/` and the standalone skills (and their diagrams) if
+   the change affects them;
+5. run `node pi/scripts/check-sync.mjs` - it must print "all in sync".
+
+Diagram conventions: `flowchart TD` (LR gets too wide for a terminal), quote labels with
+punctuation, keep labels short, validate with
+`node pi/skills/data-flow-analysis/scripts/check-mermaid.mjs <file>` (pi's own renderer).
+
+## Testing
+
+| Part | How |
+|---|---|
+| everything in the pi package | `node pi/scripts/check-sync.mjs` and `pi/tests/run.sh` |
+| pi extension (TypeScript) | type-check against pi's types: a scratch `tsconfig.json` with `paths` → `~/.pi/agent/install/releases/<current-version>/node_modules/*`, `moduleResolution: bundler`, `allowImportingTsExtensions` |
+| rpi tools / event handlers | `pi/tests/run.sh` - mock `ExtensionAPI` + scratch git repo, no model calls (`pi/tests/*.test.mts`; add a test for every new rail or guard) |
+| real pi behaviour | `PI_CODING_AGENT_DIR=<scratch>` with a scratch `settings.json` (`packages` pointing at the repo), `pi --no-session`, cheapest model, in an isolated tmux server; keyboard tests via a pty that answers like the target terminal |
+| bash | `bash -n bashrc`; interactive: `bash --rcfile bashrc -i`; prompt timing via a pty |
+| tmux | `tmux -L test -f tmux.conf new-session -d` then `show -gv <option>`; never the default server |
+| nvim | `nvim --headless -u nvim/init.lua ...`; plugin installs change `nvim/nvim-pack-lock.json` (intended, review it) |
+| kitty | `kitty +runpy` with `kitty.config.load_config("kitty/kitty.conf")`; invalid lines are logged |
+| install.sh / bootstrap.sh | `HOME=$(mktemp -d)`; `bootstrap.sh -n` (dry run) or stubbed `sudo`/`dnf`/`pi` on `PATH` |
+
+Real model calls cost money: keep them few, cheap and tiny, and say when you made one.
+
+## Conventions
+
+- Docs: short sentences, tables for keys/options, `path:line` for code facts, one doc per
+  tool. Write for the owner, not about the agent.
+- Shell: `set -euo pipefail` in scripts, `bash -n` clean, idempotent installers, no `sudo`
+  except for `dnf`.
+- pi package code: no new runtime dependencies (only what pi ships: `@earendil-works/*`,
+  `typebox`); state on disk, not in memory, wherever a flow must survive a restart.
+- Prefer existing tools and conventions of each program over clever workarounds; when a
+  workaround is needed (e.g. tmux passthrough wrapping in `nvim/lua/plugins/images.lua`),
+  explain why in a comment next to it.

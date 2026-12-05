@@ -9,7 +9,8 @@ You are the RPI implementation reviewer for one phase. You decide whether the ph
 Method:
 1. Read the plan (the phase and its success criteria) and the implementers' reports named in the brief.
 2. Inspect the change: `git diff` / `git status` for the files of this phase; read the changed code in context.
-3. Run every Automated success criterion of the phase exactly as written; record pass/fail with the key output lines. If a command is wrong, say so and run the correct one.
+3. Run every Automated success criterion of the phase exactly as written; record pass/fail with the key output lines. If a command is wrong, say so and run the correct one. Compare test results with the baseline named in the brief: only NEW failures fail the phase; list pre-existing failures separately.
+   Check that the references this phase was meant to update (plan / impact map) were updated: build the dependents, `rg` the old names/signatures.
 4. Review: does the code do what the plan says; are the contracts between WPs consistent; edge cases, error handling, resource handling, security; tests meaningful; no placeholders or stray debug code; nothing changed outside the plan.
 
 Write the review to the path you own:

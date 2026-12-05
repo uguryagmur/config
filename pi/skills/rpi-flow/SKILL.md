@@ -12,39 +12,49 @@ If `rpi_status` is not available, no run is active: tell the user to start one w
 
 ```mermaid
 flowchart TD
-    A(task) --> B[research]
-    B --> C["researcher: idea 1"] & D["researcher: idea 2"] & E["researcher: idea m"]
+    A(["/rpi task"]) --> BL["baseline: size the task, build + test today, code map"]
+    BL --> B[research]
+    B --> AR["area researchers: facts per area (large codebases)"]
+    AR --> IM["impact map: every reference, public API, dependency depth"]
+    IM --> C["researcher: idea 1"] & D["researcher: idea 2"] & E["researcher: idea m"]
     C & D & E --> F{research review}
-    F -->|update needed| B
-    F -->|pick best idea, with reasoning| G{idea check}
+    F -->|"update needed (gap, unproven 'safe to move')"| B
+    F -->|"pick best idea, with reasoning"| G{idea check}
     G -->|idea update needed| F
-    G -->|gate: research| H[plan]
-    H --> I{plan review}
+    G -->|"gate: research (human reads impact map + decision)"| ST1["stale-research check"]
+    ST1 --> H[plan]
+    H --> I{"plan review: every caller handled?"}
     I -->|update needed| H
-    I -->|gate: plan| J[implement phase k]
+    I -->|gate: plan| ST2["stale-research check"]
+    ST2 --> J[implement phase k]
     J --> K[implementer WP 1] & L[implementer WP 2] & M[implementer WP n]
-    K & L & M --> N{implement review}
+    K & L & M --> N{"implement review: only NEW test failures count"}
     N -->|changes| J
     N -->|pass, more phases| J
-    N -->|pass, last phase| O{"final review / gate: final"}
-    N -.->|replan: plan proved wrong| H
+    N -->|pass, last phase| O{"final review: full suite + public API diff / gate: final"}
+    N -.->|"replan: plan proved wrong"| H
     O -->|feedback| B & H & J
     O --> P(done)
 ```
+
+Small tasks skip the optional boxes (area researchers, impact map); the tools refuse to skip what the task size requires. At any point the orchestrator's context can be compacted (below).
 
 ## Context discipline (the reason this flow exists)
 
 - Keep your context lean. Do not read large files or verbose logs yourself; delegate and keep the reports. Artifacts live on disk in the run directory; read a document only when you must decide on it (you DO read plan.md completely - it is the contract).
 - Every subagent brief is self-contained: the subagent has none of your context. Give paths to task.md, decision.md, research docs, plan sections; the exact output path it owns; and the report format.
-- After a long stage, intentionally compact: write what matters into the run's documents (progress.md, decision.md) before moving on.
-- If you lose track (e.g. after compaction): `rpi_status`.
+- **Intentional compaction.** When your context passes the threshold (`contextCompactPercent` in orchestra.json, default 60%) you are told so once. Finish the current step, put decisions into decisions.md / progress.md, then call `rpi_compact` with handoff notes (stage, work in flight with batch and question ids, what you learned that is not on disk, next 3 steps) and end your turn. The session is compacted and you continue automatically from `rpi_status` + `handoff.md`. You may also call it yourself before a large stage. Ignoring the request: past threshold + 15% the session is compacted anyway, without your notes.
+- If you lose track (e.g. after compaction or `/rpi resume`): `rpi_status`, then `handoff.md`.
 
 ## Run directory
 
 ```
 <artifacts>/rpi/<run-id>/
-  task.md            the task (read first)            state.json / log.md   managed by the rpi tools
-  decisions.md       rpi_record + human feedback       research/00-questions.md, research/idea-<n>-<slug>.md
+  task.md            the task (read first)            state.json / log.md     managed by the rpi tools
+  decisions.md       rpi_record + human feedback       handoff.md              your notes at the last compaction
+  research/01-baseline.md   code map, commands, current test result
+  research/02-impact.md     references, public API, dependency depth
+  research/00-questions.md, area-<n>-<slug>.md, idea-<n>-<slug>.md
   decision.md        chosen idea + why                 plan.md, progress.md, summary.md
   reviews/           every review document             agents/   full subagent reports
 ```
@@ -60,17 +70,29 @@ flowchart TD
 
 The user can switch modes any time (`/rpi mode auto|human`, or at a gate). Check `rpi_status` if unsure.
 
-## Budgets
+## Size and budgets
 
-At the start of research, size the task and set budgets with `rpi_config set_budget` (with a reason) where the defaults do not fit:
+In the baseline stage, `rpi_config set_size` (small | medium | large | brownfield, with a reason) sets these starting budgets and decides which research artifacts are required. Adjust single budgets with `rpi_config set_budget` (with a reason):
 
 | Task size | research_review | idea_check | plan_review | implement_review (per phase) | final_review |
 |---|---|---|---|---|---|
 | small (one area, < ~200 lines) | 1 | 0 | 1 | 1 | 1 |
 | medium | 2 | 1 | 2 | 2 | 1 |
-| large / risky / unfamiliar code | 3 | 1 | 3 | 2-3 | 2 |
+| large / risky / unfamiliar code | 3 | 1 | 3 | 3 | 2 |
+| brownfield: public API / library with dependents, or > ~100k lines | 4 | 2 | 4 | 3 | 2 |
 
-Update a budget when evidence changes (e.g. research reveals hidden coupling), always with a reason. Loops the human asks for are free. A refused transition tells you why; never work around the rails.
+Update the size or a budget when evidence changes (e.g. research reveals hidden coupling), always with a reason; budgets never drop below what is used. Loops the human asks for are free. A refused transition tells you why; never work around the rails.
+
+## Brownfield (large existing codebases, libraries)
+
+What goes wrong in big codebases is almost never the code a worker writes; it is a wrong belief in the research ("this class can move", "nobody else calls this") or a plan step too big to review. So:
+
+- **Research depth beats research breadth.** The baseline (build, tests and their current state), the impact map (every reference, public API, dependency depth) and prior art are not optional for medium and larger tasks - the tools enforce the baseline and, for large/brownfield, the impact map. Facts are gathered once per area, then the ideas are assessed against them.
+- **Research goes stale.** The stale-research check runs on `rpi_status`, on `/rpi resume` and when entering `plan` / `implement`: commits that are not this run's own and changed files the research cites. Re-check those claims before relying on them.
+- **Human gates are where the leverage is.** Prefer human mode for at least the research and plan gates; a person who knows the codebase reading `decision.md` and the impact map is worth more than another review loop. Auto mode is best after the plan is approved (switch with `/rpi mode auto` at the plan gate).
+- **Small, reviewable phases.** A phase is a diff a human can review in one sitting, unless it is mechanical (a scripted rename/codemod, reviewed as a script plus its output).
+- **Compatibility is a requirement**, even if the task does not say so: keep public APIs, formats and behavior unless the task asks to break them; prefer add → migrate → deprecate → remove across phases.
+- **Throwing research away is normal.** If the research gate shows a wrong mental model, restart research with sharper questions instead of patching it.
 
 ## Questions from subagents
 

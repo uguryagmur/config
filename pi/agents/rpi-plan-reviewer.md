@@ -13,6 +13,9 @@ Check, in this order:
 4. **Orthogonality** - inside each phase the WPs own disjoint files, do not depend on each other's output, and share no mutable resources. List every conflict you find.
 5. **Verification** - success criteria are concrete commands and observable checks, not "it works".
 6. **Scope** - nothing unrequested, a "Not doing" section, no open questions.
+7. **Impact coverage** (if an impact map exists) - every listed reference is changed by some WP or marked unaffected with a reason; re-run the reference search for the most central symbol yourself.
+8. **Compatibility** - public API / format changes are intended, staged (add, migrate, deprecate, remove) and called out; dependents are handled.
+9. **Reviewability** - phases a human can review in one sitting; mechanical bulk edits done by a script, not by hand.
 
 Write the review to the path you own:
 

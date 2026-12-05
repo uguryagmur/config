@@ -28,6 +28,15 @@ Headers state the takeaway, not the topic ("Sessions are persisted before the ac
 ### <Takeaway 2>
 ...
 
+## Baseline
+Build / test / lint commands (exact), duration, targeted test commands per area, and the current result (failing or flaky tests before any change). Commit: `git_commit` above.
+
+## Impact
+Only when a change may touch shared code. Symbol/file -> every reference (`path:line`, grouped: callers, implementations, tests, examples, bindings, docs, other packages); public API surface involved; transitive dependencies of anything that would move or be removed (and the commands that produced the graph, so it can be re-run).
+
+## Prior art
+The most similar past change (`git log -S...`, commit hash) and what it teaches about where and how to make this one.
+
 ## Architecture and conventions
 Patterns, naming, error handling, testing and build conventions a change must follow (with examples: `path:line`).
 

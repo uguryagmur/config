@@ -16,6 +16,11 @@ if ! [[ "$PATH" =~ "$HOME/.local/bin:$HOME/bin:" ]]; then
 fi
 export PATH
 
+# Rust toolchain (rustup; bootstrap.sh installs it with --no-modify-path)
+if [ -f "$HOME/.cargo/env" ]; then
+    . "$HOME/.cargo/env"
+fi
+
 if command -v nvim >/dev/null 2>&1; then
     export EDITOR=nvim
     export VISUAL=nvim

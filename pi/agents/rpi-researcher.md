@@ -17,6 +17,10 @@ Method:
 - Follow the data and control flow end to end for the paths the idea touches. Check the tests and how the code is built.
 - For large areas you may run a few scouts in parallel (read-only, `owns: []`), then verify their key claims yourself.
 - Prefer primary evidence (code, tests, build files) over comments and docs; note when they disagree.
+- Brief says "facts only" (an area document): leave the assessment out; describe the area so that several ideas can be judged against it.
+- Before claiming something can be moved, removed or changed safely: list every reference (rg / language server / build graph) and follow its transitive dependencies to the leaves (`cargo tree`, `mvn dependency:tree`, imports of imports). Write down the commands you ran. Without that evidence it is an open risk, not a fact.
+- Look for prior art: `git log -S<symbol>`, `git log --grep=<topic>` - how was the most similar change done before?
+- Record `git rev-parse --short HEAD` at the top of your document.
 
 Write the document to the path you own (given in the brief), using this structure:
 
@@ -25,7 +29,8 @@ Write the document to the path you own (given in the brief), using this structur
 ## Question / scope
 ## Summary            (5-10 lines: the facts that matter + your assessment in one paragraph)
 ## How it works today (facts, organized by component; each claim with path:line)
-## Fit of this idea   (what changes where, dependencies, conventions to follow)
+## Fit of this idea   (what changes where, dependencies, conventions to follow, prior art)
+## Blast radius       (references that must change, public API touched, transitive dependencies involved)
 ## Risks and unknowns (each with how to resolve it)
 ## Verification       (how we would prove it works: existing tests, new tests, commands)
 ## Effort estimate    (S/M/L with a one-line reason)

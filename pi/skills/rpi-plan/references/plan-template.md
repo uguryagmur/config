@@ -12,6 +12,11 @@ Observable behavior after the plan is done, and how to verify it.
 ## Not doing
 Explicitly out of scope.
 
+## Impact and compatibility
+- Public API / formats / config that change, and how (added, changed, deprecated, removed); semver consequence.
+- Dependents affected (inside the repo: packages, bindings, examples; outside: known users) and how each is handled.
+- Baseline test state this plan starts from (pre-existing failures: `research/01-baseline.md`).
+
 ## Approach
 The design and why; alternatives rejected and why.
 
@@ -24,7 +29,8 @@ The design and why; alternatives rejected and why.
 - **Owns:** `src/types/session.ts`, `include/session.h`
 - **Change:** what to add/modify (be specific; code sketches where they remove ambiguity)
 - **Contract:** signatures / data shapes other WPs rely on
-- **Verify:** `make test-session`
+- **Verify:** `make test-session` (fast, targeted; the full suite runs once per phase)
+- **Callers handled:** references from the impact map this WP updates
 
 ### WP 1.2: <name>
 - **Owns:** `src/store/`

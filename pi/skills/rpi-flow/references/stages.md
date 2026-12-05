@@ -2,36 +2,63 @@
 
 Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are relative to the run directory.
 
+## baseline
+**Goal:** size the task and record the ground truth everything later is measured against.
+1. Read `task.md` and every file the task mentions, completely.
+2. Size the task with `rpi_config set_size` (with a reason). It sets the starting budgets and what research must produce:
+
+   | size | when | required artifacts |
+   |---|---|---|
+   | small | one area, < ~200 changed lines, no shared code | none (the baseline doc is optional) |
+   | medium | several files or areas | baseline; impact map if shared code may change |
+   | large | many areas, risky, or unfamiliar code | baseline + impact map |
+   | brownfield | public API / library with dependents, or > ~100k lines | baseline + impact map, human gates recommended |
+
+   Re-size later (`set_size` again, with a reason) when research reveals more coupling; budgets never drop below what is used.
+3. Not small: in ONE `subagent` call, read-only `scout`s on different areas plus one `worker` that builds and tests; write `research/01-baseline.md`:
+   - map of the relevant code (areas, entry points, ownership boundaries); the repo's agent instructions (AGENTS.md / CLAUDE.md / CONTRIBUTING) and the conventions they state;
+   - exact build, test, lint commands; how long each takes; **targeted** test commands per area (implementers cannot run a one-hour suite per WP);
+   - the **current** test result: failing/flaky tests BEFORE any change (later reviews compare against this);
+   - the commit (`git rev-parse HEAD`).
+**Exit:** size set; baseline written unless small. → `research` (the tool records the commit for the stale-research check).
+
 ## research
 **Goal:** understand the code as it is today and explore several candidate ideas in parallel.
-1. Read `task.md` and every file the task mentions, completely. Size the task; set budgets with `rpi_config set_budget` if the defaults do not fit (see the skill's budget table).
-2. Write `research/00-questions.md`:
+1. Write `research/00-questions.md`:
    - objective research questions about how the relevant system works today (describe what IS; do not leak the intended solution into the questions);
    - 2-4 genuinely different candidate ideas (where the change lives, mechanism, scope). Always include the smallest change that could work. Trivial tasks: 1 idea is fine.
-3. Unfamiliar codebase: first run 1-3 `scout`s in parallel (read-only, `owns: []`) on different areas and write `research/01-baseline.md` (map of the relevant code) from their reports.
-4. Dispatch one `rpi-researcher` per idea in ONE `subagent` call. Each owns `research/idea-<n>-<slug>.md`. Brief: task.md path, questions path, baseline path, the idea, its output path, "facts first (path:line), then assessment".
-5. Coming back from a review or human feedback: dispatch only what closes the listed gaps (update existing idea docs or add a new idea).
-**Exit:** every idea has a research document; no question from the list is unanswered. → `research_review`.
+2. **Large or unfamiliar codebases: facts by area first, ideas second.** Dispatch one `rpi-researcher` per *area* (facts only, owns `research/area-<n>-<slug>.md`), then the idea researchers assess against those documents instead of each re-deriving (and contradicting) the facts. Smaller tasks: go straight to the idea researchers.
+3. **Impact map** (required for large/brownfield - the tool refuses research_review without it; medium: when a public API, shared type, build file or module boundary may change): a researcher or scouts write `research/02-impact.md`:
+   - every symbol/file the candidate ideas would touch → **all** its references: callers, implementations/overrides, tests, examples, benchmarks, bindings/FFI, macros/codegen, docs, other packages of the workspace, reflection or string-based lookups;
+   - public API surface affected (exported items, headers, wire/file formats, config keys) and who outside the repo may depend on it;
+   - **dependency depth**: for anything that would move, split or drop a dependency, follow the transitive imports to the leaves and list what would come along. (This is how the published parquet-java attempt failed: classes "could be moved" until nested dependencies surfaced.)
+   - use the build tool's own graph where it exists (`cargo tree`, `cargo metadata`, `mvn dependency:tree`, `gradle dependencies`, `pipdeptree`, `nm`/`ldd`, compile_commands.json) and the language server or `rg` for references; record the commands so they can be re-run.
+4. **Prior art**: how were similar changes done before? `git log -S<symbol>`, `git log --grep`, the most similar existing feature. The best template for a brownfield change is the last one that went well; note it in the impact or idea documents.
+5. Dispatch one `rpi-researcher` per idea in ONE `subagent` call. Each owns `research/idea-<n>-<slug>.md`. Brief: task.md, questions, baseline, area docs, impact map, the idea, its output path, "facts first (path:line), then assessment". Data-movement questions: add a `data-flow-tracer`.
+6. Coming back from a review or human feedback: dispatch only what closes the listed gaps (update existing docs or add a new idea).
+**Exit:** every idea has a research document; no question from the list is unanswered; the impact map exists where the size requires it. → `research_review` (the tool records the research commit).
 
 ## research_review
 **Goal:** verify the research and choose the best idea.
-1. Dispatch `rpi-research-reviewer` (owns `reviews/research-review-<k>.md`) with all idea docs. Large or high-stakes tasks: two reviewers in parallel, one verifying claims, one comparing ideas (separate output files).
+1. Dispatch `rpi-research-reviewer` (owns `reviews/research-review-<k>.md`) with all research docs, the baseline and the impact map. Large or high-stakes tasks: two reviewers in parallel, one verifying claims and the impact map's completeness/dependency depth, one comparing ideas (separate output files).
 2. Decide (the reviewer advises, you decide):
    - **Update needed** (a gap could change the choice or the plan) → `rpi_transition` to `research` with the exact gaps as the reason.
-   - **Pass** → write `decision.md`: chosen idea; why it beats each alternative; risks; conditions under which another idea would win. Then `rpi_transition` to `idea_check` with `idea_title` and `idea_reasoning`.
+   - Any claim of the form "X can be moved / removed / changed without affecting Y" that is not backed by a reference search and the dependency graph is a gap, not a fact.
+   - **Pass** → write `decision.md`: chosen idea; why it beats each alternative; risks; conditions under which another idea would win; the blast radius from the impact map (files, public API, dependents). Then `rpi_transition` to `idea_check` with `idea_title` and `idea_reasoning`.
    - Budget used up → go with the best supported idea and `rpi_record` the open gaps as risks.
 
 ## idea_check
 **Goal:** a cheap, skeptical check of the chosen idea against the task before investing in a plan.
-1. Yourself (or one `reviewer` for large tasks; owns `reviews/idea-check-<k>.md`): re-read `task.md` and `decision.md`. For each requirement: does the idea satisfy it? Any constraint violated (performance, compatibility, platforms, API stability)? A clearly simpler option overlooked? Anything in the research contradicting the choice?
+1. Yourself (or one `reviewer` for large tasks; owns `reviews/idea-check-<k>.md`): re-read `task.md` and `decision.md`. For each requirement: does the idea satisfy it? Any constraint violated (performance, compatibility, platforms, API stability, semver, file/wire formats, minimum toolchain)? A clearly simpler option overlooked? Anything in the research contradicting the choice? Is the blast radius proportionate to the task?
 2. Problems → `rpi_transition` to `research_review` (reason: what to reconsider).
-3. OK → `rpi_gate` gate `research` with a summary: task in one line, ideas considered, chosen idea and why, top risks, paths to decision.md and the research docs.
+3. OK → `rpi_gate` gate `research` with a summary: task in one line, ideas considered, chosen idea and why, blast radius (files / public API / dependents), top risks, paths to decision.md and the research docs. Brownfield work: this is the highest-leverage review of the whole run - ask the human to read the impact map and decision.md, not only the summary.
    - Self-review first in auto mode: every requirement mapped; risks recorded; no contradiction left.
    - Approved → `rpi_transition` to `plan`. Revise/back → transition as asked and address the feedback.
 
 ## plan
 **Goal:** a phased plan that other agents can implement without guessing.
-1. Dispatch `rpi-planner` (owns `plan.md`) with: task.md, decision.md, research docs, reviews and human feedback to address. Small tasks: write `plan.md` yourself following the same template.
+1. Dispatch `rpi-planner` (owns `plan.md`) with: task.md, decision.md, research docs, baseline, impact map, reviews and human feedback to address. Small tasks: write `plan.md` yourself following the same template.
+   The transition into `plan` runs the stale-research check: commits not from this run that changed files the research cites are listed. If there are any, a scout re-checks the affected claims and the docs are updated before planning (`rpi_record` what changed).
 2. Read `plan.md` completely (it is the contract you will execute).
 3. `rpi_config set_phases` with the plan's phases in order.
 **Exit:** plan written, phases recorded. → `plan_review`.
@@ -40,6 +67,7 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 **Goal:** catch plan errors before they become code.
 1. Dispatch `rpi-plan-reviewer` (owns `reviews/plan-review-<k>.md`).
 2. Check orthogonality yourself as well: inside each phase, are the WPs' `owns` disjoint, free of mutual dependencies and shared mutable resources? Are shared contracts in an earlier phase?
+   Check coverage: every reference in `research/02-impact.md` is handled by some WP (changed, or explicitly unaffected with a reason). An unhandled caller is a blocking issue.
 3. Update needed → `rpi_transition` to `plan` with the blocking issues.
 4. Pass → `rpi_gate` gate `plan` (summary: phases with goals and WP counts, success criteria, risks, what is not being done, git branch you will use).
    - Auto mode self-review first: every requirement maps to a phase; every phase verifiable; WPs orthogonal; no open questions.
@@ -50,13 +78,13 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 1. Read the phase in `plan.md` (and `progress.md`, review must-fix lists if this is rework).
 2. Several WPs → one `subagent` call with one `rpi-implementer` per WP; `owns` = the WP's files exactly; brief = WP section, phase goal, the contracts it must honor, verification commands, and "report plan mismatches". One small WP → do it yourself or one implementer.
 3. Answer questions with `subagent_continue`. A worker reporting a plan mismatch: decide (record it) - adjust within scope, or plan a fix.
-4. Integrate: run the phase's automated success criteria once (yourself, or one `worker` if the output is verbose). Fix small integration issues yourself.
+4. Integrate: run the phase's automated success criteria once (yourself, or one `worker` if the output is verbose). Compare test results with the baseline: only failures that are NEW count against the phase; pre-existing ones are listed, not fixed (unless the plan says so). Fix small integration issues yourself.
 5. Update `plan.md` checkboxes and append to `progress.md`: what was done, deviations from the plan, files changed, verification results.
 **Exit:** phase implemented and its automated criteria run. → `implement_review`.
 
 ## implement_review
 **Goal:** decide whether the phase is done.
-1. Dispatch `rpi-implement-reviewer` (owns `reviews/phase-<n>-review-<k>.md`) with plan.md, the phase number, progress.md and the implementers' reports (paths in agents/).
+1. Dispatch `rpi-implement-reviewer` (owns `reviews/phase-<n>-review-<k>.md`) with plan.md, the phase number, progress.md, the baseline (current test result, targeted commands), the impact map and the implementers' reports (paths in agents/).
 2. Changes required → `rpi_transition` to `implement` with verdict `changes` and the must-fix list grouped by file owner.
 3. Pass → commit the phase (git policy). More phases → `rpi_transition` to `implement` with verdict `pass`. Last phase → `rpi_transition` to `final_review` with verdict `pass`.
 4. The design itself proved wrong → `rpi_transition` to `plan` (replan, uses the plan_review budget); say what must change and what is already done.
@@ -64,7 +92,8 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 
 ## final_review
 **Goal:** accept the whole task.
-1. Full verification once (build, full test suite, lint/type-check) - via one `worker` if verbose.
+1. Full verification once (build, full test suite, lint/type-check) - via one `worker` if verbose. Compare with the baseline: new failures, fixed failures, unchanged pre-existing failures.
+   Libraries: diff the public API against the run's start commit with the ecosystem's tool where available (`cargo semver-checks`, `cargo public-api`, japicmp, API Extractor, `abi-compliance-checker`/`abidiff`, `griffe check`), or by comparing exported symbols/headers. Every change must be intended by the plan, and breaking ones must be called out in summary.md.
 2. Write `reviews/final-review-<k>.md`: each requirement of task.md → evidence (test, command, file:line) → met / not met.
 3. Write `summary.md`: what changed and why, files/phases, how to verify manually, decisions and assumptions (from decisions.md), known issues, branch/commits.
 4. Human mode: `rpi_gate` gate `final` with that summary. Accept → `rpi_transition` to `done`. Feedback → transition back to `implement` / `plan` / `research` as decided (free) and address it.

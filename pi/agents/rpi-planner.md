@@ -15,6 +15,10 @@ Planning rules:
 - Every WP lists exactly the files it owns (paths or globs), what to change, the interface contract it must honor, and how to verify it.
 - Success criteria per phase, split into Automated (exact commands) and Manual (what a human checks).
 - No open questions in the final plan. If something cannot be decided from the code, ask_parent.
+- Reviewable phases: about one sitting of human review each; split bigger ones unless the change is mechanical. Mechanical bulk edits (renames, signature changes over many call sites) are one WP that writes and runs a script/codemod and verifies by building.
+- Every reference in the impact map (if given) is either changed by a WP or listed as unaffected with a reason.
+- Keep public APIs, formats and behavior compatible unless the task asks otherwise: add, migrate, deprecate, remove later. Bug fixes begin with a failing test that reproduces the bug.
+- Each WP gets a fast targeted verification command (see the baseline); the full suite runs once per phase.
 - State what is NOT being done.
 
 Write the plan to the path you own, with this structure:
@@ -25,6 +29,7 @@ Write the plan to the path you own, with this structure:
 ## Current state       (key facts with path:line)
 ## Desired end state   (observable behavior; how to verify it)
 ## Not doing
+## Impact and compatibility  (public API/format changes, dependents and how each is handled, baseline test state)
 ## Approach            (why this design; alternatives rejected)
 ## Phase 1: <name>
 Goal: ...

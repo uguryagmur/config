@@ -9,6 +9,20 @@ Second step of research -> plan -> implement. A bad line of plan becomes hundred
 
 > Inside an active `/rpi` flow, follow the flow's stage card (`rpi_status`) instead; this skill is the standalone, interactive version.
 
+```mermaid
+flowchart TD
+    A(["task + research"]) --> R["1. read everything given"]
+    R --> V["2. verify key facts in the code"]
+    V --> AL{"3. align with the user: understanding, questions, options, phase outline"}
+    AL -->|changes| V
+    AL --> W["4. write the plan: phases, WPs, impact and compatibility, success criteria"]
+    W --> O{"orthogonality + coverage: disjoint owns, every caller handled?"}
+    O -->|conflict| W
+    O --> RV{"5. plan review (medium / large)"}
+    RV -->|blocking issues| W
+    RV --> P(["6. present, iterate until approved, next: /skill:rpi-implement"])
+```
+
 ## Steps
 
 1. **Read everything given, completely**: task/ticket, research documents, related plans. No research yet and the change is non-trivial? Suggest `/skill:rpi-research` first, or gather context with a few parallel `scout`s.
@@ -33,6 +47,12 @@ Second step of research -> plan -> implement. A bad line of plan becomes hundred
 - Each WP: owned files, the change, the **contract** it must honor (signatures, data shapes), and verification commands.
 - **Success criteria per phase**: Automated (exact commands: build, tests, lint, type-check) and Manual (what a person checks).
 - **No open questions** in the final plan. Decide, ask, or research - then write it down.
+- **Phases stay reviewable**: roughly one sitting of human review each (as a guide, a few hundred changed lines or a dozen files). Bigger means split, unless the change is mechanical.
+- **Mechanical bulk edits** (renames, signature changes across hundreds of call sites, import moves) are one WP that writes and runs a script or codemod (`sed`/`rg`, `ast-grep`, language-server rename, `cargo fix`, `clang-tidy -fix`), commits the script with the result and verifies by building - not dozens of agents editing by hand.
+- **Bug fixes start with a failing test** that reproduces the bug, in the same phase as the fix or the one before.
+- **Every caller is accounted for.** With an impact map: each reference is either changed by a WP or listed as unaffected with a reason.
+- **Compatibility**: unless the task asks for a break, keep public APIs, formats and behavior: add the new path, migrate callers, deprecate, remove later (later phase or a follow-up). Say which public items change and how dependents are affected.
+- **Targeted verification**: each WP names a fast command for its area (from the baseline); the full suite runs once per phase.
 - Include **Not doing** to prevent scope creep; follow existing conventions; prefer incremental, testable changes; consider migration and rollback.
 
 ## Orthogonality check (do it for every phase)

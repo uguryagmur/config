@@ -5,11 +5,13 @@
  *   subagent / subagent_continue   run agents (parallel, owned files, questions)  subagent.ts
  *   ask_parent + ownership guard   child side of the protocol                     parent.ts
  *   rpi_* tools + /rpi             research -> plan -> implement flow             rpi.ts
+ *   intentional compaction         orchestrator context at N% -> handoff.md       index.ts
  *   ralph_loop                     fresh-context loop over PROMPT.md              ralph.ts
  *   /orchestra                     models & thinking per role                     commands.ts
  *
  * Docs: ~/Shop/config/docs/pi.md
  */
+import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { registerCommands } from "./commands.ts";
 import { loadConfig } from "./config.ts";
@@ -88,11 +90,90 @@ export default function orchestra(pi: ExtensionAPI) {
 			event.systemPromptOptions.sections = sections;
 		});
 
+		// Intentional compaction (ACE-FCA: keep the window at 40-60%). Past the threshold the
+		// orchestrator is asked, once, to write handoff.md via rpi_compact; when its turn ends
+		// the session is compacted and the flow continues from rpi_status + handoff.md.
+		pi.on("turn_end", async (_event, ctx) => {
+			if (rpi?.status !== "active") return;
+			const config = loadConfig(ctx.cwd, ctx.isProjectTrusted());
+			const percent = ctx.getContextUsage()?.percent;
+			if (!config.contextCompactPercent || percent == null) return;
+			if (percent < config.contextCompactPercent) {
+				if (rpi.context?.afterCompact) {
+					rpi.context.afterCompact = false;
+					saveState(rpi);
+				}
+				return;
+			}
+			const c = (rpi.context ??= { compactions: 0 });
+			if (c.afterCompact) {
+				// First reading after a compaction: still above the threshold means compaction cannot help.
+				c.afterCompact = false;
+				if (percent >= config.contextCompactPercent) {
+					c.disabled = true;
+					saveState(rpi);
+					if (ctx.hasUI) ctx.ui.notify(`Context is still at ${Math.round(percent)}% after compaction; not enforcing ${config.contextCompactPercent}% for this run (raise contextCompactPercent).`, "warning");
+					return;
+				}
+			}
+			if (c.nudged || c.requested || c.disabled) return;
+			c.nudged = true;
+			saveState(rpi);
+			pi.sendMessage(
+				{
+					customType: "orchestra-context",
+					content: `Context is at ${Math.round(percent)}% (compaction threshold ${config.contextCompactPercent}%). Finish the step you are on (do not start new subagent work), make sure decisions are in decisions.md / progress.md, then call rpi_compact with your handoff notes and end your turn. You will continue automatically with a fresh context. Until then rpi_transition is refused.`,
+					display: true,
+				},
+				{ deliverAs: "steer" },
+			);
+		});
+
+		const compactNow = (ctx: ExtensionContext, state: RpiState, withHandoff: boolean) => {
+			const c = (state.context ??= { compactions: 0 });
+			c.requested = false;
+			c.nudged = false;
+			c.afterCompact = true;
+			c.compactions += 1;
+			saveState(state);
+			const rel = path.relative(ctx.cwd, state.runDir) || state.runDir;
+			if (ctx.hasUI) ctx.ui.notify(`RPI: compacting the orchestrator's context (${c.compactions})…`, "info");
+			const resume = () =>
+				pi.sendMessage(
+					{
+						customType: "orchestra-context",
+						content: `Context was compacted (intentional compaction ${c.compactions}). Re-orient: call rpi_status${withHandoff ? `, read ${rel}/handoff.md` : ""}, re-read only the artifacts the current stage needs, then continue the flow.`,
+						display: true,
+					},
+					{ triggerTurn: true, deliverAs: "followUp" },
+				);
+			ctx.compact({
+				customInstructions: [
+					`This session is the orchestrator of RPI run ${state.id} (stage ${state.stage}${state.phase ? `, phase ${state.phase}/${state.phases.length}` : ""}, ${state.mode} mode). Everything durable is on disk in ${rel}/.`,
+					"Keep: the task in one line, the chosen idea, decisions and user instructions not yet written to decisions.md, open subagent batch ids and pending question ids, the exact next step.",
+					"Drop: file contents, tool outputs, subagent report bodies (saved in agents/), anything already in the run's documents.",
+				].join("\n"),
+				onComplete: () => resume(),
+				onError: (error) => {
+					if (ctx.hasUI) ctx.ui.notify(`Compaction failed: ${error.message}. Continuing without it.`, "warning");
+					resume();
+				},
+			});
+		};
+
 		// Unattended flows must not stall when the model ends its turn early.
 		pi.on("agent_settled", async (event, ctx) => {
 			refresh(ctx);
 			if (event.aborted) return;
 			const config = loadConfig(ctx.cwd, ctx.isProjectTrusted());
+			if (rpi?.status === "active") {
+				if (rpi.context?.requested) return compactNow(ctx, rpi, true);
+				// The model ignored the request and the window keeps filling: compact anyway.
+				const percent = ctx.getContextUsage()?.percent;
+				if (config.contextCompactPercent && rpi.context?.nudged && percent != null && percent >= Math.min(90, config.contextCompactPercent + 15)) {
+					return compactNow(ctx, rpi, false);
+				}
+			}
 			const waiting = batchLines();
 			const flowOpen = rpi?.status === "active" && rpi.mode === "auto";
 			if (!flowOpen && !waiting.length) return;

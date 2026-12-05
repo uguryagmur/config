@@ -9,6 +9,23 @@ Third step of research -> plan -> implement. The plan is your guide; your judgme
 
 > Inside an active `/rpi` flow, follow the flow's stage card (`rpi_status`) instead; this skill is the standalone version.
 
+```mermaid
+flowchart TD
+    A(["approved plan"]) --> S["start: read the plan, resume at the first unchecked item"]
+    S --> D["1. dispatch: one implementer per WP, disjoint owns"]
+    D --> Q["2. answer questions"]
+    Q --> I{"3. integrate: phase checks, only NEW failures vs baseline"}
+    I -->|plan does not match reality| X{"small and inside the phase?"}
+    X -->|yes| D
+    X -->|no| U(["stop: present the issue and options to the user"])
+    I --> RV{"4. review (medium / large phases)"}
+    RV -->|must fix| D
+    RV --> RC["5. record: checkboxes, Progress section"]
+    RC --> M["6. pause for manual verification"]
+    M -->|next phase| D
+    M --> E(["done"])
+```
+
 ## Start
 
 - Read the plan completely, including existing checkmarks (`- [x]`) and Progress sections. Resuming? Trust completed items; start at the first unchecked one.
@@ -19,7 +36,7 @@ Third step of research -> plan -> implement. The plan is your guide; your judgme
 
 1. **Dispatch.** Several WPs → one `subagent` call with one `rpi-implementer` per WP. `owns` = the WP's files, exactly as in the plan. Brief: the WP section, the phase goal, contracts, verification commands, "report plan mismatches". A single small WP → implement it yourself.
 2. **Answer questions** that come back with `subagent_continue`; ask the user (`ask_parent`) only for real decisions.
-3. **Integrate and verify.** Run the phase's automated success criteria once (yourself, or a `worker` if the output is long). Fix integration problems; small ones yourself.
+3. **Integrate and verify.** Run the phase's automated success criteria once (yourself, or a `worker` if the output is long). If the research or plan recorded a baseline test result, only NEW failures count against the phase; list pre-existing ones. Fix integration problems; small ones yourself.
 4. **Review.** Medium/large phases: `rpi-implement-reviewer` (read-only, owns its review file). Fix must-fix findings (back to step 1 for the affected WPs).
 5. **Record (intentional compaction).** Check off the plan items, fill the phase's Progress section: what was done, deviations, files, results. This is what a fresh context would need to continue.
 6. **Pause for manual verification** unless the user asked you to run several phases in a row:

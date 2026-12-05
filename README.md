@@ -9,7 +9,8 @@ My Linux (Fedora) setup for coding in the terminal: **bash + tmux + Neovim + [pi
 | [`nvim/`](nvim) | `~/.config/nvim` | [docs/nvim.md](docs/nvim.md): every keymap, plugins, LSP, maintenance |
 | [`kitty/`](kitty) | `~/.config/kitty` | [docs/kitty.md](docs/kitty.md): look of the Fedora terminal, images, Mermaid in nvim |
 | [`pi/`](pi) | `~/.pi/agent/{settings,keybindings,orchestra}.json`; the package loads from the repo | [docs/pi.md](docs/pi.md): vim keys, subagents, skills, `/rpi` flow, Ralph |
-| [`install.sh`](install.sh) | | Puts the files above in place (with backups) |
+| [`install.sh`](install.sh) | | Puts the files above in place (symlinks, with backups) |
+| [`bootstrap.sh`](bootstrap.sh) | | Fresh Fedora: packages + Rust + pi + the configs, in one command |
 
 bash, tmux and nvim share the same **kanagawa-dragon** colors; kitty ships two themes:
 the Ptyxis palette (default, looks like the Fedora terminal) and kanagawa-dragon.
@@ -20,10 +21,45 @@ the Ptyxis palette (default, looks like the Fedora terminal) and kanagawa-dragon
 - vim-style prompt editing ([pi-vim](https://github.com/lajarre/pi-vim)) plus Ctrl+h/j/k/l cursor movement (the **terminal-keys** extension makes Ctrl+H/J work in the Fedora terminal too);
 - subagent models: Opus for research review and planning, DeepSeek Flash for scouting and implementation.
 
-## Install
+## Fresh Fedora (or after a reinstall)
 
 ```bash
-sudo dnf install neovim tmux kitty git gcc make ripgrep fd-find tree-sitter-cli nodejs wl-clipboard
+sudo dnf install -y git                                   # the only thing it cannot install itself
+git clone git@github.com:uguryagmur/config.git ~/Shop/config
+~/Shop/config/bootstrap.sh
+```
+
+[`bootstrap.sh`](bootstrap.sh) then does the rest, in this order:
+
+1. checks Fedora and finds `sudo`
+2. **packages** (dnf): `neovim` (0.12), `tmux`, `kitty`, `gcc`/`g++`, `clang` +
+   `clang-tools-extra` (clangd, clang-format), `perf`, `rustup`, `nodejs`,
+   `tree-sitter-cli`, `cmake`, `make`, `ripgrep`, `fd-find`, `fzf`, `tree`,
+   `wl-clipboard`, `ImageMagick`, `python3`, `git`, `curl`
+3. **Rust toolchain** via `rustup-init` (`--no-modify-path`: the bashrc already
+   sources `~/.cargo/env`), plus `rust-analyzer`, `clippy`, `rustfmt`
+4. **pi** from <https://pi.dev> when it is missing
+5. **the repo**, cloned to `~/Shop/config` when it is not there yet
+6. **`install.sh`** - everything becomes a symlink into the repo (bash, tmux, nvim,
+   kitty, pi settings, `pi-latex`)
+7. optional extras, then a verification table
+
+| Flag | Effect |
+|---|---|
+| `-y` | no questions (unattended) |
+| `-n` | dry run: print the commands, change nothing |
+| `--no-packages` | skip dnf + rustup, only re-apply the configs |
+| `--copy` | copy the configs instead of symlinking (passes `--copy` to `install.sh`) |
+| `--with-mermaid` | also install mermaid-cli (~1.1 GB; Mermaid pictures in nvim) |
+| `--repo URL` | clone from another URL |
+| `--force` | try on a non-Fedora system |
+
+It is idempotent: a second run only fills in what is missing. Everything it does
+by hand is below.
+
+## Manual install
+
+```bash
 git clone git@github.com:uguryagmur/config.git ~/Shop/config && cd ~/Shop/config
 ./install.sh          # symlinks: edit files in the repo, changes apply immediately
 ./install.sh --copy   # or: copy the files instead
@@ -37,9 +73,9 @@ it applies on the next start or reload. Changes the tools save themselves also l
 nvim plugin lockfile, pi's default model, `/orchestra` choices. `git status` shows them.
 
 Existing files are moved to `~/.config-backup/<date-time>/` first. Icons need a
-[Nerd Font](https://www.nerdfonts.com/) (the *Symbols Nerd Font* is enough). On the
-first start, nvim installs its plugins, treesitter parsers and language servers
-by itself.
+[Nerd Font](https://www.nerdfonts.com/) (the *Symbols Nerd Font* is enough; kitty has it
+built in). On the first start, nvim installs its plugins, treesitter parsers and language
+servers by itself, and pi installs `pi-vim`.
 
 ## Daily workflow
 

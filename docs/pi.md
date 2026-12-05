@@ -214,7 +214,7 @@ Research → plan → implement, after [ACE-FCA](https://github.com/humanlayer/a
 | `/rpi human <task>` / `/rpi auto <task>` | Start in that mode |
 | `/rpi status` | Stage, phase, budgets, next steps |
 | `/rpi mode auto` / `/rpi mode human` | Switch mode mid-flow (e.g. going to bed) |
-| `/rpi resume [id]` | Continue an unfinished flow (after a restart, crash, or `/new`) |
+| `/rpi resume [id]` | Continue an unfinished flow (after a restart, crash, or `/new`); reports stale research and points at `handoff.md` |
 | `/rpi list` | Runs in this project |
 | `/rpi abort` / `/rpi detach` | Stop the flow / stop showing it (stays resumable) |
 
@@ -224,27 +224,32 @@ A widget above the editor shows the stages, the current one and its review budge
 
 ```mermaid
 flowchart TD
-    A(task) --> B[research]
-    B --> C["researcher: idea 1"] & D["researcher: idea 2"] & E["researcher: idea m"]
+    A(["/rpi task"]) --> BL["baseline: size the task, build + test today, code map"]
+    BL --> B[research]
+    B --> AR["area researchers: facts per area (large codebases)"]
+    AR --> IM["impact map: every reference, public API, dependency depth"]
+    IM --> C["researcher: idea 1"] & D["researcher: idea 2"] & E["researcher: idea m"]
     C & D & E --> F{research review}
-    F -->|update needed| B
-    F -->|pick the best idea, with reasoning| G{idea check}
+    F -->|"update needed (gap, unproven 'safe to move')"| B
+    F -->|"pick best idea, with reasoning"| G{idea check}
     G -->|idea update needed| F
-    G -->|gate: research| H[plan]
-    H --> I{plan review}
+    G -->|"gate: research (human reads impact map + decision)"| ST1["stale-research check"]
+    ST1 --> H[plan]
+    H --> I{"plan review: every caller handled?"}
     I -->|update needed| H
-    I -->|gate: plan| J[implement phase k]
+    I -->|gate: plan| ST2["stale-research check"]
+    ST2 --> J[implement phase k]
     J --> K[implementer WP 1] & L[implementer WP 2] & M[implementer WP n]
-    K & L & M --> N{implement review}
+    K & L & M --> N{"implement review: only NEW test failures count"}
     N -->|changes| J
-    N -->|pass, next phase| J
-    N -.->|replan| H
-    N -->|pass, last phase| O{"final review / gate: final"}
+    N -->|pass, more phases| J
+    N -->|pass, last phase| O{"final review: full suite + public API diff / gate: final"}
+    N -.->|"replan: plan proved wrong"| H
     O -->|feedback| B & H & J
     O --> P(done)
 ```
 
-The `rpi_*` tools only allow these edges. Each transition hands the orchestrator the instructions for the next stage (`pi/skills/rpi-flow/references/stages.md`).
+The `rpi_*` tools only allow these edges. Each transition hands the orchestrator the instructions for the next stage (`pi/skills/rpi-flow/references/stages.md`). This diagram is a copy of the one in `pi/skills/rpi-flow/SKILL.md`; `node pi/scripts/check-sync.mjs` checks that they, the stage cards and the state machine agree.
 
 ### Modes
 
@@ -256,22 +261,48 @@ The `rpi_*` tools only allow these edges. Each transition hands the orchestrator
 
 Loops you ask for at a gate do not count against budgets.
 
-### Review budgets
+### Task size and review budgets
 
-The orchestrator sizes the task and sets the max number of review loops per gate (research review, idea check, plan review, implement review per phase, final review), with a reason; it can raise them later with a reason, never above `budgetCeiling` (6). A refused loop forces a decision instead of an endless cycle.
+In the baseline stage the orchestrator sizes the task with `rpi_config set_size` (with a reason). The size sets the starting budgets (max review loops per gate) and decides what research must produce. The tools refuse to skip a required artifact:
+
+| Size | Required before moving on | Budgets: research review / idea check / plan review / implement review (per phase) / final |
+|---|---|---|
+| small | nothing (baseline optional) | 1 / 0 / 1 / 1 / 1 |
+| medium | `01-baseline.md` (impact map recommended) | 2 / 1 / 2 / 2 / 1 |
+| large | `01-baseline.md`, `02-impact.md` | 3 / 1 / 3 / 3 / 2 |
+| brownfield | `01-baseline.md`, `02-impact.md` | 4 / 2 / 4 / 3 / 2 |
+
+It can re-size or raise single budgets later, with a reason, never above `budgetCeiling` (6) and never below what is used. A refused loop forces a decision instead of an endless cycle.
+
+### Intentional compaction
+
+ACE-FCA keeps the context window at 40-60%. When the orchestrator's context passes `contextCompactPercent` (default 60%):
+
+1. at the end of that turn it is told so (once) and finishes the current step;
+2. it writes its working state with `rpi_compact` → `handoff.md` (stage, subagent batches and question ids in flight, what it learned that is not on disk yet, next steps) and ends its turn;
+3. the session is compacted with instructions specific to the run, then continues by itself from `rpi_status` + `handoff.md`.
+
+If it ignores the request and the window reaches threshold + 15%, the session is compacted anyway. Set `contextCompactPercent` to 0 to turn this off.
+
+### Stale research
+
+Research describes the code at one commit. On `rpi_status`, `/rpi resume` and when entering `plan` or `implement`, the flow lists commits since then that are **not** the run's own phase commits, and which of their files the research, decision or plan cite. Those claims are re-checked before anyone relies on them.
 
 ### Run directory (`thoughts/rpi/<run-id>/`)
 
 | File | Contents |
 |---|---|
 | `task.md` | the task |
-| `research/00-questions.md`, `idea-<n>-*.md` | research questions, one doc per idea |
+| `research/01-baseline.md` | code map, build/test commands and durations, current test result |
+| `research/02-impact.md` | every reference of the touched symbols, public API, dependency depth |
+| `research/00-questions.md`, `area-<n>-*.md`, `idea-<n>-*.md` | research questions, facts per area, one doc per idea |
 | `decision.md` | chosen idea and why it beats the others |
 | `plan.md`, `progress.md` | the plan (phases, work packages, criteria), what was done |
 | `reviews/` | every review (research, idea check, plan, each phase, final) |
 | `summary.md` | the final summary |
 | `decisions.md` | every decision, assumption, risk and your gate feedback |
-| `log.md` | timeline of transitions, budgets, gates |
+| `log.md` | timeline of transitions, budgets, gates, compactions |
+| `handoff.md` | the orchestrator's notes at the last intentional compaction |
 | `agents/` | full reports of all subagents |
 | `state.json` | the flow state (resume uses it) |
 
@@ -288,6 +319,26 @@ dev ~/Projects/app        # tmux workspace: nvim + pi
 
 In the morning: `dev ~/Projects/app`, then read `summary.md` and `decisions.md`, `git log --oneline rpi/<run-id>`, `git diff main...rpi/<run-id>`. Bad direction? Send feedback with `/rpi resume` and `/rpi mode human`, or throw the branch away.
 
+### Brownfield: large codebases and libraries
+
+ACE-FCA's own failure case (removing hadoop from parquet-java) was research that "didn't go deep enough through the dependency tree". So, depending on the task size (enforced by the tools, see above), the flow requires before any idea is chosen:
+
+| Artifact | Contents | Used by |
+|---|---|---|
+| `research/01-baseline.md` | code map; exact build/test/lint commands and durations; targeted test commands per area; **which tests already fail** | implementers (fast checks), every review (only NEW failures count) |
+| `research/area-<n>-*.md` | facts per area, gathered once (large codebases), so idea researchers do not re-derive and contradict them | idea researchers |
+| `research/02-impact.md` | every reference of every touched symbol, public API involved, **transitive dependencies followed to the leaves** (`cargo tree`, `mvn dependency:tree`, ...) | research review (re-runs searches), plan review (every reference handled), implement review |
+| prior art | the most similar past change (`git log -S`) | researchers, planner |
+
+And the rules that follow from it:
+- a claim like "X can be moved safely" is a gap unless backed by a reference search and the dependency graph;
+- the plan has an **Impact and compatibility** section, every caller from the impact map is handled, public APIs stay compatible (add, migrate, deprecate, remove) unless the task says otherwise;
+- phases are reviewable in one sitting; mechanical bulk edits are one scripted WP (codemod, language-server rename), not dozens of hand edits;
+- bug fixes start with a failing test; the final review diffs the public API (`cargo semver-checks`, japicmp, API Extractor, `abidiff`, ...);
+- stale research is detected automatically (see above) and re-checked before planning and implementing.
+
+**Use human mode for the research and plan gates**, then `/rpi mode auto` for implementation. The ACE-FCA authors say it plainly: what makes it work on hard problems is a person who knows the codebase reviewing research and plans.
+
 ### Improvements over the original diagram
 
 - **Research questions + candidate ideas** written before researching; facts kept apart from opinions, and every claim cited `path:line`.
@@ -297,6 +348,7 @@ In the morning: `dev ~/Projects/app`, then read `summary.md` and `decisions.md`,
 - **Durable state** (`state.json`, artifacts) so flows survive compaction, crashes and restarts (`/rpi resume`), plus a state summary injected into every prompt.
 - **Auditability for auto mode**: `decisions.md`, `log.md`, full subagent reports and session files, per-phase commits on a branch.
 - **Mode switch mid-flow** and a "switch to auto" option at every gate.
+- **Baseline stage, task sizes, impact map, stale-research check, intentional compaction** for large existing codebases (sections above).
 
 ---
 
@@ -343,6 +395,7 @@ node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the br
 | `persistSubagentSessions` | true | keep subagent session files |
 | `budgets` / `budgetCeiling` | 2,1,2,2,2 / 6 | starting review budgets / hard max |
 | `autoNudges` | 3 | nudges for a stalled auto flow |
+| `contextCompactPercent` | 60 | orchestrator context % that triggers intentional compaction (0 = off) |
 | `ralph` | 25 iterations, `<promise>COMPLETE</promise>`, 3 failures | Ralph defaults |
 
 ---

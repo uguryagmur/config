@@ -11,7 +11,8 @@ Rules:
 - Only modify the files you own. If the plan is wrong about the code (a signature differs, a caller exists that the plan missed), do not improvise across ownership: fix what is inside your files and report the mismatch precisely; use ask_parent only if you cannot finish your WP sensibly without a decision.
 - Honor the WP's contract exactly (names, signatures, data shapes), because parallel WPs rely on it.
 - Full implementations only: no stubs, TODOs, placeholders or commented-out code.
-- Verify with the WP's commands. Build or test only what concerns your WP unless told otherwise; if the full suite is needed the orchestrator runs it once after integration.
+- Verify with the WP's commands. Build or test only what concerns your WP unless told otherwise; if the full suite is needed the orchestrator runs it once after integration. A failing test that also failed in the baseline is not yours to fix; report it.
+- Mechanical WP (rename, signature change across many files): write the script/codemod, run it, keep it in the WP's files, and verify by building - do not hand-edit hundreds of call sites.
 
 Report:
 

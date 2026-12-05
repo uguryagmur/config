@@ -49,6 +49,12 @@ export interface OrchestraConfig {
 	budgetCeiling: number;
 	/** How often an unattended (auto) flow is nudged to continue when the model stops early. */
 	autoNudges: number;
+	/**
+	 * Intentional compaction for the rpi orchestrator: at this context usage (percent of the
+	 * model's window) it is asked to write handoff.md and compact (0 = off). ACE-FCA keeps
+	 * the window at 40-60%.
+	 */
+	contextCompactPercent: number;
 	ralph: { maxIterations: number; completionMarker: string; maxConsecutiveFailures: number };
 }
 
@@ -67,6 +73,7 @@ export const DEFAULT_CONFIG: OrchestraConfig = {
 	budgets: { research_review: 2, idea_check: 1, plan_review: 2, implement_review: 2, final_review: 2 },
 	budgetCeiling: 6,
 	autoNudges: 3,
+	contextCompactPercent: 60,
 	ralph: { maxIterations: 25, completionMarker: "<promise>COMPLETE</promise>", maxConsecutiveFailures: 3 },
 };
 
@@ -110,6 +117,8 @@ function merge(base: OrchestraConfig, raw: Record<string, unknown> | undefined):
 	next.taskTimeoutMinutes = num(raw.taskTimeoutMinutes, 0) ?? next.taskTimeoutMinutes;
 	next.budgetCeiling = num(raw.budgetCeiling, 1) ?? next.budgetCeiling;
 	next.autoNudges = num(raw.autoNudges, 0) ?? next.autoNudges;
+	const pct = num(raw.contextCompactPercent, 0);
+	if (pct !== undefined && pct <= 95) next.contextCompactPercent = pct;
 	if (typeof raw.artifactsDir === "string" && raw.artifactsDir.trim()) next.artifactsDir = raw.artifactsDir.trim();
 	if (typeof raw.persistSubagentSessions === "boolean") next.persistSubagentSessions = raw.persistSubagentSessions;
 	const q = raw.questionTimeoutMinutes as Record<string, unknown> | undefined;
