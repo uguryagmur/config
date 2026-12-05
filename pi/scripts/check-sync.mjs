@@ -7,7 +7,11 @@
 //   docs/pi.md                         a verbatim copy of the diagram, the size/budget table
 //   all skills + docs                  every mermaid diagram renders (check-mermaid.mjs)
 //
+//   skills/*/SKILL.md                  every skill: listed in README.md and docs/pi.md
+//
 // Run from anywhere: node pi/scripts/check-sync.mjs   (exit 1 on any mismatch)
+//                    node pi/scripts/check-sync.mjs --fix   (first copies the skill's flow
+//                    diagram into docs/pi.md, the one thing that is a verbatim copy)
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -19,7 +23,20 @@ const read = (p) => fs.readFileSync(path.join(pkg, p), "utf8");
 const rpiTs = read("extensions/orchestra/rpi.ts");
 const stagesMd = read("skills/rpi-flow/references/stages.md");
 const skill = read("skills/rpi-flow/SKILL.md");
-const docs = fs.readFileSync(path.join(repo, "docs/pi.md"), "utf8");
+const docsPath = path.join(repo, "docs/pi.md");
+let docs = fs.readFileSync(docsPath, "utf8");
+const readme = fs.readFileSync(path.join(repo, "README.md"), "utf8");
+
+if (process.argv.includes("--fix")) {
+	const skillDiagram = skill.match(/```mermaid\n[\s\S]*?```/)[0];
+	const at = docs.indexOf("### The flow");
+	const old = docs.slice(at).match(/```mermaid\n[\s\S]*?```/)[0];
+	if (old !== skillDiagram) {
+		docs = docs.slice(0, at) + docs.slice(at).replace(old, () => skillDiagram);
+		fs.writeFileSync(docsPath, docs);
+		console.log("fixed: copied the rpi-flow diagram into docs/pi.md");
+	}
+}
 
 const problems = [];
 const check = (name, ok, detail = "") => {
@@ -65,6 +82,17 @@ for (const [size, want] of Object.entries(sizes)) {
 // --- tools documented ---------------------------------------------------------------------
 const undocumented = tools.filter((t) => !skill.includes(t) && !stagesMd.includes(t));
 check("every rpi_* tool is mentioned in the skill or the stage cards", !undocumented.length, `missing: ${undocumented.join(", ")}`);
+
+// --- every skill is explained where humans look ------------------------------------------
+const skillNames = fs.readdirSync(path.join(pkg, "skills")).filter((d) => fs.existsSync(path.join(pkg, "skills", d, "SKILL.md")));
+for (const name of skillNames) {
+	const front = read(`skills/${name}/SKILL.md`).match(/^---\n(?:[\s\S]*?\n)?name: ([\w-]+)/);
+	check(`skill ${name}: frontmatter name matches the directory`, front?.[1] === name, `name: ${front?.[1]}`);
+	const docsSkills = docs.slice(docs.indexOf("## 3. Skills"), docs.indexOf("## 4."));
+	check(`skill ${name}: listed in docs/pi.md "Skills"`, docsSkills.includes(`\`${name}\``));
+	const readmeSkills = readme.slice(readme.indexOf("## pi skills, explained"));
+	check(`skill ${name}: listed in README.md "pi skills, explained"`, readme.includes("## pi skills, explained") && readmeSkills.includes(`\`${name}\``));
+}
 
 // --- every mermaid diagram renders --------------------------------------------------------
 const checker = path.join(pkg, "skills/data-flow-analysis/scripts/check-mermaid.mjs");

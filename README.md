@@ -165,3 +165,40 @@ slow commands took. → [all bash details](docs/bash.md)
 
 Mermaid needs `npm install -g --prefix ~/.local @mermaid-js/mermaid-cli` once.
 → [kitty, images, terminals](docs/kitty.md)
+
+## pi skills, explained
+
+A **skill** is a playbook in Markdown (`pi/skills/<name>/SKILL.md`) that pi reads when a
+task matches its description - or when you type `/skill:<name> <request>`. Each one starts
+with a "For humans" part and a diagram, so you can read what the agent will do before it
+does it. The heavy lifting happens in **subagents**: separate pi processes with a fresh
+context (roles in `pi/agents/`, models per role with `/orchestra`).
+
+How they fit together - `/rpi` runs the whole chain, every skill also works on its own:
+
+```mermaid
+flowchart TD
+    T(["task"]) --> BL["baseline: size, build + test today"]
+    BL --> R["rpi-research: how the code works today, ideas"]
+    R -.->|"risky move / cut / API change"| MP["mikado-probe: try it in a throwaway copy, map what breaks"]
+    R -.->|"how does data move?"| DF["data-flow-analysis: trace + diagrams"]
+    MP & DF -.-> R
+    R --> P["rpi-plan: phases, parallel work packages, tests"]
+    P --> I["rpi-implement: phase by phase, reviewed"]
+    I -.->|"many independent edits"| PO["parallel-orchestration: split into orthogonal waves"]
+    I --> D(["done"])
+    RL["ralph-loop: same prompt in a loop, unattended, for a backlog"]
+```
+
+| Skill | In plain words | You get |
+|---|---|---|
+| `rpi-flow` | the orchestrated research → plan → implement pipeline with review loops and gates; start it with `/rpi` | `thoughts/rpi/<run>/` with every document, a branch with one commit per phase |
+| `rpi-research` | find out how the relevant code works **today**, with sources (`file:line`), before anyone decides anything | a research document |
+| `rpi-plan` | turn research into small, reviewable phases; inside a phase, work that can run in parallel without touching the same files | a plan document |
+| `rpi-implement` | carry out a plan phase by phase, verify, review, record progress | code + an updated plan |
+| `mikado-probe` | before a risky refactor, try it for real in a throwaway checkout and let the compiler show what depends on what; recurse; delete the attempt | a prerequisite graph: where to start safely, and surprises the research missed |
+| `data-flow-analysis` | follow one piece of data through the code: every function, branch and shape change | a report with flowchart, call-sequence and data-shape diagrams |
+| `parallel-orchestration` | split a big job into waves of independent tasks, each owning different files, and run them side by side | integrated, verified changes |
+| `ralph-loop` | run the same prompt again and again with a fresh agent, one backlog item per round, e.g. overnight | commits per item, a log |
+
+Details: [docs/pi.md](docs/pi.md#3-skills).

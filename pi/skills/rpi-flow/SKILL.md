@@ -16,7 +16,8 @@ flowchart TD
     BL --> B[research]
     B --> AR["area researchers: facts per area (large codebases)"]
     AR --> IM["impact map: every reference, public API, dependency depth"]
-    IM --> C["researcher: idea 1"] & D["researcher: idea 2"] & E["researcher: idea m"]
+    IM --> MP["Mikado probe per risky idea: try it in a throwaway worktree, map what breaks"]
+    MP --> C["researcher: idea 1"] & D["researcher: idea 2"] & E["researcher: idea m"]
     C & D & E --> F{research review}
     F -->|"update needed (gap, unproven 'safe to move')"| B
     F -->|"pick best idea, with reasoning"| G{idea check}
@@ -25,7 +26,7 @@ flowchart TD
     ST1 --> H[plan]
     H --> I{"plan review: every caller handled?"}
     I -->|update needed| H
-    I -->|gate: plan| ST2["stale-research check"]
+    I -->|"gate: plan (phases leaves-first)"| ST2["stale-research check"]
     ST2 --> J[implement phase k]
     J --> K[implementer WP 1] & L[implementer WP 2] & M[implementer WP n]
     K & L & M --> N{"implement review: only NEW test failures count"}
@@ -37,7 +38,7 @@ flowchart TD
     O --> P(done)
 ```
 
-Small tasks skip the optional boxes (area researchers, impact map); the tools refuse to skip what the task size requires. At any point the orchestrator's context can be compacted (below).
+Small tasks skip the optional boxes (area researchers, impact map, Mikado probe); the tools refuse to skip what the task size requires. At any point the orchestrator's context can be compacted (below).
 
 ## Context discipline (the reason this flow exists)
 
@@ -54,6 +55,7 @@ Small tasks skip the optional boxes (area researchers, impact map); the tools re
   decisions.md       rpi_record + human feedback       handoff.md              your notes at the last compaction
   research/01-baseline.md   code map, commands, current test result
   research/02-impact.md     references, public API, dependency depth
+  research/03-probe-<idea>.md   Mikado graph: what really breaks, leaves first
   research/00-questions.md, area-<n>-<slug>.md, idea-<n>-<slug>.md
   decision.md        chosen idea + why                 plan.md, progress.md, summary.md
   reviews/           every review document             agents/   full subagent reports
@@ -100,7 +102,7 @@ What goes wrong in big codebases is almost never the code a worker writes; it is
 
 ## Subagents and models
 
-Roles: `scout`, `rpi-researcher`, `rpi-research-reviewer`, `rpi-planner`, `rpi-plan-reviewer`, `rpi-implementer`, `rpi-implement-reviewer`, `reviewer`, `worker`. The user sets each role's model and thinking level with `/orchestra`; do not override them unless a task clearly needs it.
+Roles: `scout`, `mikado-prober`, `rpi-researcher`, `rpi-research-reviewer`, `rpi-planner`, `rpi-plan-reviewer`, `rpi-implementer`, `rpi-implement-reviewer`, `reviewer`, `worker`. The user sets each role's model and thinking level with `/orchestra`; do not override them unless a task clearly needs it.
 Parallel tasks in one `subagent` call; file-editing tasks need disjoint `owns`. Researchers/reviewers own only their output document.
 
 ## Git

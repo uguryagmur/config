@@ -4,6 +4,7 @@
   "defaults": {"model": "deepseek/deepseek-flash", "thinking": "high"},
   "roles": {
     "scout":                  {"model": "deepseek/deepseek-flash", "thinking": "low"},
+    "mikado-prober":          {"model": "deepseek/deepseek-flash", "thinking": "high"},
     "worker":                 {"model": "deepseek/deepseek-flash", "thinking": "high"},
     "reviewer":               {"model": "anthropic/claude-sonnet-5-5", "thinking": "high"},
     "data-flow-tracer":       {"model": "deepseek/deepseek-flash", "thinking": "high"},

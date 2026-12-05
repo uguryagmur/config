@@ -33,14 +33,15 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
    - public API surface affected (exported items, headers, wire/file formats, config keys) and who outside the repo may depend on it;
    - **dependency depth**: for anything that would move, split or drop a dependency, follow the transitive imports to the leaves and list what would come along. (This is how the published parquet-java attempt failed: classes "could be moved" until nested dependencies surfaced.)
    - use the build tool's own graph where it exists (`cargo tree`, `cargo metadata`, `mvn dependency:tree`, `gradle dependencies`, `pipdeptree`, `nm`/`ldd`, compile_commands.json) and the language server or `rg` for references; record the commands so they can be re-run.
-4. **Prior art**: how were similar changes done before? `git log -S<symbol>`, `git log --grep`, the most similar existing feature. The best template for a brownfield change is the last one that went well; note it in the impact or idea documents.
-5. Dispatch one `rpi-researcher` per idea in ONE `subagent` call. Each owns `research/idea-<n>-<slug>.md`. Brief: task.md, questions, baseline, area docs, impact map, the idea, its output path, "facts first (path:line), then assessment". Data-movement questions: add a `data-flow-tracer`.
-6. Coming back from a review or human feedback: dispatch only what closes the listed gaps (update existing docs or add a new idea).
+4. **Mikado probe** (large/brownfield; for every idea that moves, splits, deletes or re-wires modules, dependencies or widely used signatures): `skills/mikado-probe/scripts/probe-worktree.sh create <idea>` → one `mikado-prober` per idea with `cwd` = the printed worktree path and `owns: ["**"]` (parallel probes are fine, one worktree each); save each report to `research/03-probe-<idea>.md`; add its surprises to the impact map; `probe-worktree.sh remove <idea>`. The probe tries the change in a throwaway copy and lets the build reveal the prerequisites - evidence that reading alone misses.
+5. **Prior art**: how were similar changes done before? `git log -S<symbol>`, `git log --grep`, the most similar existing feature. The best template for a brownfield change is the last one that went well; note it in the impact or idea documents.
+6. Dispatch one `rpi-researcher` per idea in ONE `subagent` call. Each owns `research/idea-<n>-<slug>.md`. Brief: task.md, questions, baseline, area docs, impact map, the idea's probe report (if any), the idea, its output path, "facts first (path:line), then assessment". Data-movement questions: add a `data-flow-tracer`.
+7. Coming back from a review or human feedback: dispatch only what closes the listed gaps (update existing docs or add a new idea).
 **Exit:** every idea has a research document; no question from the list is unanswered; the impact map exists where the size requires it. → `research_review` (the tool records the research commit).
 
 ## research_review
 **Goal:** verify the research and choose the best idea.
-1. Dispatch `rpi-research-reviewer` (owns `reviews/research-review-<k>.md`) with all research docs, the baseline and the impact map. Large or high-stakes tasks: two reviewers in parallel, one verifying claims and the impact map's completeness/dependency depth, one comparing ideas (separate output files).
+1. Dispatch `rpi-research-reviewer` (owns `reviews/research-review-<k>.md`) with all research docs, the baseline, the impact map and the probe reports. Large or high-stakes tasks: two reviewers in parallel, one verifying claims and the impact map's completeness/dependency depth, one comparing ideas (separate output files).
 2. Decide (the reviewer advises, you decide):
    - **Update needed** (a gap could change the choice or the plan) → `rpi_transition` to `research` with the exact gaps as the reason.
    - Any claim of the form "X can be moved / removed / changed without affecting Y" that is not backed by a reference search and the dependency graph is a gap, not a fact.
@@ -57,7 +58,7 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 
 ## plan
 **Goal:** a phased plan that other agents can implement without guessing.
-1. Dispatch `rpi-planner` (owns `plan.md`) with: task.md, decision.md, research docs, baseline, impact map, reviews and human feedback to address. Small tasks: write `plan.md` yourself following the same template.
+1. Dispatch `rpi-planner` (owns `plan.md`) with: task.md, decision.md, research docs, baseline, impact map, probe report of the chosen idea, reviews and human feedback to address. With a probe: phases follow its graph **leaves first**. Small tasks: write `plan.md` yourself following the same template.
    The transition into `plan` runs the stale-research check: commits not from this run that changed files the research cites are listed. If there are any, a scout re-checks the affected claims and the docs are updated before planning (`rpi_record` what changed).
 2. Read `plan.md` completely (it is the contract you will execute).
 3. `rpi_config set_phases` with the plan's phases in order.

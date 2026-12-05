@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# probe-worktree.sh - throwaway git worktrees for Mikado probes.
+#
+#   probe-worktree.sh create <name>   new detached worktree at HEAD, prints its path
+#   probe-worktree.sh reset  <name>   discard every change in it (back to HEAD)
+#   probe-worktree.sh remove <name>   delete it (and its git bookkeeping)
+#   probe-worktree.sh list            probe worktrees of this repository
+#
+# Run inside the repository. Worktrees live in ${TMPDIR:-/tmp}/mikado-<repo>-<name>, share
+# the repository's object store (cheap to create) and never touch the real working tree.
+set -euo pipefail
+
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $# -ge 1 ]] || usage
+cmd=$1 name=${2:-}
+
+top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "not inside a git repository" >&2; exit 1; }
+repo=$(basename -- "$top")
+base=${TMPDIR:-/tmp}
+path_for() { printf '%s/mikado-%s-%s' "$base" "$repo" "$1"; }
+
+case $cmd in
+    create)
+        [[ -n $name && $name =~ ^[A-Za-z0-9._-]+$ ]] || { echo "name: letters, digits, . _ -" >&2; exit 2; }
+        dir=$(path_for "$name")
+        [[ -e $dir ]] && { echo "$dir already exists (remove it first)" >&2; exit 1; }
+        git -C "$top" worktree add --quiet --detach "$dir" HEAD
+        echo "$dir"
+        ;;
+    reset)
+        dir=$(path_for "$name")
+        git -C "$dir" reset --quiet --hard HEAD
+        git -C "$dir" clean --quiet -fdx
+        echo "reset $dir"
+        ;;
+    remove)
+        dir=$(path_for "$name")
+        if [[ -d $dir ]]; then git -C "$top" worktree remove --force "$dir"; fi
+        git -C "$top" worktree prune
+        echo "removed $dir"
+        ;;
+    list)
+        git -C "$top" worktree list | grep -F "$base/mikado-$repo-" || echo "no probe worktrees"
+        ;;
+    *) usage ;;
+esac

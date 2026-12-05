@@ -117,6 +117,7 @@ pi has no built-in subagents; `pi/extensions/orchestra` adds them. Each subagent
 | Role | Purpose | Edits files? | Default model (`orchestra.json`) |
 |---|---|---|---|
 | `scout` | fast read-only recon, returns a compact map | no | deepseek-flash · low |
+| `mikado-prober` | tries a change in a throwaway worktree, maps what breaks | only its worktree | deepseek-flash · high |
 | `worker` | general implementer | yes | deepseek-flash · high |
 | `reviewer` | read-only code review | no | sonnet · high |
 | `data-flow-tracer` | traces one data path, hop table | its own file | deepseek-flash · high |
@@ -197,6 +198,7 @@ Skills load when the task matches; force one with `/skill:<name> <request>`.
 | `parallel-orchestration` | split any big task into orthogonal waves with disjoint ownership, then dispatch and integrate | - |
 | `data-flow-analysis` | trace how data moves (functions, alternative paths, shape changes) with Mermaid diagrams | `thoughts/dataflow/<date>-<subject>.md` (+ HTML) |
 | `ralph-loop` | set up and run a Ralph loop | `thoughts/ralph/<run>/` |
+| `mikado-probe` | before a risky move/cut/API change: try it in a throwaway git worktree, let the build reveal the prerequisites, recurse, report the graph ([how](../pi/skills/mikado-probe/SKILL.md)) | `research/03-probe-<idea>.md` or `thoughts/research/<date>-probe-<slug>.md` |
 
 `thoughts/` is the `artifactsDir` in `orchestra.json`. Commit it if you want the research and plans as team documentation; otherwise add it to the project's `.gitignore`.
 
@@ -228,7 +230,8 @@ flowchart TD
     BL --> B[research]
     B --> AR["area researchers: facts per area (large codebases)"]
     AR --> IM["impact map: every reference, public API, dependency depth"]
-    IM --> C["researcher: idea 1"] & D["researcher: idea 2"] & E["researcher: idea m"]
+    IM --> MP["Mikado probe per risky idea: try it in a throwaway worktree, map what breaks"]
+    MP --> C["researcher: idea 1"] & D["researcher: idea 2"] & E["researcher: idea m"]
     C & D & E --> F{research review}
     F -->|"update needed (gap, unproven 'safe to move')"| B
     F -->|"pick best idea, with reasoning"| G{idea check}
@@ -237,7 +240,7 @@ flowchart TD
     ST1 --> H[plan]
     H --> I{"plan review: every caller handled?"}
     I -->|update needed| H
-    I -->|gate: plan| ST2["stale-research check"]
+    I -->|"gate: plan (phases leaves-first)"| ST2["stale-research check"]
     ST2 --> J[implement phase k]
     J --> K[implementer WP 1] & L[implementer WP 2] & M[implementer WP n]
     K & L & M --> N{"implement review: only NEW test failures count"}
@@ -295,6 +298,7 @@ Research describes the code at one commit. On `rpi_status`, `/rpi resume` and wh
 | `task.md` | the task |
 | `research/01-baseline.md` | code map, build/test commands and durations, current test result |
 | `research/02-impact.md` | every reference of the touched symbols, public API, dependency depth |
+| `research/03-probe-<idea>.md` | Mikado probe: prerequisite graph, leaves to start with, surprises |
 | `research/00-questions.md`, `area-<n>-*.md`, `idea-<n>-*.md` | research questions, facts per area, one doc per idea |
 | `decision.md` | chosen idea and why it beats the others |
 | `plan.md`, `progress.md` | the plan (phases, work packages, criteria), what was done |
@@ -328,6 +332,7 @@ ACE-FCA's own failure case (removing hadoop from parquet-java) was research that
 | `research/01-baseline.md` | code map; exact build/test/lint commands and durations; targeted test commands per area; **which tests already fail** | implementers (fast checks), every review (only NEW failures count) |
 | `research/area-<n>-*.md` | facts per area, gathered once (large codebases), so idea researchers do not re-derive and contradict them | idea researchers |
 | `research/02-impact.md` | every reference of every touched symbol, public API involved, **transitive dependencies followed to the leaves** (`cargo tree`, `mvn dependency:tree`, ...) | research review (re-runs searches), plan review (every reference handled), implement review |
+| `research/03-probe-<idea>.md` | Mikado probe of risky ideas: the change tried in a throwaway worktree, what broke, recursively | research review, planner (phases leaves-first) |
 | prior art | the most similar past change (`git log -S`) | researchers, planner |
 
 And the rules that follow from it:

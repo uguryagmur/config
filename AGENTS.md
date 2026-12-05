@@ -58,6 +58,19 @@ When you change any of them:
    the change affects them;
 5. run `node pi/scripts/check-sync.mjs` - it must print "all in sync".
 
+## Skills are written for two readers
+
+Every skill in `pi/skills/<name>/SKILL.md` must make sense to the agent **and** to the owner:
+- a `## For humans` section first: what it does, why it exists, a Mermaid diagram of its
+  steps, what you get out of it; then the steps and rules for the agent;
+- a row in the README's "pi skills, explained" table and in `docs/pi.md` "Skills"
+  (check-sync enforces both); if it changes the `/rpi` flow, the flow diagram too;
+- scripts it uses live in `pi/skills/<name>/scripts/` and are tested before committing;
+- a new subagent role gets `pi/agents/<role>.md`, a row in the roles table of `docs/pi.md`
+  and an entry in `pi/orchestra.json`.
+
+`node pi/scripts/check-sync.mjs --fix` copies the flow diagram into `docs/pi.md` before checking.
+
 Diagram conventions: `flowchart TD` (LR gets too wide for a terminal), quote labels with
 punctuation, keep labels short, validate with
 `node pi/skills/data-flow-analysis/scripts/check-mermaid.mjs <file>` (pi's own renderer).
