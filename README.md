@@ -179,6 +179,8 @@ How they fit together - `/rpi` runs the whole chain, every skill also works on i
 ```mermaid
 flowchart TD
     T(["task"]) --> BL["baseline: size, build + test today"]
+    T -.->|"answer unknown: find a strategy / approach"| ID["idea-discovery: frame, many ideas, locked tests, experiments, audit, red team, go / no-go"]
+    ID -.->|"go: build it"| R
     BL -.->|"big repo"| RM["repo-map: the most-used definitions, ranked"]
     RM -.-> R
     BL --> R["rpi-research: how the code works today, ideas"]
@@ -201,6 +203,7 @@ flowchart TD
 | Skill | In plain words | You get |
 |---|---|---|
 | `rpi-flow` | the orchestrated research → plan → implement pipeline with review loops and gates; start it with `/rpi` | `thoughts/rpi/<run>/` with every document, a branch with one commit per phase |
+| `idea-discovery` | when the answer is not known yet (a strategy, an algorithm, a product idea): fix how success is measured and tested first, let cheap models produce many ideas and the strongest one extend them, lock each test's pass/kill rules before running it, test the best ideas, have another model family audit the code and Opus attack the survivors, then decide go / no-go. In `/rpi` it is task size `discovery` | `decision.md` (go: which idea and what to build; no-go: why), experiments with their code |
 | `rpi-research` | find out how the relevant code works **today**, with sources (`file:line`), before anyone decides anything | a research document |
 | `rpi-plan` | turn research into small, reviewable phases; inside a phase, work that can run in parallel without touching the same files. It picks a named change pattern first ([change patterns](pi/skills/rpi-plan/references/change-patterns.md): expand/migrate/contract, branch by abstraction, strangler fig, feature flag, ...) | a plan document |
 | `rpi-analyze` | read every document of a change (task, constraints, research, plan) and check they agree: each requirement has a phase and a test, no phase does unrequested work, no rule is broken; changes nothing | a traceability table and a list of findings by severity |

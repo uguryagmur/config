@@ -1,0 +1,144 @@
+# Idea discovery - templates
+
+The rails of `/rpi` read a few exact lines (marked **required line**): keep them as written,
+at the start of a line.
+
+## frame.md (strategist)
+
+```markdown
+# Frame: <goal in one line>
+
+## Goal
+What the user wants, in their words, then made precise.
+
+## Success metric
+Primary metric, how it is computed, the baseline it must beat (and why that baseline).
+Secondary metrics (risk, drawdown, capacity, cost to run).
+
+## Constraints
+Money, time, compute, data access, legal / terms of service, skills, what is out of scope.
+Each with its source (user, dossier, assumption - mark assumptions).
+
+## Test protocol
+- Data: sources, period, granularity; what is known at decision time (no look-ahead).
+- Split: train / validation / **holdout** (exact ranges); the holdout is used once per idea.
+- Costs and frictions included in every result.
+- Minimum sample size and the statistic used (with its uncertainty, e.g. bootstrap CI).
+- Variant budget: how many parameter settings one idea may try.
+
+## Kill criteria
+Global rules that kill any idea (e.g. "metric CI includes the baseline on the holdout",
+"needs data we cannot get", "capacity below X").
+
+## Screening rubric
+5-7 criteria with weights (testable with available data, plausible mechanism, novelty vs
+the dossier's prior art, cost to test, capacity, robustness).
+
+## Lenses
+6-10 genuinely different angles for the ideators (one per ideator), e.g. "market
+microstructure", "behavioral bias of the other side", "data nobody uses", "timing/latency",
+"combining weak signals", "contrarian to the dossier's consensus".
+
+## Budget
+Rounds (usually 2), ideas per ideator, experiments per round (4-8), finalists (≤ 3).
+```
+
+## dossier-<n>-<topic>.md / dossier.md (gatherer)
+
+```markdown
+# Dossier: <topic>
+## Facts
+- <fact> - source: <URL or file>, retrieved <date>
+## Data sources
+| Source | What | Period | Access (free / key / paid) | Format | How to get it (command) |
+## Prior art
+- <approach> - who, result, **why it failed or stopped working** - source
+## Open questions
+- what could not be verified (and why)
+```
+
+## Idea card (ideators, strategist)
+
+```markdown
+### I-<nn>: <title>
+- **Mechanism:** what exactly is done, step by step.
+- **Why the edge exists:** which inefficiency / who is on the other side, and why it persists.
+- **Evidence so far:** dossier references, or "none - hypothesis".
+- **Test:** data + method in a few sentences; rough cost to test.
+- **Kill test:** the result that would kill it.
+- **Source:** <role> / <lens>   (strategist: extended from I-xx, recombined I-xx + I-yy, or new)
+```
+
+## shortlist.md (orchestrator, from screen-a/b.md)
+
+```markdown
+# Shortlist (round <r>)
+| Idea | Score A | Score B | Mean | Decision | Reason |
+Ideas to test: I-03, I-07, ...
+Rejected: one line each.
+```
+
+## prereg-<id>.md (screener) - locked before any result
+
+```markdown
+# Preregistration: <id> <title>
+## Hypothesis
+## Data and split          (exact files / ranges; holdout range)
+## Features / inputs available at decision time
+## Procedure               (step by step, deterministic seed)
+## Variants allowed        (list, ≤ the frame's variant budget)
+## Metrics                 (primary + secondary, with uncertainty)
+## Pass criteria           (on validation, then holdout)
+## Kill criteria           (idea-specific + the frame's global ones)
+```
+
+## results-<id>.md (experimenter)
+
+```markdown
+# Results: <id> <title>
+Verdict: pass            <- required line: "Verdict: pass" or "Verdict: kill"
+## Summary               (3 lines)
+## Numbers               (train / validation / holdout; every variant tried; uncertainty)
+## Commands              (exact commands; outputs saved in experiments/<id>/)
+## Deviations from the preregistration  (none, or each one with why)
+```
+
+## audit-<id>.md (experiment auditor)
+
+```markdown
+# Audit: <id>
+Audit: clean             <- required line: "Audit: clean" or "Audit: flawed"
+## Re-run               (command, did the numbers reproduce?)
+## Checks               (look-ahead, leakage between splits, survivorship, costs included,
+                         holdout touched once, variants counted, bugs) - each: ok / problem + file:line
+## Must fix             (if flawed)
+```
+
+## redteam-<id>.md (red team)
+
+```markdown
+# Red team: <id>
+Red team: survives       <- required line: survives | weakened | fatal
+## Why would this edge exist, and why is nobody else taking it?
+## How it fails in reality (costs, limits, capacity, regime change, execution)
+## What would have to be true; the cheapest test of that
+```
+
+## decision.md (strategist)
+
+```markdown
+# Decision
+Decision: go             <- required line: "Decision: go" or "Decision: no-go"
+Chosen: I-07             <- required line when go
+## Ranking               (every finalist, with the evidence)
+## Why the chosen one    (and what would make another win)
+## Risks and what to monitor
+## Next experiments      (to raise confidence before real use)
+## What to build         (when go: the task for the build phase)
+```
+
+## graveyard.md (orchestrator)
+
+```markdown
+- I-04 <title> - killed in round 1: <the result or argument that killed it>
+```
