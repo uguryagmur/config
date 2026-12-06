@@ -128,9 +128,18 @@ pi has no built-in subagents; `pi/extensions/orchestra` adds them. Each subagent
 | `rpi-plan-reviewer` | checks plan correctness and orthogonality | its review | **opus** · high |
 | `rpi-implementer` | implements one work package | owned files | deepseek-flash · high |
 | `rpi-implement-reviewer` | runs a phase's checks, reviews its diff | its review | sonnet · high |
+| `strategist` | idea discovery: frame, depth round of ideas, go/no-go decision; reads + writes only, never searches | its file | **fable-5.2** · xhigh |
+| `gatherer` | idea discovery: sourced facts, data sources, prior art (and why it failed); may `curl` public APIs | its dossier file | deepseek-flash · high |
+| `ideator-deepseek` / `ideator-gemini` | idea discovery: 5-10 idea cards from one lens (two families for diversity) | its cards file | deepseek-flash / gemini-4-neon · high |
+| `screener` | idea discovery: scores cards on the frame's rubric; writes preregistrations | its file | deepseek-flash · high |
+| `experimenter` | idea discovery: runs one preregistered test (holdout once), writes results with a verdict | its experiment folder + results | deepseek-flash · high |
+| `experiment-auditor` | idea discovery: re-runs a passing experiment, hunts look-ahead, leakage, bugs | its audit | gemini-4-neon · high |
+| `red-team` | idea discovery: attacks a finalist (why the edge exists, costs, limits, capacity) | its report | **opus-5.5** · high |
 | any other role (your own) | | | `defaults`: deepseek-flash · high |
 
 The split: Opus where mistakes are most expensive (research review, planning, plan review); cheap DeepSeek Flash for volume (scouting, researching, implementing); Sonnet for the code reviews. deepseek-flash supports the thinking levels off, low, high and max (pi rounds others up); `/orchestra` only offers the levels of the model you picked.
+
+Idea discovery routes by cost: Fable ($8/$40 per M tokens in/out) and Opus ($4/$20) only think on short dossiers and never run tool loops; Gemini Neon ($3/$15) brings a second model family for ideas and audits; DeepSeek Flash ($0.30/$1.20) reads, fetches, screens and runs experiments. The orchestrator is Sonnet 5.5 · medium (`orchestrator` in `orchestra.json`): it follows the rails and writes briefs, and is in the loop the whole run, so it is the biggest token bucket; the hard decisions are separate strategist calls. Without credentials for a provider (`/login`, or an API key), its roles fail with "model not available" - pick another model with `/orchestra`.
 
 Add or override a role: create `~/.pi/agent/agents/<name>.md` (same format; same name replaces the built-in), or `.pi/agents/<name>.md` in a trusted project.
 
@@ -399,7 +408,7 @@ node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the br
 
 | Key | Default | Meaning |
 |---|---|---|
-| `orchestrator` | `{thinking: high}` | model/thinking of the main session during `/rpi` |
+| `orchestrator` | `{model: anthropic/claude-sonnet-5-5, thinking: medium}` | model/thinking of the main session during `/rpi` (falls back to the current model if unavailable) |
 | `defaults` | `{}` | fallback for roles without an entry |
 | `roles.<name>` | see table above | `{model: "provider/id", thinking: "off…max"}` |
 | `defaultMode` | `human` | mode preselected by `/rpi <task>` |
