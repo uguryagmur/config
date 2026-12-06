@@ -55,6 +55,19 @@ const pi: any = {
 let usage = 10;
 let windowSize = 100_000; // 1M-token models: percent stays low while tokens grow
 const compacts: any[] = [];
+// UI mock: select() picks the first option starting with the next queued answer; editor() returns queued feedback.
+const ui: any = {
+	answers: [] as string[],
+	feedback: [] as string[],
+	notify: () => {},
+	setWidget: () => {},
+	select: async (_t: string, options: string[]) => {
+		const want = ui.answers.shift();
+		return options.find((o) => want && o.startsWith(want));
+	},
+	editor: async () => ui.feedback.shift() ?? "",
+	confirm: async () => true,
+};
 const ctx: any = {
 	cwd: proj,
 	hasUI: false,
@@ -64,7 +77,7 @@ const ctx: any = {
 		compacts.push(o);
 		o.onComplete?.({});
 	},
-	ui: { notify: () => {}, setWidget: () => {} },
+	ui,
 	sessionManager: { getBranch: () => [] },
 	isIdle: () => true,
 };
@@ -304,6 +317,11 @@ H("decision.md", "Decision: no-go\n");
 r = await call("rpi_transition", { to: "done", reason: "no edge" });
 ok("human mode: no-go needs the discovery gate", r.isError && r.text.includes("rpi_gate"), r.text);
 r = await call("rpi_gate", { gate: "discovery", summary: "no idea survived" });
+ok("human mode without a UI: the gate refuses instead of approving", r.isError && !rpiMod.loadState(h.runDir)!.approvals.discovery, r.text);
+ctx.hasUI = true;
+ui.answers.push("✓ Approve");
+r = await call("rpi_gate", { gate: "discovery", summary: "no idea survived" });
+ctx.hasUI = false;
 r = await call("rpi_transition", { to: "done", reason: "no edge" });
 ok("after the gate: no-go -> done", !r.isError && rpiMod.loadState(h.runDir)!.status === "done", r.text);
 
@@ -314,6 +332,94 @@ delete old.budgets.discovery;
 fs.writeFileSync(path.join(s2.runDir, "state.json"), JSON.stringify(old));
 const reloaded = rpiMod.loadState(s2.runDir)!;
 ok("old state.json: discovery gate filled in", reloaded.used.discovery === 0 && reloaded.budgets.discovery === 0 && /discovery 0\/0/.test(rpiMod.summary(reloaded)));
+
+// ---- review fixes: gates, edges, replan budgets, run ids, sizing, state files -----------
+const g = rpiMod.createRun(proj, config, "Gate test", "human");
+await attach(g);
+const lg = () => rpiMod.loadState(g.runDir)!;
+const go = (to: string, extra: any = {}) => call("rpi_transition", { to, reason: "test", ...extra });
+await call("rpi_config", { action: "set_size", size: "small", reason: "x" });
+await go("research");
+fs.writeFileSync(path.join(g.runDir, "research/idea-1.md"), "x".repeat(300));
+await go("research_review");
+await go("idea_check", { idea_title: "A", idea_reasoning: "simplest" });
+ctx.hasUI = true;
+ui.answers.push("✓ Approve");
+await call("rpi_gate", { gate: "research", summary: "s" });
+await go("plan");
+await call("rpi_config", { action: "set_phases", phases: [{ name: "p1", goal: "g" }] });
+await go("plan_review");
+ui.answers.push("✓ Approve");
+await call("rpi_gate", { gate: "plan", summary: "s" });
+ok("plan approved", lg().approvals.plan?.decision === "approve");
+ui.answers.push("✎ Revise"); ui.feedback.push("split phase 1");
+await call("rpi_gate", { gate: "plan", summary: "s again" });
+ok("a later revise drops the earlier plan approval", !lg().approvals.plan && lg().humanRequest?.decision === "revise");
+r = await go("implement");
+ok("forward refused while the user's revise is pending", r.isError && r.text.includes("asked for"), r.text);
+r = await go("plan");
+ok("the requested loop is free and clears the request", !r.isError && lg().used.plan_review === 0 && !lg().humanRequest, r.text);
+await go("plan_review");
+ui.answers.push("↺ Back to research");
+await call("rpi_gate", { gate: "plan", summary: "s" });
+r = await go("research");
+ok("plan_review -> research exists (back:research), free", !r.isError && lg().stage === "research" && lg().used.plan_review === 0 && !lg().idea, r.text);
+await go("research_review");
+await go("idea_check", { idea_title: "B", idea_reasoning: "r" });
+ui.answers.push("↺ Research again");
+await call("rpi_gate", { gate: "research", summary: "s" });
+r = await go("research");
+ok("idea_check -> research exists (new direction), free even with idea_check budget 0", !r.isError && lg().used.idea_check === 0, r.text);
+ctx.hasUI = false;
+// replan resets per-phase rework budgets
+g.mode = "auto";
+const st = lg(); st.mode = "auto"; rpiMod.saveState(st);
+await attach(g);
+await go("research_review");
+await go("idea_check", { idea_title: "B", idea_reasoning: "r" });
+await call("rpi_gate", { gate: "research", summary: "s" });
+await go("plan");
+await call("rpi_config", { action: "set_phases", phases: [{ name: "p1", goal: "g" }] });
+await go("plan_review");
+await call("rpi_gate", { gate: "plan", summary: "s" });
+await go("implement");
+await go("implement_review");
+await go("implement", { verdict: "changes" });
+await go("implement_review");
+ok("phase 1 used its rework", lg().phaseReworks["1"] === 1);
+await go("plan");
+await call("rpi_config", { action: "set_phases", phases: [{ name: "new p1", goal: "g" }] });
+ok("set_phases resets the per-phase rework counters", Object.keys(lg().phaseReworks).length === 0);
+r = await call("rpi_config", { action: "set_size", size: "discovery", reason: "late" });
+ok("set_size discovery refused after the baseline", r.isError && r.text.includes("baseline"), r.text);
+// run ids never collide
+const c1 = rpiMod.createRun(proj, config, "Same task", "auto");
+const c2 = rpiMod.createRun(proj, config, "Same task", "auto");
+ok("same task, same minute: distinct run dirs", c1.runDir !== c2.runDir && fs.readFileSync(path.join(c1.runDir, "task.md"), "utf8").includes(c1.id));
+ok("state.json written atomically (no .tmp left)", !fs.existsSync(path.join(c1.runDir, "state.json.tmp")));
+const bad = JSON.parse(fs.readFileSync(path.join(c2.runDir, "state.json"), "utf8"));
+bad.stage = "nonsense";
+fs.writeFileSync(path.join(c2.runDir, "state.json"), JSON.stringify(bad));
+ok("unknown stage in state.json -> not loaded (no crash later)", rpiMod.loadState(c2.runDir) === undefined);
+// bold values in required lines
+const bd = rpiMod.createRun(proj, config, "Bold", "auto");
+fs.mkdirSync(path.join(bd.runDir, "discovery"), { recursive: true });
+const bst = rpiMod.loadState(bd.runDir)!;
+bst.discovery = { round: 1, sealed: {} };
+fs.writeFileSync(path.join(bd.runDir, "discovery/results-x.md"), "Verdict: **pass**\n");
+ok("'Verdict: **pass**' is read as pass (needs an audit)", rpiMod.discoveryProblems(bst).some((p: string) => p.includes("audit-x.md")));
+// stage cards and role prompts get absolute skill paths
+await attach(c1);
+r = await call("rpi_status", {});
+ok("stage card: skills/ paths are absolute", r.text.includes(`${RT}/pkg/skills/repo-map/scripts/repo-map.mjs`) && !/[\s`(]skills\/repo-map/.test(r.text), r.text.slice(0, 300));
+const shared = await import(`${RT}/pkg/extensions/orchestra/shared.ts`);
+ok("withSkillPaths: pi/skills and skills, not URLs or other dirs", shared.withSkillPaths("see `pi/skills/a/b.md` and skills/c/d, not foo/skills/e/ or https://x/skills/f/") === `see \`${RT}/pkg/skills/a/b.md\` and ${RT}/pkg/skills/c/d, not foo/skills/e/ or https://x/skills/f/`);
+// model fallbacks
+const sub = await import(`${RT}/pkg/extensions/orchestra/subagent.ts`);
+const fb = { ...config, fallbacks: { "google/g": "anthropic/s", "anthropic/s": "google/g", "anthropic/f": "anthropic/o", "anthropic/o": "anthropic/s" } };
+ok("fallback chain follows the map without cycles", JSON.stringify(sub.fallbackChain(fb, "anthropic/f")) === JSON.stringify(["anthropic/o", "anthropic/s", "google/g"]) && JSON.stringify(sub.fallbackChain(fb, "google/g")) === JSON.stringify(["anthropic/s"]));
+const runner = await import(`${RT}/pkg/extensions/orchestra/runner.ts`);
+ok("provider errors are recognised (Gemini 402, auth), task errors are not", runner.PROVIDER_ERROR.test('{"code":402,"message":"Your prepayment credits are depleted."}') && runner.PROVIDER_ERROR.test("No API key found for anthropic") && !runner.PROVIDER_ERROR.test("tests failed: 3 of 40"));
 
 console.log(fail ? `\n${fail} FAILED` : "\nall passed");
 process.exit(fail ? 1 : 0);

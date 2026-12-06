@@ -75,7 +75,7 @@ Report: done/partial/blocked, files changed, verification output, mismatches, as
 ## 6. Dispatch, answer, collect
 
 - One `subagent` call per wave, `owns` set for every file-editing task. The tool refuses overlapping ownership, blocks edits outside a task's paths, and runs a git check for stray changes afterwards.
-- Read-only tasks (`scout`, `reviewer`, `data-flow-tracer`) parallelize freely; give them `owns: []`.
+- `scout` and `reviewer` are read-only: give them `owns: []` and they parallelize freely. `data-flow-tracer` writes one file - its hop table - so give it that path in `owns` (read-only otherwise).
 - The call returns early when a subagent asks something; answer with `subagent_continue` (escalate with `ask_parent` only if you cannot decide).
 - Keep fan-out moderate (2-6 per wave). More agents = more coordination, cost and review load.
 

@@ -16,7 +16,7 @@ For every hop record:
 
 Also list alternative paths you saw but did not follow (with where they branch off and the condition), dynamic dispatch targets (all implementations), and anything you could not resolve statically.
 
-Read the code; never guess a hop. If a hop is ambiguous, say what you checked. If the brief gives you a file to write, put the full table there.
+Read the code; never guess a hop. If a hop is ambiguous, say what you checked. The brief names one file you own: write the full hop table there - that is the only file you write.
 
 Report:
 

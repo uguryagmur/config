@@ -49,7 +49,13 @@ export interface ChildOptions {
 	autoAnswer?: string;
 	/** Extra CLI args, e.g. ["-e", <this extension>] when the parent loaded it with -e. */
 	extraArgs?: string[];
+	/** Models to retry with (in order) when the model fails with a provider error before doing anything. */
+	fallbackModels?: string[];
 }
+
+/** Errors that come from the model provider (credits, auth, quota, overload), not from the task. */
+export const PROVIDER_ERROR =
+	/\b(401|402|403|429|500|502|503|529)\b|credit|quota|billing|prepay|insufficient|rate.?limit|overloaded|api.?key|unauthori[sz]ed|authenticat|permission denied|not available|no model|model not found/i;
 
 // ── global concurrency limit (per pi process) ────────────────────────────────
 
@@ -135,6 +141,10 @@ export class ChildAgent {
 	private stopReason?: string;
 	private killTimers: ReturnType<typeof setTimeout>[] = [];
 	private abortReason?: { status: ChildStatus; message: string };
+	/** Task timeout: paused while the child waits for an answer to its question. */
+	private taskTimer?: ReturnType<typeof setTimeout>;
+	private taskLeftMs?: number;
+	private taskArmedAt = 0;
 
 	constructor(readonly opts: ChildOptions) {
 		this.done = new Promise((resolve) => {
@@ -250,18 +260,63 @@ export class ChildAgent {
 		proc.on("error", (error) => this.finish("failed", `could not start pi: ${error.message}`));
 		proc.on("close", (code, sig) => {
 			if (buffer.trim()) this.handleLine(buffer);
+			if (this.proc !== proc) return; // a fallback retry already replaced this process
 			this.cleanup();
-			if (this.abortReason) this.finish(this.abortReason.status, this.abortReason.message);
-			else if (this.settled) this.finish(this.stopReason === "error" ? "failed" : this.stopReason === "aborted" ? "aborted" : "completed");
-			else this.finish("failed", `exited before finishing (code ${code ?? "?"}${sig ? `, ${sig}` : ""})${this.stderr.trim() ? `: ${oneLine(this.stderr.trim(), 300)}` : ""}`);
+			if (this.abortReason) return this.finish(this.abortReason.status, this.abortReason.message);
+			const exitNote = `exited before finishing (code ${code ?? "?"}${sig ? `, ${sig}` : ""})${this.stderr.trim() ? `: ${oneLine(this.stderr.trim(), 300)}` : ""}`;
+			const failed = this.settled ? this.stopReason === "error" : true;
+			if (failed && this.retryWithFallback(this.error ?? exitNote)) return;
+			if (this.settled) this.finish(this.stopReason === "error" ? "failed" : this.stopReason === "aborted" ? "aborted" : "completed");
+			// Keep the provider's message (e.g. "credits depleted") when the child dies after reporting it.
+			else this.finish("failed", this.error ? `${this.error} (then ${exitNote})` : exitNote);
 		});
 
-		if (o.taskTimeoutMs > 0) {
-			this.killTimers.push(
-				setTimeout(() => this.abort(`timed out after ${Math.round(o.taskTimeoutMs / 60000)} min`, "failed"), o.taskTimeoutMs),
-			);
+		if (o.taskTimeoutMs > 0 && this.taskLeftMs === undefined) {
+			this.taskLeftMs = o.taskTimeoutMs;
+			this.armTaskTimer();
 		}
 		this.send({ id: "orchestra-prompt", type: "prompt", message: o.task });
+	}
+
+	private armTaskTimer() {
+		if (this.taskTimer || this.taskLeftMs === undefined) return;
+		this.taskArmedAt = Date.now();
+		const minutes = Math.round(this.opts.taskTimeoutMs / 60000);
+		this.taskTimer = setTimeout(() => this.abort(`timed out after ${minutes} min of work`, "failed"), Math.max(1000, this.taskLeftMs));
+	}
+
+	private pauseTaskTimer() {
+		if (!this.taskTimer || this.taskLeftMs === undefined) return;
+		clearTimeout(this.taskTimer);
+		this.taskTimer = undefined;
+		this.taskLeftMs -= Date.now() - this.taskArmedAt;
+	}
+
+	/**
+	 * The model failed before doing any work because of the provider (credits, auth, quota):
+	 * start again with the next fallback model. True = retrying.
+	 */
+	private retryWithFallback(error: string): boolean {
+		const next = this.opts.fallbackModels?.[0];
+		if (!next || this.toolCalls > 0 || !PROVIDER_ERROR.test(error)) return false;
+		this.opts.fallbackModels = this.opts.fallbackModels!.slice(1);
+		this.notes.push(`${this.opts.model ?? "the model"} failed (${oneLine(error, 140)}); retried with ${next}`);
+		for (const t of this.killTimers) clearTimeout(t);
+		this.killTimers = [];
+		this.cleanup();
+		this.opts.model = next;
+		this.model = next;
+		this.messages = [];
+		this.error = undefined;
+		this.stderr = "";
+		this.settled = false;
+		this.stopReason = undefined;
+		try {
+			this.spawnChild(); // keeps the concurrency slot and the task timer
+		} catch (e) {
+			this.finish("failed", `could not start pi: ${e instanceof Error ? e.message : String(e)}`);
+		}
+		return true;
 	}
 
 	private send(record: unknown) {
@@ -295,6 +350,7 @@ export class ChildAgent {
 				if (!msg || (msg.role !== "assistant" && msg.role !== "toolResult" && msg.role !== "user")) break;
 				this.messages.push(msg);
 				if (msg.role === "assistant") {
+					this.resumeIfAnswered();
 					const u = msg.usage;
 					this.usage.turns++;
 					this.usage.input += u?.input ?? 0;
@@ -323,6 +379,7 @@ export class ChildAgent {
 				break;
 			}
 			case "tool_execution_start":
+				this.resumeIfAnswered();
 				this.toolCalls++;
 				this.activity = describeToolCall(rec.toolName, rec.args ?? {});
 				this.changed();
@@ -361,6 +418,7 @@ export class ChildAgent {
 			};
 			this.status = "waiting";
 			this.activity = `waiting for answer: ${oneLine(this.question.question, 60)}`;
+			this.pauseTaskTimer();
 			this.changed();
 			return;
 		}
@@ -376,9 +434,18 @@ export class ChildAgent {
 		this.question = undefined;
 		this.status = "running";
 		this.activity = "continuing after answer";
+		this.armTaskTimer();
 		this.send(text === undefined ? { type: "extension_ui_response", id: reqId, cancelled: true } : { type: "extension_ui_response", id: reqId, value: text });
 		this.changed();
 		return true;
+	}
+
+	/** The child moved on without our answer (its own question timeout): count work time again. */
+	private resumeIfAnswered() {
+		if (this.status !== "waiting") return;
+		this.question = undefined;
+		this.status = "running";
+		this.armTaskTimer();
 	}
 
 	abort(message = "aborted", status: ChildStatus = "aborted") {
@@ -414,6 +481,8 @@ export class ChildAgent {
 		if (this.finished) return;
 		for (const t of this.killTimers) clearTimeout(t);
 		this.killTimers = [];
+		if (this.taskTimer) clearTimeout(this.taskTimer);
+		this.taskTimer = undefined;
 		const hadProcess = !!this.proc;
 		this.status = status;
 		if (error) this.error = error;

@@ -28,6 +28,12 @@ export interface OrchestraConfig {
 	defaults: ModelChoice;
 	/** Per-role model / thinking, keyed by agent name (see pi/agents/*.md). */
 	roles: Record<string, ModelChoice>;
+	/**
+	 * "provider/model" -> "provider/model" to use instead when a model is unavailable (no
+	 * credentials) or fails with a provider error (credits, quota, auth) before doing any work.
+	 * Followed as a chain, at most 3 steps.
+	 */
+	fallbacks: Record<string, string>;
 	/** Mode a new /rpi flow uses when none is given: "human" asks for review at gates. */
 	defaultMode: Mode;
 	/** Max subagents running at the same time (per pi process). */
@@ -68,6 +74,7 @@ export const DEFAULT_CONFIG: OrchestraConfig = {
 	orchestrator: {},
 	defaults: {},
 	roles: {},
+	fallbacks: {},
 	defaultMode: "human",
 	maxConcurrency: 4,
 	maxParallelTasks: 8,
@@ -132,6 +139,11 @@ function merge(base: OrchestraConfig, raw: Record<string, unknown> | undefined):
 	if (raw.roles && typeof raw.roles === "object") {
 		for (const [role, choice] of Object.entries(raw.roles as Record<string, unknown>)) {
 			next.roles[role] = { ...(next.roles[role] ?? {}), ...cleanChoice(choice) };
+		}
+	}
+	if (raw.fallbacks && typeof raw.fallbacks === "object") {
+		for (const [from, to] of Object.entries(raw.fallbacks as Record<string, unknown>)) {
+			if (typeof to === "string" && to.includes("/") && from.includes("/")) next.fallbacks[from] = to.trim();
 		}
 	}
 	if (raw.defaultMode === "auto" || raw.defaultMode === "human") next.defaultMode = raw.defaultMode;

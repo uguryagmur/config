@@ -99,6 +99,30 @@ for (const name of skillNames) {
 	check(`skill ${name}: listed in README.md "pi skills, explained"`, readme.includes("## pi skills, explained") && readmeSkills.includes(`\`${name}\``));
 }
 
+// --- package paths that resolve from any project ------------------------------------------
+// Skills are read with their own directory as base: another skill is ../<name>/..., never
+// skills/<name>/ (that only works inside this repo). Stage cards and role prompts may use
+// skills/<name>/ because the extension makes those absolute (withSkillPaths).
+const skillFiles = fs.readdirSync(path.join(pkg, "skills")).flatMap((d) => {
+	const dir = path.join("skills", d);
+	const refs = path.join(pkg, dir, "references");
+	return [path.join(dir, "SKILL.md"), ...(fs.existsSync(refs) ? fs.readdirSync(refs).map((f) => path.join(dir, "references", f)) : [])];
+}).filter((f) => f.endsWith(".md") && fs.existsSync(path.join(pkg, f)) && f !== "skills/rpi-flow/references/stages.md");
+const unresolved = skillFiles.flatMap((f) =>
+	read(f)
+		.split("\n")
+		.map((l, i) => [l, i + 1])
+		.filter(([l]) => /(^|[\s`(])(pi\/)?skills\/[\w-]+\//.test(l))
+		.map(([, n]) => `${f}:${n}`),
+);
+check("skill files reference other skills as ../<name>/ (not skills/<name>/)", !unresolved.length, unresolved.join(", "));
+const orchestra = JSON.parse(read("orchestra.json"));
+const agentNames = fs.readdirSync(path.join(pkg, "agents")).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3));
+const unknownRoles = Object.keys(orchestra.roles ?? {}).filter((r) => !agentNames.includes(r));
+check("every role in orchestra.json has pi/agents/<role>.md", !unknownRoles.length, unknownRoles.join(", "));
+const undocumentedRoles = agentNames.filter((r) => !docs.includes(`\`${r}\``));
+check("every role is in the docs/pi.md roles table", !undocumentedRoles.length, undocumentedRoles.join(", "));
+
 // --- every mermaid diagram renders --------------------------------------------------------
 const checker = path.join(pkg, "skills/data-flow-analysis/scripts/check-mermaid.mjs");
 const withMermaid = [

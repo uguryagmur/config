@@ -46,6 +46,15 @@ export function packageRoot(): string {
 }
 
 /**
+ * Cards and role prompts name package files as `skills/<name>/...`; the orchestrator and its
+ * subagents run in the target project, so make those paths absolute.
+ */
+export function withSkillPaths(text: string): string {
+	const skills = path.join(packageRoot(), "skills");
+	return text.replace(/(^|[\s`("'\[])(?:pi\/)?skills\/(?=[\w-]+\/)/g, (_m, pre: string) => `${pre}${skills}/`);
+}
+
+/**
  * Children load extensions from the user's settings. If this extension was only
  * loaded for this process (pi -e ...), children need it passed explicitly,
  * otherwise they would have no ask_parent / ownership guard.

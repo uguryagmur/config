@@ -1,6 +1,7 @@
 # RPI stage cards
 
 Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are relative to the run directory.
+Paths starting with `skills/` point into the pi package and are absolute when you read this card through the tools.
 
 ## baseline
 **Goal:** size the task and record the ground truth everything later is measured against.
@@ -38,14 +39,14 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 ## experiment
 **Goal:** test the shortlisted ideas honestly and decide go / no-go. Results count only if their test was locked before they existed.
 1. **Preregister**: `screener`s (ONE call, one or two ideas each) write `discovery/prereg-<id>.md` for every shortlisted idea from the frame's protocol. Read them quickly for gaps, then lock them: `rpi_config` action `preregister`, `ids` = the idea ids. A locked file must never change; a test that turns out wrong means killing the idea or preregistering `<id>v2`.
-2. **Experiment**: one `experimenter` per locked idea in ONE call (parallel), `owns: ["<run>/discovery/experiments/<id>/**", "<run>/discovery/results-<id>.md"]` (paths relative to the task's cwd), brief: frame, card, preregistration, dossier data sources. Each writes `results-<id>.md` starting with `Verdict: pass` or `Verdict: kill`.
+2. **Experiment**: one `experimenter` per locked idea in ONE call (parallel), `owns: ["<artifacts>/rpi/<run-id>/discovery/experiments/<id>/**", "<artifacts>/rpi/<run-id>/discovery/results-<id>.md"]`, brief: frame, card, preregistration, dossier data sources. `owns` are relative to the project root; `<artifacts>` is the artifacts dir (default `thoughts`). Each writes `results-<id>.md` starting with `Verdict: pass` or `Verdict: kill`.
 3. **Audit**: for every `Verdict: pass`, one `experiment-auditor` (owns `discovery/audit-<id>.md`). `Audit: flawed` → the experimenter fixes the bug and re-runs (the holdout of a flawed run does not count) → audit again. The tool refuses to leave this stage while a pass has no audit.
 4. **Red team**: the best ≤ 3 ideas with a pass and a clean audit, one `red-team` each (owns `discovery/redteam-<id>.md`, line `Red team: survives|weakened|fatal`).
 5. **Decide**: one `strategist` call with frame, shortlist, every results/audit/red-team file → `discovery/decision.md` with `Decision: go` + `Chosen: <id>`, or `Decision: no-go`. Append killed ideas with the reason to `discovery/graveyard.md`.
-6. Gate: `rpi_gate` gate `discovery` with: ideas tested, each verdict with its key number, the decision and why, the top risks from the red team, the cost-relevant facts (capacity, limits). Auto mode self-review first: every pass audited, the chosen idea's audit clean and red team not fatal, the decision follows the evidence.
+6. Gate: `rpi_gate` gate `discovery` with: ideas tested, each verdict with its key number, the decision and why (from `discovery/decision.md`), the top risks from the red team, the cost-relevant facts (capacity, limits). Auto mode self-review first: every pass audited, the chosen idea's audit clean and red team not fatal, the decision follows the evidence.
 7. Then (the tool checks the locks, verdict lines, audits, decision and red team):
    - **go** → `rpi_transition` to `research`: research and build the chosen idea (greenfield: the research ideas are ways to build it; the experiment code is the starting point; the frame's metric becomes a requirement and its kill criteria monitoring).
-   - **no-go, budget left** (`discovery` budget = extra rounds) → `rpi_transition` to `discover` with what the next round must do differently.
+   - **no-go, budget left** (`discovery` budget = extra rounds) → `rpi_transition` to `discover` with what the next round must do differently. Another round requires `discovery/graveyard.md` (the killed ideas and why - the tool refuses without it).
    - **no-go** → `rpi_transition` to `done`; the final report explains what was tested, why nothing survived, and the most promising direction.
 
 ## research
@@ -77,8 +78,9 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 
 ## idea_check
 **Goal:** a cheap, skeptical check of the chosen idea against the task before investing in a plan.
-1. Yourself (or one `reviewer` for large tasks; owns `reviews/idea-check-<k>.md`): re-read `task.md` and `decision.md`. For each requirement: does the idea satisfy it? Any constraint violated (performance, compatibility, platforms, API stability, semver, file/wire formats, minimum toolchain)? A clearly simpler option overlooked? Anything in the research contradicting the choice? Is the blast radius proportionate to the task?
-2. Problems → `rpi_transition` to `research_review` (reason: what to reconsider).
+1. Yourself (or one `rpi-research-reviewer` for large tasks; owns `reviews/idea-check-<k>.md` - the `reviewer` role has no write tool and cannot own a review file): re-read `task.md` and `decision.md`. For each requirement: does the idea satisfy it? Any constraint violated (performance, compatibility, platforms, API stability, semver, file/wire formats, minimum toolchain)? A clearly simpler option overlooked? Anything in the research contradicting the choice? Is the blast radius proportionate to the task?
+2. Problems → `rpi_transition` to `research_review` (reason: what to reconsider). The research rests on a wrong mental model → `research` (start again with sharper questions; drops the chosen idea).
+   After a gate decision other than approve, follow it: the tool refuses to go forward until the requested loop is made (free) or the user approves at a new `rpi_gate`.
 3. OK → `rpi_gate` gate `research` with a summary: task in one line, ideas considered, chosen idea and why, blast radius (files / public API / dependents), top risks, paths to decision.md and the research docs. Brownfield work: this is the highest-leverage review of the whole run - ask the human to read the impact map and decision.md, not only the summary.
    - Self-review first in auto mode: every requirement mapped; risks recorded; no contradiction left.
    - Approved → `rpi_transition` to `plan`. Revise/back → transition as asked and address the feedback.
@@ -88,7 +90,7 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 1. Dispatch `rpi-planner` (owns `plan.md`) with: task.md, decision.md, research docs, baseline, impact map, probe report of the chosen idea, reviews and human feedback to address. With a probe: phases follow its graph **leaves first**. When the impact map lists touched behavior without tests: **phase 0 pins it** with characterization tests (`skills/characterization-tests`) that pass on the unchanged code. Small tasks: write `plan.md` yourself following the same template.
    The transition into `plan` runs the stale-research check: commits not from this run that changed files the research cites are listed. If there are any, a scout re-checks the affected claims and the docs are updated before planning (`rpi_record` what changed).
 2. Read `plan.md` completely (it is the contract you will execute).
-3. `rpi_config set_phases` with the plan's phases in order.
+3. `rpi_config set_phases` with the plan's phases in order: every `## Phase` of plan.md, including a Phase 0, goes in, in plan order. The flow's phase n is the n-th entry of that list (so plan Phase 0 is flow phase 1).
 **Exit:** plan written, phases recorded. → `plan_review`.
 
 ## plan_review
@@ -97,7 +99,7 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 2. The reviewer also runs the cross-document check (`skills/rpi-analyze`): every requirement and compatibility boundary → phase/WP → verification in the plan's `## Traceability` table; work without a requirement; constraint violations; contradictions. Any CRITICAL finding = update needed.
 3. Check orthogonality yourself as well: inside each phase, are the WPs' `owns` disjoint, free of mutual dependencies and shared mutable resources? Are shared contracts in an earlier phase?
    Check coverage: every reference in `research/02-impact.md` is handled by some WP (changed, or explicitly unaffected with a reason). An unhandled caller is a blocking issue.
-4. Update needed → `rpi_transition` to `plan` with the blocking issues.
+4. Update needed → `rpi_transition` to `plan` with the blocking issues. The plan cannot be fixed because the research is wrong → `research` (uses the plan_review budget unless the user asked for it).
 5. Pass → `rpi_gate` gate `plan` (summary: phases with goals and WP counts, success criteria, risks, what is not being done, git branch you will use).
    - Auto mode self-review first: every requirement maps to a phase; every phase verifiable; WPs orthogonal; no open questions.
    - Approved → apply the git policy (branch `rpi/<run-id>` if nothing outside the artifacts directory is uncommitted), then `rpi_transition` to `implement`.
@@ -131,4 +133,4 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 6. Auto mode: unmet requirements and budget left → back to `implement` (or `plan`). Otherwise `rpi_transition` to `done` with an acceptance summary as the reason, listing known issues.
 
 ## done
-The flow is finished. Give the user the final report described in the skill (outcome, changes, manual verification steps, decisions/assumptions, known issues, artifacts, branch). Discovery no-go: what was tested, each verdict with its key number, why nothing survived (from decision.md and graveyard.md), and the most promising direction for a next run.
+The flow is finished. Give the user the final report described in the skill (outcome, changes, manual verification steps, decisions/assumptions, known issues, artifacts, branch). Discovery no-go: what was tested, each verdict with its key number, why nothing survived (from `discovery/decision.md` and `discovery/graveyard.md`), and the most promising direction for a next run.

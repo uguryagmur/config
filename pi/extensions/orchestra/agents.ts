@@ -18,7 +18,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { CONFIG_DIR_NAME, getAgentDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import { isThinkingLevel, packageRoot } from "./shared.ts";
+import { isThinkingLevel, packageRoot, withSkillPaths } from "./shared.ts";
 
 export interface AgentDef {
 	name: string;
@@ -68,7 +68,7 @@ function loadDir(dir: string, source: AgentDef["source"]): AgentDef[] {
 				model: typeof frontmatter.model === "string" && frontmatter.model.trim() ? frontmatter.model.trim() : undefined,
 				thinking: isThinkingLevel(frontmatter.thinking) ? frontmatter.thinking : undefined,
 				delegate: frontmatter.delegate === true || frontmatter.delegate === "true",
-				prompt: body.trim(),
+				prompt: withSkillPaths(body.trim()),
 				source,
 				file,
 			});

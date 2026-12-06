@@ -17,9 +17,9 @@ the Ptyxis palette (default, looks like the Fedora terminal) and kanagawa-dragon
 
 `pi/` contains:
 - **orchestra** extension: parallel subagents with their own model and thinking level, questions that climb up to you, enforced file ownership for parallel work, the `/rpi` research → plan → implement flow (human-reviewed or fully automated overnight), and Ralph loops;
-- **skills**: `rpi-research`, `rpi-plan`, `rpi-implement`, `rpi-flow`, `parallel-orchestration`, `data-flow-analysis`, `ralph-loop`;
+- **skills**: the playbooks in `pi/skills/` - the `/rpi` steps, idea discovery, and the helpers for research, planning and implementation (table below);
 - vim-style prompt editing ([pi-vim](https://github.com/lajarre/pi-vim)) plus Ctrl+h/j/k/l cursor movement (the **terminal-keys** extension makes Ctrl+H/J work in the Fedora terminal too);
-- subagent models: Opus for research review and planning, DeepSeek Flash for scouting and implementation.
+- subagent roles with a model and thinking level each, set with `/orchestra` (strong models where a mistake is expensive: planning and review; a cheap model for the bulk work: scouting and implementing).
 
 ## Fresh Fedora (or after a reinstall)
 
@@ -203,7 +203,7 @@ flowchart TD
 | Skill | In plain words | You get |
 |---|---|---|
 | `rpi-flow` | the orchestrated research → plan → implement pipeline with review loops and gates; start it with `/rpi`. For tasks whose idea is unknown it first runs idea discovery (task size `discovery`: experiments, go / no-go) and then builds the winner | `thoughts/rpi/<run>/` with every document, a branch with one commit per phase |
-| `idea-discovery` | when the answer is not known yet (a strategy, an algorithm, a product idea): fix how success is measured and tested first, let cheap models produce many ideas and the strongest one extend them, lock each test's pass/kill rules before running it, test the best ideas, have another model family audit the code and Opus attack the survivors, then decide go / no-go. In `/rpi` it is task size `discovery` | `decision.md` (go: which idea and what to build; no-go: why), experiments with their code |
+| `idea-discovery` | when the answer is not known yet (a strategy, an algorithm, a product idea): fix how success is measured and tested first, let cheap models produce many ideas and the strongest one extend them, lock each test's pass/kill rules before running it, test the best ideas, have another model family audit the code and the strongest model attack the survivors, then decide go / no-go. In `/rpi` it is task size `discovery` | `discovery/decision.md` (go: which idea and what to build; no-go: why), experiments with their code |
 | `rpi-research` | find out how the relevant code works **today**, with sources (`file:line`), before anyone decides anything | a research document |
 | `rpi-plan` | turn research into small, reviewable phases; inside a phase, work that can run in parallel without touching the same files. It picks a named change pattern first ([change patterns](pi/skills/rpi-plan/references/change-patterns.md): expand/migrate/contract, branch by abstraction, strangler fig, feature flag, ...) | a plan document |
 | `rpi-analyze` | read every document of a change (task, constraints, research, plan) and check they agree: each requirement has a phase and a test, no phase does unrequested work, no rule is broken; changes nothing | a traceability table and a list of findings by severity |

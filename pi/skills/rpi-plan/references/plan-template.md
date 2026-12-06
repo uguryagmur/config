@@ -29,6 +29,10 @@ Every requirement, compatibility boundary and constraint, where it is delivered 
 **Pattern:** <expand / migrate / contract | branch by abstraction | strangler fig | feature flag | characterization first | leaves first | sharded large-scale change - see change-patterns.md>
 The design and why; alternatives rejected and why. How the phases follow the pattern.
 
+Phase numbering: the flow records every `## Phase` below, in this order, including Phase 0
+(`rpi_config set_phases`). The flow's phase n is the n-th entry of that list, so a Phase 0
+written here is flow phase 1.
+
 ---
 
 ## Phase 0: Pin current behavior (only when untested behavior is touched)

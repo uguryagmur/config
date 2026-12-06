@@ -94,7 +94,7 @@ flowchart LR
 ## Characterization first
 
 When the change touches behavior no test covers, pin what the code does today before
-changing it (`skills/characterization-tests`).
+changing it ([characterization-tests](../../characterization-tests/SKILL.md)).
 
 ```mermaid
 flowchart LR
@@ -106,7 +106,7 @@ flowchart LR
 
 ## Leaves first (Mikado)
 
-When prerequisites are hidden, discover them by trying (`skills/mikado-probe`), then
+When prerequisites are hidden, discover them by trying ([mikado-probe](../../mikado-probe/SKILL.md)), then
 implement the graph from the leaves up; every phase is a leaf whose prerequisites are done.
 
 ```mermaid
@@ -122,7 +122,7 @@ flowchart BT
 
 ## Sharded large-scale change
 
-The same mechanical edit at many call sites (`skills/large-scale-change`): a codemod does
+The same mechanical edit at many call sites ([large-scale-change](../../large-scale-change/SKILL.md)): a codemod does
 the edit, the files are split into shards that are built, tested and committed separately -
 in parallel, because their `owns` are disjoint.
 

@@ -42,11 +42,13 @@ src/ast.rs
 ## Usage
 
 ```bash
-S=~/Shop/config/pi/skills/repo-map/scripts
-node $S/repo-map.mjs                       # whole repo, 300 lines
-node $S/repo-map.mjs --max-lines 150 src/  # focus on paths
-node $S/repo-map.mjs --per-file 5 --json   # machine-readable
+node scripts/repo-map.mjs                       # whole repo, 300 lines
+node scripts/repo-map.mjs --max-lines 150 src/  # focus on paths
+node scripts/repo-map.mjs --per-file 5 --json   # machine-readable
 ```
+
+The paths are relative to this skill's directory (pi resolves them there). From a project,
+run the same file inside the package: `<package>/skills/repo-map/scripts/repo-map.mjs`.
 
 ## Steps
 

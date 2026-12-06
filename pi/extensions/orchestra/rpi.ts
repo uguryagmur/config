@@ -16,7 +16,7 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { contextPressure, type Gate, GATES, loadConfig, type OrchestraConfig } from "./config.ts";
-import { type Mode, oneLine, packageRoot, slugify, timestampId } from "./shared.ts";
+import { type Mode, oneLine, packageRoot, slugify, timestampId, withSkillPaths } from "./shared.ts";
 
 export type Stage =
 	| "baseline"
@@ -54,9 +54,9 @@ const EDGES: Record<Stage, Stage[]> = {
 	experiment: ["discover", "research", "done"], // next round | go: build the chosen idea | no-go
 	research: ["research_review"],
 	research_review: ["research", "idea_check"],
-	idea_check: ["research_review", "plan"],
+	idea_check: ["research_review", "research", "plan"], // research = start research again in a new direction
 	plan: ["plan_review"],
-	plan_review: ["plan", "implement"],
+	plan_review: ["plan", "research", "implement"], // research = the plan showed the research is wrong
 	implement: ["implement_review"],
 	implement_review: ["implement", "final_review", "plan"], // plan = replan when implementation proves the plan wrong
 	final_review: ["research", "plan", "implement", "done"],
@@ -75,6 +75,7 @@ const STAGE_GATE: Partial<Record<Stage, Gate>> = {
 
 type GateName = "discovery" | "research" | "plan" | "final";
 const GATE_STAGE: Record<GateName, Stage> = { discovery: "experiment", research: "idea_check", plan: "plan_review", final: "final_review" };
+const GATE_ORDER: GateName[] = ["discovery", "research", "plan", "final"];
 
 /** Task size, set in the baseline stage; it decides which artifacts research must produce. */
 export type TaskSize = "small" | "medium" | "large" | "brownfield" | "discovery";
@@ -155,13 +156,16 @@ export function rpiRoot(cwd: string, config: OrchestraConfig): string {
 export function saveState(state: RpiState) {
 	state.updatedAt = now();
 	fs.mkdirSync(state.runDir, { recursive: true });
-	fs.writeFileSync(path.join(state.runDir, "state.json"), `${JSON.stringify(state, null, 2)}\n`, "utf8");
+	// Write + rename: a crash mid-write must not leave a truncated state.json (the run would vanish).
+	const file = path.join(state.runDir, "state.json");
+	fs.writeFileSync(`${file}.tmp`, `${JSON.stringify(state, null, 2)}\n`, "utf8");
+	fs.renameSync(`${file}.tmp`, file);
 }
 
 export function loadState(runDir: string): RpiState | undefined {
 	try {
 		const state = JSON.parse(fs.readFileSync(path.join(runDir, "state.json"), "utf8")) as RpiState;
-		if (state?.version !== 1) return undefined;
+		if (state?.version !== 1 || !STAGES.includes(state.stage)) return undefined;
 		// Runs started before a gate existed (e.g. discovery) get it with 0 used / 0 budget.
 		for (const gate of GATES) {
 			state.used[gate] ??= 0;
@@ -179,7 +183,9 @@ function log(state: RpiState, line: string) {
 }
 
 export function createRun(cwd: string, config: OrchestraConfig, task: string, mode: Mode): RpiState {
-	const id = `${timestampId()}-${slugify(task, 32)}`;
+	const base = `${timestampId()}-${slugify(task, 32)}`;
+	let id = base;
+	for (let n = 2; fs.existsSync(path.join(rpiRoot(cwd, config), id)); n++) id = `${base}-${n}`;
 	const runDir = path.join(rpiRoot(cwd, config), id);
 	for (const sub of ["research", "reviews", "agents"]) fs.mkdirSync(path.join(runDir, sub), { recursive: true });
 	const state: RpiState = {
@@ -298,7 +304,7 @@ const sha256 = (file: string) => createHash("sha256").update(fs.readFileSync(fil
 /** First "<Key>: value" line (start of line, case-insensitive), lower-cased value. */
 function keyLine(file: string, key: string): string | undefined {
 	try {
-		const m = fs.readFileSync(file, "utf8").match(new RegExp(`^\\**${key}\\**:\\**\\s*([\\w.-]+)`, "im"));
+		const m = fs.readFileSync(file, "utf8").match(new RegExp(`^\\**${key}\\**:[\\s*]*([\\w.-]+)`, "im"));
 		return m?.[1].toLowerCase().replace(/\.+$/, "");
 	} catch {
 		return undefined;
@@ -343,7 +349,7 @@ function discoveryDecision(state: RpiState): { decision?: "go" | "no-go"; chosen
 	if (!decision) return { problems: [`discovery/decision.md needs a "Decision: go" or "Decision: no-go" line (strategist, decide step)`] };
 	if (decision === "no-go") return { decision, problems: [] };
 	const text = fs.readFileSync(file, "utf8");
-	const chosen = text.match(/^\**Chosen\**:\**\s*([\w.-]+)/im)?.[1];
+	const chosen = text.match(/^\**Chosen\**:[\s*]*([\w.-]+)/im)?.[1];
 	if (!chosen) return { decision, problems: ['"Decision: go" needs a "Chosen: <idea id>" line'] };
 	const problems: string[] = [];
 	if (keyLine(path.join(dir, `results-${chosen}.md`), "Verdict") !== "pass") problems.push(`the chosen idea ${chosen} has no results-${chosen}.md with "Verdict: pass"`);
@@ -360,7 +366,7 @@ function stageCard(stage: Stage): string {
 	try {
 		const text = fs.readFileSync(path.join(packageRoot(), "skills", "rpi-flow", "references", "stages.md"), "utf8");
 		const match = text.split(/^## /m).find((section) => section.startsWith(`${stage}\n`) || section.startsWith(`${stage} `));
-		return match ? `## ${match.trim()}` : `(no stage card for ${stage})`;
+		return match ? `## ${withSkillPaths(match.trim())}` : `(no stage card for ${stage})`;
 	} catch {
 		return "(stage cards not found: skills/rpi-flow/references/stages.md)";
 	}
@@ -371,7 +377,8 @@ function stageCard(stage: Stage): string {
 function loopGate(from: Stage, to: Stage, verdict?: string): Gate | undefined {
 	if (from === "experiment" && to === "discover") return "discovery";
 	if (from === "research_review" && to === "research") return "research_review";
-	if (from === "idea_check" && to === "research_review") return "idea_check";
+	if (from === "idea_check" && (to === "research_review" || to === "research")) return "idea_check";
+	if (from === "plan_review" && to === "research") return "plan_review";
 	if (from === "plan_review" && to === "plan") return "plan_review";
 	if (from === "implement_review" && to === "implement" && verdict !== "pass") return "implement_review";
 	if (from === "implement_review" && to === "plan") return "plan_review";
@@ -426,6 +433,7 @@ function nextMoves(state: RpiState): string {
 		if (state.stage === "research" && to === "research_review" && (state.size === "large" || state.size === "brownfield")) notes.push(`needs ${IMPACT_DOC}`);
 		if (state.stage === "research_review" && to === "idea_check") notes.push("needs idea_title + idea_reasoning");
 		if (state.stage === "idea_check" && to === "plan" && state.mode === "human") notes.push("needs rpi_gate research approved");
+		if ((state.stage === "idea_check" || state.stage === "plan_review") && to === "research") notes.push("start research again (a wrong mental model): the chosen idea and the plan's approval are dropped");
 		if (state.stage === "plan_review" && to === "implement") notes.push(`needs phases (rpi_config set_phases)${state.mode === "human" ? " + rpi_gate plan approved" : ""}`);
 		if (state.stage === "implement_review" && to === "implement") notes.push('verdict "changes" = rework this phase, "pass" = next phase');
 		if (state.stage === "implement_review" && to === "final_review") notes.push('verdict "pass" on the last phase');
@@ -555,6 +563,11 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 					(human.decision === "back:research" && to === "research") ||
 					(human.decision === "back:plan" && to === "plan") ||
 					(human.decision === "back:implement" && to === "implement"));
+			// The user asked for changes at this stage's gate: going forward would ignore them.
+			const forward = to === "done" || STAGES.indexOf(to) > STAGES.indexOf(from);
+			if (human && !humanDriven && forward && GATE_STAGE[human.gate] === from) {
+				return refuse(`at the ${human.gate} gate the user asked for "${human.decision}"${human.feedback ? ` ("${oneLine(human.feedback, 200)}")` : ""}. Go back accordingly (free), or call rpi_gate again for a new decision.`);
+			}
 
 			// Guards
 			const notes: string[] = [];
@@ -663,7 +676,10 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 				else if (from === "implement_review" && params.verdict === "pass") state.phase += 1;
 				else if (from === "final_review") state.phase = Math.min(Math.max(1, params.phase ?? state.phases.length), state.phases.length);
 			}
-			if (to === "done") state.status = "done";
+			if (to === "done") {
+				state.status = "done";
+				delete state.humanRequest;
+			}
 			if (humanDriven) delete state.humanRequest;
 
 			state.stage = to;
@@ -710,13 +726,22 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 					delete state.humanRequest;
 				} else if (decision !== "stop") {
 					state.humanRequest = { gate, decision, feedback, at: now() };
+					// An earlier approval of this gate (or a later one) no longer stands.
+					for (const g of GATE_ORDER.slice(GATE_ORDER.indexOf(gate))) delete state.approvals[g];
 				}
 				log(state, `gate **${gate}**: ${decision} (${by})${feedback ? ` - ${oneLine(feedback, 300)}` : ""}`);
 				if (feedback) fs.appendFileSync(path.join(state.runDir, "decisions.md"), `- [human feedback, ${gate} gate] ${feedback}\n`, "utf8");
 				progressed(state, ctx);
 			};
 
-			if (state.mode === "auto" || !ctx.hasUI) {
+			if (state.mode === "human" && !ctx.hasUI) {
+				return text(
+					`This is a human-mode flow but there is no interactive UI to ask the user (print/RPC mode). Nothing was approved. Either the user continues in the pi TUI (/rpi resume) or switches the flow to auto (/rpi mode auto); tell them and end your turn.`,
+					{ decision: "none" },
+					true,
+				);
+			}
+			if (state.mode === "auto") {
 				record("approve", "auto");
 				return text(
 					`Gate ${gate} passed automatically (fully-automated mode). Make sure you completed the self-review checklist for this gate in the stage instructions before continuing.`,
@@ -816,9 +841,16 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 				if (!params.size || !params.reason) return text("set_size needs size and reason.", {}, true);
 				const size = params.size as TaskSize;
 				const old = state.size;
+				if (size === "discovery" && state.stage !== "baseline" && old !== "discovery") {
+					return text(`Size discovery only fits in the baseline stage (discovery comes before research); the flow is at ${state.stage}. Keep the current size, or start a new run for the discovery.`, {}, true);
+				}
+				if (old === "discovery" && size !== "discovery" && DISCOVERY_STAGES.includes(state.stage)) {
+					return text(`The flow is in the ${state.stage} stage of a discovery; finish it (go / no-go) before re-sizing.`, {}, true);
+				}
+				const usedAny = (gate: Gate) => (gate === "implement_review" ? Math.max(0, ...Object.values(state.phaseReworks)) : used(state, gate));
 				state.size = size;
 				for (const gate of GATES) {
-					state.budgets[gate] = Math.min(config.budgetCeiling, Math.max(used(state, gate), SIZE_BUDGETS[size][gate]));
+					state.budgets[gate] = Math.min(config.budgetCeiling, Math.max(usedAny(gate), SIZE_BUDGETS[size][gate]));
 				}
 				log(state, `task size **${old ?? "-"} → ${size}**: ${params.reason}; budgets ${budgetsLine(state)}`);
 				progressed(state, ctx);
@@ -875,6 +907,7 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 			}
 			state.phases = params.phases.map((p) => ({ name: p.name.trim(), goal: p.goal.trim() }));
 			state.phase = 0;
+			state.phaseReworks = {}; // a new plan: its phases start with fresh rework budgets
 			log(state, `phases set: ${state.phases.map((p, i) => `${i + 1}. ${p.name}`).join("; ")}`);
 			progressed(state, ctx);
 			return text(`Phases recorded (${state.phases.length}):\n${state.phases.map((p, i) => `${i + 1}. ${p.name} - ${p.goal}`).join("\n")}`, {

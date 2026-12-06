@@ -5,7 +5,7 @@ Config: [`pi/`](../pi). Installed by [`install.sh`](../install.sh):
 | Repo | Installed as | What |
 |---|---|---|
 | `pi/settings.json` | `~/.pi/agent/settings.json` (symlink) | default model, `packages`: this repo's `pi/` + `npm:pi-vim` |
-| `pi/` (a pi package) | listed in settings as `~/Shop/config/pi`, loaded in place (not copied) | the **orchestra** and **terminal-keys** extensions + 7 skills |
+| `pi/` (a pi package) | listed in settings as `~/Shop/config/pi`, loaded in place (not copied) | the **orchestra** and **terminal-keys** extensions + the skills in `skills/` |
 | `pi/keybindings.json` | `~/.pi/agent/keybindings.json` (symlink) | Ctrl+h/j/k/l movement and friends |
 | `pi/orchestra.json` | `~/.pi/agent/orchestra.json` (symlink) | model + thinking level per agent role |
 | (npm) `pi-vim` | installed by pi into `~/.pi/agent/npm/` | vim modes in the prompt editor |
@@ -17,7 +17,7 @@ The links work both ways. When pi saves a setting (`/settings`, picking a defaul
 
 The package path `~/Shop/config/pi` assumes the repo lives at `~/Shop/config`. Elsewhere, edit `packages` in `pi/settings.json` (`install.sh` warns about it).
 
-> **Cost:** with Anthropic subscription auth, pi (a third-party harness) is billed per token. Every subagent is a full model session. Parallel research, reviews and overnight flows multiply that. That is why the bulk roles (scouting, implementing) run on DeepSeek V4.1 Flash ($0.30 / $1.20 per million tokens in/out) and only research review and planning use Opus. Change it with `/orchestra`.
+> **Cost:** with Anthropic subscription auth, pi (a third-party harness) is billed per token. Every subagent is a full model session. Parallel research, reviews and overnight flows multiply that. That is why the bulk roles (scouting, implementing) are on a cheap model (DeepSeek V4.1 Flash, $0.30 / $1.20 per million tokens in/out) and the strongest models are kept for planning and review. The live choice per role is in `pi/orchestra.json`; `/orchestra` shows it and changes it.
 
 ---
 
@@ -114,32 +114,34 @@ pi has no built-in subagents; `pi/extensions/orchestra` adds them. Each subagent
 
 ### Roles (`pi/agents/*.md`)
 
-| Role | Purpose | Edits files? | Default model (`orchestra.json`) |
-|---|---|---|---|
-| `scout` | fast read-only recon, returns a compact map | no | deepseek-flash · low |
-| `mikado-prober` | tries a change in a throwaway worktree, maps what breaks | only its worktree | deepseek-flash · high |
-| `worker` | general implementer | yes | deepseek-flash · high |
-| `reviewer` | read-only code review | no | sonnet · high |
-| `data-flow-tracer` | traces one data path, hop table | its own file | deepseek-flash · high |
-| `ralph` | one Ralph iteration (may delegate) | yes | deepseek-flash · high |
-| `rpi-researcher` | researches ONE idea, writes a research doc (may delegate to scouts) | its doc | deepseek-flash · high |
-| `rpi-research-reviewer` | verifies research, compares ideas | its review | **opus** · high |
-| `rpi-planner` | phased plan with parallel work packages (may delegate) | plan.md | **opus** · high |
-| `rpi-plan-reviewer` | checks plan correctness and orthogonality | its review | **opus** · high |
-| `rpi-implementer` | implements one work package | owned files | deepseek-flash · high |
-| `rpi-implement-reviewer` | runs a phase's checks, reviews its diff | its review | sonnet · high |
-| `strategist` | idea discovery: frame, depth round of ideas, go/no-go decision; reads + writes only, never searches | its file | **fable-5.2** · xhigh |
-| `gatherer` | idea discovery: sourced facts, data sources, prior art (and why it failed); may `curl` public APIs | its dossier file | deepseek-flash · high |
-| `ideator-deepseek` / `ideator-gemini` | idea discovery: 5-10 idea cards from one lens (two families for diversity) | its cards file | deepseek-flash / gemini-4-neon · high |
-| `screener` | idea discovery: scores cards on the frame's rubric; writes preregistrations | its file | deepseek-flash · high |
-| `experimenter` | idea discovery: runs one preregistered test (holdout once), writes results with a verdict | its experiment folder + results | deepseek-flash · high |
-| `experiment-auditor` | idea discovery: re-runs a passing experiment, hunts look-ahead, leakage, bugs | its audit | gemini-4-neon · high |
-| `red-team` | idea discovery: attacks a finalist (why the edge exists, costs, limits, capacity) | its report | **opus-5.5** · high |
-| any other role (your own) | | | `defaults`: deepseek-flash · high |
+| Role | Purpose | Edits files? |
+|---|---|---|
+| `scout` | fast read-only recon, returns a compact map | no |
+| `mikado-prober` | tries a change in a throwaway worktree, maps what breaks | only its worktree |
+| `worker` | general implementer | yes |
+| `reviewer` | read-only code review | no |
+| `data-flow-tracer` | traces one data path, hop table | its hop-table file |
+| `ralph` | one Ralph iteration (may delegate) | yes |
+| `rpi-researcher` | researches ONE idea, writes a research doc (may delegate to scouts) | its doc |
+| `rpi-research-reviewer` | verifies research, compares ideas | its review |
+| `rpi-planner` | phased plan with parallel work packages (may delegate) | plan.md |
+| `rpi-plan-reviewer` | checks plan correctness and orthogonality | its review |
+| `rpi-implementer` | implements one work package | owned files |
+| `rpi-implement-reviewer` | runs a phase's checks, reviews its diff | its review |
+| `strategist` | idea discovery: frame, depth round of ideas, go/no-go decision; reads + writes only, never searches | its file |
+| `gatherer` | idea discovery: sourced facts, data sources, prior art (and why it failed); may `curl` public APIs | its dossier file |
+| `ideator-deepseek` / `ideator-gemini` | idea discovery: 5-10 idea cards from one lens (two families for diversity) | its cards file |
+| `screener` | idea discovery: scores cards on the frame's rubric; writes preregistrations | its file |
+| `experimenter` | idea discovery: runs one preregistered test (holdout once), writes results with a verdict | its experiment folder + results |
+| `experiment-auditor` | idea discovery: re-runs a passing experiment, hunts look-ahead, leakage, bugs | its audit |
+| `red-team` | idea discovery: attacks a finalist (why the edge exists, costs, limits, capacity) | its report |
+| any other role (your own) | | |
 
-The split: Opus where mistakes are most expensive (research review, planning, plan review); cheap DeepSeek Flash for volume (scouting, researching, implementing); Sonnet for the code reviews. deepseek-flash supports the thinking levels off, low, high and max (pi rounds others up); `/orchestra` only offers the levels of the model you picked.
+Model tiers: strong models where mistakes are most expensive and the inputs are short - planning, review, the strategist and the red team; cheap DeepSeek Flash for volume - scouting, researching, implementing, experiments; a second family (Gemini) for independent review. The live choice per role is in `pi/orchestra.json`; `/orchestra` shows it and changes it. `deepseek-flash` supports the thinking levels off, low, high and max (pi rounds others up); `/orchestra` only offers the levels of the model you picked.
 
-Idea discovery routes by cost: Fable ($8/$40 per M tokens in/out) and Opus ($4/$20) only think on short dossiers and never run tool loops; Gemini Neon ($3/$15) brings a second model family for ideas and audits; DeepSeek Flash ($0.30/$1.20) reads, fetches, screens and runs experiments. The orchestrator is Sonnet 5.5 · medium (`orchestrator` in `orchestra.json`): it follows the rails and writes briefs, and is in the loop the whole run, so it is the biggest token bucket; the hard decisions are separate strategist calls. Without credentials for a provider (`/login`, or an API key), its roles fail with "model not available" - pick another model with `/orchestra`.
+Idea discovery is designed for cost: the strongest models (Fable $8/$40 per M tokens in/out; Opus $4/$20) only think on short dossiers and never run tool loops; a second model family (Gemini Neon, $3/$15) is designed for ideas and audits; DeepSeek Flash ($0.30/$1.20) reads, fetches, screens and runs experiments. The orchestrator is in the loop the whole run, so it is the biggest token bucket; the hard decisions are separate strategist calls (`orchestrator` in `orchestra.json`; see the live models with `/orchestra show`). 
+
+**Model fallbacks.** `fallbacks` in `orchestra.json` maps a model to the one to use instead (followed as a chain, at most 3 steps). A role whose model has no credentials starts on its fallback (the batch report says so). A subagent whose provider fails before it did any work (credits depleted, quota, auth, overload: HTTP 401/402/403/429/5xx) is restarted once per step on the next model in the chain; the report notes the switch. Shipped chain: Gemini → Sonnet; Fable → Opus → Sonnet → DeepSeek Flash; DeepSeek Flash → Sonnet. A failed task is listed at the top of the batch result and in the run's `log.md`, so an overnight run does not continue silently without it.
 
 Add or override a role: create `~/.pi/agent/agents/<name>.md` (same format; same name replaces the built-in), or `.pi/agents/<name>.md` in a trusted project.
 
@@ -173,7 +175,9 @@ Other subagents keep working while one waits. If no answer comes (20 min in auto
 - Inside the subagent, `edit`/`write` outside its owned paths are **blocked**.
 - After the batch, a git check lists changed files that no task owned (e.g. changed through bash, or build artifacts that are not gitignored).
 - `owns` is relative to the task's own `cwd` (absolute paths work too), so tasks in other folders or repos are checked correctly.
-- Read-only roles (`scout`, `reviewer`, `data-flow-tracer` with `owns: []`) parallelize freely.
+- The check also covers batches that are **still running** (e.g. one paused on a question): a new task may not own what a running one owns. The git check after a batch counts files owned by any batch that ran at the same time as owned.
+- Shell commands are not sandboxed: a write through `bash` outside `owns` is only caught by the git check, and not at all in gitignored directories (such as `thoughts/`). Role prompts tell agents to keep shell writes inside their paths.
+- Read-only roles (`scout`, `reviewer`) parallelize freely; give them `owns: []`. `data-flow-tracer` writes one file - its hop table - so give it that path in `owns`.
 
 ### Models and thinking
 
@@ -256,10 +260,12 @@ flowchart TD
     F -->|"update needed (gap, unproven 'safe to move')"| B
     F -->|"pick best idea, with reasoning"| G{idea check}
     G -->|idea update needed| F
+    G -.->|"new direction (gate)"| B
     G -->|"gate: research (human reads impact map + decision)"| ST1["stale-research check"]
     ST1 --> H["plan: change pattern, phase 0 pins untested behavior"]
     H --> I{"plan review: every caller handled, every requirement traced?"}
     I -->|update needed| H
+    I -.->|"research proved wrong"| B
     I -->|"gate: plan (phases leaves-first)"| ST2["stale-research check"]
     ST2 --> J[implement phase k]
     J --> K[implementer WP 1] & L[implementer WP 2] & M[implementer WP n]
@@ -292,9 +298,9 @@ In the baseline stage the orchestrator sizes the task with `rpi_config set_size`
 | Size | Required before moving on | Budgets: extra discovery rounds / research review / idea check / plan review / implement review (per phase) / final |
 |---|---|---|
 | small | nothing (baseline optional) | 0 / 1 / 0 / 1 / 1 / 1 |
-| medium | `01-baseline.md` (impact map recommended) | 0 / 2 / 1 / 2 / 2 / 1 |
-| large | `01-baseline.md`, `02-impact.md` | 0 / 3 / 1 / 3 / 3 / 2 |
-| brownfield | `01-baseline.md`, `02-impact.md` | 0 / 4 / 2 / 4 / 3 / 2 |
+| medium | `research/01-baseline.md` (impact map recommended) | 0 / 2 / 1 / 2 / 2 / 1 |
+| large | `research/01-baseline.md`, `research/02-impact.md` | 0 / 3 / 1 / 3 / 3 / 2 |
+| brownfield | `research/01-baseline.md`, `research/02-impact.md` | 0 / 4 / 2 / 4 / 3 / 2 |
 | discovery | `discovery/frame.md`; dossier, ideas, shortlist; locked preregistrations, audits, red team, `decision.md` (see below) | 1 / 2 / 1 / 2 / 2 / 1 |
 
 It can re-size or raise single budgets later, with a reason, never above `budgetCeiling` (6) and never below what is used. A refused loop forces a decision instead of an endless cycle.
@@ -308,12 +314,12 @@ research → plan → implement, which then builds the chosen idea:
 
 | Stage | What happens | Who |
 |---|---|---|
-| baseline | `discovery/frame.md`: metric and baseline, test protocol (holdout, costs, sample size, variant budget), kill criteria, rubric, lenses | strategist (Fable) |
-| discover | dossier (sourced facts, data, prior art) → idea cards from 3-5 lenses → depth round → two screeners → shortlist | gatherers, ideators (DeepSeek, Gemini), strategist, screeners |
-| experiment | preregistrations locked (`rpi_config preregister`) → experiments in parallel → audits of every pass → red team of ≤ 3 finalists → `decision.md` → gate `discovery` | screeners, experimenters, experiment auditor (Gemini), red team (Opus), strategist |
-| then | **go** → research / plan / implement build the chosen idea; **no-go** with budget → another round from `graveyard.md`; **no-go** → done | |
+| baseline | `discovery/frame.md`: metric and baseline, test protocol (holdout, costs, sample size, variant budget), kill criteria, rubric, lenses | strategist |
+| discover | dossier (sourced facts, data, prior art) → idea cards from 3-5 lenses → depth round → two screeners → shortlist | gatherers, ideators, strategist, screeners |
+| experiment | preregistrations locked (`rpi_config preregister`) → experiments in parallel → audits of every pass → red team of ≤ 3 finalists → `discovery/decision.md` → gate `discovery` | screeners, experimenters, experiment auditor, red team, strategist |
+| then | **go** → research / plan / implement build the chosen idea; **no-go** with budget → another round from `discovery/graveyard.md`; **no-go** → done | |
 
-Rails: the frame needs `## Test protocol` and `## Kill criteria`; `discover` needs dossier, ideas and shortlist; leaving `experiment` needs every `results-<id>.md` to have a locked, **unchanged** preregistration (sha256 in state.json and `discovery/prereg.lock`) and a `Verdict:` line, every pass an `Audit:` line, and for go a chosen idea with a pass, a clean audit and a red team that is not `fatal`. Start one with `/rpi auto <task>` and say in the task that it is a discovery task (the orchestrator sizes it in the baseline stage).
+Rails: the frame needs `## Test protocol` and `## Kill criteria`; `discover` needs dossier, ideas and shortlist; leaving `experiment` needs every `results-<id>.md` to have a locked, **unchanged** preregistration (sha256 in state.json and `discovery/prereg.lock`) and a `Verdict:` line, every pass an `Audit:` line, and for go a chosen idea with a pass, a clean audit and a red team that is not `fatal`. Another round (`experiment` back to `discover`) needs `discovery/graveyard.md`: the killed ideas and why. Start one with `/rpi auto <task>` and say in the task that it is a discovery task (the orchestrator sizes it in the baseline stage).
 
 ### Intentional compaction
 
@@ -327,7 +333,7 @@ If it ignores the request and the window reaches threshold + 15% (or 1.25 × the
 
 ### Stale research
 
-Research describes the code at one commit. On `rpi_status`, `/rpi resume` and when entering `plan` or `implement`, the flow lists commits since then that are **not** the run's own phase commits, and which of their files the research, decision or plan cite. Those claims are re-checked before anyone relies on them.
+Research describes the code at one commit. The check runs on `rpi_status`, on `/rpi resume`, when entering `plan`, and when implementation starts after the plan review (not on every entry into `implement`): it lists commits since then that are **not** the run's own phase commits, and which of their files the research, decision or plan cite. Those claims are re-checked before anyone relies on them.
 
 ### Run directory (`thoughts/rpi/<run-id>/`)
 
@@ -335,12 +341,12 @@ Research describes the code at one commit. On `rpi_status`, `/rpi resume` and wh
 |---|---|
 | `task.md` | the task |
 | `research/01-baseline.md` | code map, build/test commands and durations, current test result |
-| `discovery/` | discovery runs: `frame.md`, `dossier.md`, `ideas.md`, `shortlist.md`, `prereg-<id>.md` + `prereg.lock`, `experiments/<id>/`, `results-`, `audit-`, `redteam-<id>.md`, `decision.md`, `graveyard.md` |
+| `discovery/` | discovery runs: `frame.md`, `dossier-<n>-<topic>.md` → `dossier.md`, `ideas/<role>-<lens>.md` → `ideas.md`, `screen-a.md` / `screen-b.md` → `shortlist.md`, `prereg-<id>.md` + `prereg.lock`, `experiments/<id>/`, `results-`, `audit-`, `redteam-<id>.md`, `graveyard.md`, and `discovery/decision.md` (go / no-go) |
 | `research/repo-map.md` | ranked definitions of a large repository (scouts start from it) |
 | `research/02-impact.md` | every reference of the touched symbols, public API, dependency depth |
 | `research/03-probe-<idea>.md` | Mikado probe: prerequisite graph, leaves to start with, surprises |
 | `research/00-questions.md`, `area-<n>-*.md`, `idea-<n>-*.md` | research questions, facts per area, one doc per idea |
-| `decision.md` | chosen idea and why it beats the others |
+| `decision.md` | chosen idea and why it beats the others (the discovery run's own go / no-go decision is `discovery/decision.md`) |
 | `plan.md`, `progress.md` | the plan (phases, work packages, criteria), what was done |
 | `reviews/` | every review (research, idea check, plan, each phase, final) |
 | `summary.md` | the final summary |
@@ -433,13 +439,14 @@ node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the br
 |---|---|---|
 | `orchestrator` | `{model: anthropic/claude-sonnet-5-5, thinking: medium}` | model/thinking of the main session during `/rpi` (falls back to the current model if unavailable) |
 | `defaults` | `{}` | fallback for roles without an entry |
-| `roles.<name>` | see table above | `{model: "provider/id", thinking: "off…max"}` |
+| `roles.<name>` | see `pi/orchestra.json` or `/orchestra show` | `{model: "provider/id", thinking: "off…max"}` per role |
 | `defaultMode` | `human` | mode preselected by `/rpi <task>` |
 | `maxConcurrency` | 4 | subagents running at once (per pi process) |
 | `maxParallelTasks` | 8 | tasks per `subagent` call |
 | `maxDepth` | 2 | main → subagent → sub-subagent |
 | `questionTimeoutMinutes` | `{auto: 20, human: 240}` | how long a subagent waits for an answer |
-| `taskTimeoutMinutes` | 90 | kill a subagent after this (0 = never) |
+| `taskTimeoutMinutes` | 90 | kill a subagent after this much working time (0 = never); time spent waiting for an answer to its question does not count |
+| `fallbacks` | `{}` (shipped file: see above) | `"provider/model": "provider/model"` - fallback when a model is unavailable or its provider fails before any work |
 | `artifactsDir` | `thoughts` | where research/plans/runs go (per project) |
 | `persistSubagentSessions` | true | keep subagent session files |
 | `budgets` / `budgetCeiling` | discovery 1, research_review 2, idea_check 1, plan_review 2, implement_review 2, final_review 2 / 6 | starting loop budgets (until the task is sized) / hard max |

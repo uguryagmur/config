@@ -41,12 +41,13 @@ flowchart TD
     A -->|flawed| E
     A --> R["9. red team the finalists (max 3) - red-team role"]
     R --> J{"10. decide - strategist: go (which idea) or no-go"}
-    J -->|"no-go, rounds left"| X2["next round: depth again, with the graveyard of killed ideas"]
-    X2 --> S
-    J --> O(["decision.md: build it (/rpi) or stop"])
+    J -->|"no-go, rounds left: graveyard"| X2["next round: breadth with lenses not used yet + graveyard, then depth, screen, preregister, experiment"]
+    X2 --> B
+    X2 -.->|"only if the graveyard shows missing facts"| D
+    J --> O(["discovery/decision.md: build it (/rpi) or stop"])
 ```
 
-| Step | Role | Model (orchestra.json) | Why |
+| Step | Role | Designed for (live choice: `/orchestra`) | Why |
 |---|---|---|---|
 | frame, depth, decide | `strategist` (read + write only) | Fable 5.2 | the three calls where quality decides everything; short inputs, short outputs |
 | gather | `gatherer` | DeepSeek Flash | fetching and summarizing sources |
@@ -79,6 +80,9 @@ decision.md      "Decision: go|no-go", "Chosen: <id>", ranking, what would chang
 graveyard.md     killed ideas and why (the next round starts from it)
 ```
 
+Inside `/rpi` the decision of the discovery run is `discovery/decision.md` - not the run root's
+`decision.md`, which is the chosen idea of the research.
+
 Templates for every file: [references/templates.md](references/templates.md).
 
 ## Steps (standalone; inside `/rpi` follow the stage cards)
@@ -108,8 +112,10 @@ Templates for every file: [references/templates.md](references/templates.md).
    result of a flawed run does not count; say so in the results).
 9. **Red team** - at most 3 finalists (best clean results): one `red-team` each (owns `redteam-<id>.md`).
 10. **Decide** - one `strategist` call with frame, shortlist, results, audits and red-team
-    reports: `decision.md`. No survivor and rounds left: append the killed ideas to
-    `graveyard.md` and go back to step 4 (depth with the graveyard), then 5-10.
+    reports: `discovery/decision.md`. No survivor and rounds left: append the killed ideas to
+    `graveyard.md` and go back to step 3 (breadth with lenses not used yet, plus the
+    graveyard), then 4-10. Gather again (step 2) only when the graveyard shows facts that
+    are missing.
 11. Standalone: `scripts/prereg.sh verify <dir>` must pass before you present the decision.
 
 ## Rules

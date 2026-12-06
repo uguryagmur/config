@@ -1,7 +1,9 @@
 # Idea discovery - templates
 
-The rails of `/rpi` read a few exact lines (marked **required line**): keep them as written,
-at the start of a line.
+The rails of `/rpi` check these documents by size and by a few exact lines. Every document a
+rail checks must be more than 200 bytes, and its **required line** must be written exactly as
+in the template (e.g. `Verdict: pass`), at the start of a line - the key may be bold
+(`**Verdict:** pass`), the value must not be wrapped or split.
 
 ## frame.md (strategist)
 
@@ -124,7 +126,7 @@ Red team: survives       <- required line: survives | weakened | fatal
 ## What would have to be true; the cheapest test of that
 ```
 
-## decision.md (strategist)
+## discovery/decision.md (strategist)
 
 ```markdown
 # Decision

@@ -65,6 +65,19 @@ export interface Resolved {
 	model?: string;
 	thinking?: ThinkingLevel;
 	note?: string;
+	/** Available fallback models after `model`, in order (orchestra.json "fallbacks"). */
+	fallbacks: string[];
+}
+
+/** The fallback chain of a model (without the model itself), at most 3 steps, no cycles. */
+export function fallbackChain(config: OrchestraConfig, model: string | undefined): string[] {
+	const chain: string[] = [];
+	let next = model ? config.fallbacks[model] : undefined;
+	while (next && chain.length < 3 && next !== model && !chain.includes(next)) {
+		chain.push(next);
+		next = config.fallbacks[next];
+	}
+	return chain;
 }
 
 /** user role config > orchestrator's per-task choice > agent file > user defaults > inherit. */
@@ -79,17 +92,19 @@ export function resolveModel(
 	const thinking =
 		role.thinking ?? (isThinkingLevel(override.thinking) ? override.thinking : undefined) ?? def.thinking ?? config.defaults.thinking ?? ctx.thinkingLevel;
 	let note: string | undefined;
-	if (model) {
-		const slash = model.indexOf("/");
-		const found = slash > 0 ? ctx.modelRegistry.find(model.slice(0, slash), model.slice(slash + 1)) : undefined;
-		const available = found && ctx.modelRegistry.getAvailable().some((m) => m.provider === found.provider && m.id === found.id);
-		if (!available) {
-			note = `model "${model}" is not available; used the parent's model instead`;
-			model = undefined;
-		}
+	const isAvailable = (m: string) => {
+		const slash = m.indexOf("/");
+		const found = slash > 0 ? ctx.modelRegistry.find(m.slice(0, slash), m.slice(slash + 1)) : undefined;
+		return !!found && ctx.modelRegistry.getAvailable().some((a) => a.provider === found.provider && a.id === found.id);
+	};
+	const chain = fallbackChain(config, model).filter(isAvailable);
+	if (model && !isAvailable(model)) {
+		const wanted = model;
+		model = chain.shift();
+		note = model ? `model "${wanted}" is not available; used its fallback ${model}` : `model "${wanted}" is not available; used the parent's model instead`;
 	}
 	model ??= ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined;
-	return { model, thinking, note };
+	return { model, thinking, note, fallbacks: chain.filter((m) => m !== model) };
 }
 
 // ── child system prompt ──────────────────────────────────────────────────────
@@ -181,6 +196,21 @@ export interface BatchDetails {
 
 const batches = new Map<string, Batch>();
 let batchCounter = 0;
+
+/**
+ * Writers of every batch, with their lifetime: a new batch must not overlap the owned paths of
+ * one still running, and the stray-change check attributes files to any writer whose
+ * lifetime overlapped the batch (another batch may legitimately have changed them).
+ */
+interface WriterRecord {
+	batch: string;
+	label: string;
+	cwd: string;
+	owns?: string[];
+	from: number;
+	to?: number;
+}
+const writerLog: WriterRecord[] = [];
 
 export function openBatches(): { id: string; running: number; waiting: number }[] {
 	return [...batches.values()].map((b) => ({
@@ -350,6 +380,8 @@ async function finalText(pi: ExtensionAPI, batch: Batch): Promise<{ text: string
 	}
 
 	let ownership: string | undefined;
+	const now = Date.now();
+	const concurrent = writerLog.filter((w) => w.batch !== batch.id && w.from <= now && (w.to ?? now) >= batch.startedAt);
 	if (batch.snapshot && batch.snapshotCwds) {
 		const after = await gitSnapshots(pi, batch.snapshotCwds);
 		if (after) {
@@ -361,6 +393,9 @@ async function finalText(pi: ExtensionAPI, batch: Batch): Promise<{ text: string
 					const rel = relativeInside(t.cwd, abs);
 					if (rel === undefined) return false;
 					return t.owns ? matchesAny(rel, t.owns) : true; // no owns = unrestricted single writer
+				}) || concurrent.some((w) => {
+					const rel = relativeInside(w.cwd, abs);
+					return rel !== undefined && (w.owns ? matchesAny(rel, w.owns) : true);
 				});
 				if (!owned) outside.push(relativeInside(batch.cwd, abs) ?? abs);
 			}
@@ -370,8 +405,20 @@ async function finalText(pi: ExtensionAPI, batch: Batch): Promise<{ text: string
 		}
 	}
 	const total = batchUsage(batch);
+	const failedTasks = batch.tasks.filter((t) => t.child.status !== "completed");
+	const failures = failedTasks.length
+		? `⚠ ${failedTasks.length} of ${batch.tasks.length} failed: ${failedTasks.map((t) => `${t.label} (${oneLine(t.child.error ?? t.child.status, 160)})`).join("; ")}. Retry them with a better brief, or another model if the error comes from the provider (credits, quota, auth: see orchestra.json "fallbacks").`
+		: "";
+	if (failures && batch.outputsDir) {
+		try {
+			fs.appendFileSync(path.join(path.dirname(batch.outputsDir), "log.md"), `- ${new Date().toLocaleString("sv-SE").slice(0, 16)} batch ${batch.id}: ${oneLine(failures, 600)}\n`, "utf8");
+		} catch {
+			/* best effort */
+		}
+	}
 	const text = [
 		`Batch ${batch.id} finished: ${done}/${batch.tasks.length} completed in ${formatDuration(Date.now() - batch.startedAt)}${total.cost ? `, $${total.cost.toFixed(3)}` : ""}.`,
+		failures,
 		ownership ?? "",
 		"",
 		sections.join("\n\n---\n\n"),
@@ -415,6 +462,7 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 		if (outcome === "aborted") {
 			for (const t of batch.tasks) t.child.abort("parent tool call was aborted");
 			batches.delete(batch.id);
+			for (const w of writerLog) if (w.batch === batch.id) w.to ??= Date.now();
 			const views = batch.tasks.map((t) => view(t, false));
 			return {
 				content: [{ type: "text" as const, text: `Batch ${batch.id} aborted. All of its subagents were stopped.\n${statusLine(batch)}` }],
@@ -432,6 +480,7 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 		}
 		batches.delete(batch.id);
 		const final = await finalText(pi, batch);
+		for (const w of writerLog) if (w.batch === batch.id) w.to ??= Date.now();
 		const failed = batch.tasks.every((t) => t.child.status !== "completed");
 		return {
 			content: [{ type: "text" as const, text: final.text }],
@@ -529,6 +578,27 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 					return fail(`Overlapping ownership - these tasks could edit the same files:\n- ${conflicts.join("\n- ")}\nMake the owned paths disjoint, or put the tasks into consecutive waves.`);
 				}
 			}
+			// ... and against the writers of batches that are still running (e.g. one paused on a question).
+			const busy = writerLog.filter((w) => w.to === undefined && batches.get(w.batch)?.tasks.some((t) => t.label === w.label && !t.child.finished));
+			if (busy.length && writers.length) {
+				const all = [...busy.map((w) => w.cwd), ...writers.map(cwdOf)];
+				const base = commonAncestor(all);
+				const projectFiles = await listProjectFiles(pi, base);
+				const conflicts = busy.flatMap((w) =>
+					writers.flatMap((t) =>
+						findOverlaps(
+							[
+								{ label: `${w.label} (running in ${w.batch})`, owns: rebasePatterns(base, w.cwd, w.owns ?? ["**"]) },
+								{ label: t.label, owns: rebasePatterns(base, cwdOf(t), ownsOf(t) ?? ["**"]) },
+							],
+							projectFiles,
+						),
+					),
+				);
+				if (conflicts.length) {
+					return fail(`Overlapping ownership with a batch that is still running:\n- ${conflicts.join("\n- ")}\nWait for it (subagent_continue), or give this task paths the running one does not own.`);
+				}
+			}
 			if (identity.owns) {
 				const outside = labelled.filter((t) =>
 					rebasePatterns(ctx.cwd, cwdOf(t), ownsOf(t) ?? []).some(
@@ -590,7 +660,9 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 					questionTimeoutMs: config.questionTimeoutMinutes[mode] * 60_000,
 					taskTimeoutMs: config.taskTimeoutMinutes * 60_000,
 					extraArgs: childExtensionArgs(pi),
+					fallbackModels: resolved.fallbacks,
 				});
+				if (canWrite(t.def) && !(owns && owns.length === 0)) writerLog.push({ batch: id, label: t.label, cwd: cwdOf(t), owns, from: Date.now() });
 				batch.tasks.push({ index, label: t.label, def: t.def, cwd: cwdOf(t), owns, child, note: resolved.note });
 			}
 			batches.set(id, batch);

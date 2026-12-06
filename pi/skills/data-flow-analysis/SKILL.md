@@ -53,7 +53,7 @@ For each hop record (see the hop table in the report template):
 
 ## 4. Use subagents for breadth
 
-Large or cross-module flows: split by path or by module boundary and run `data-flow-tracer`s in parallel (one `subagent` call, read-only: `owns: []`, or each owning a scratch file). Brief each with the subject, the start and end points of its segment, and the hop-table format. Then merge: check that segment ends meet, resolve conflicts by reading the code yourself, and fill gaps with a second pass.
+Large or cross-module flows: split by path or by module boundary and run `data-flow-tracer`s in parallel (one `subagent` call), each owning the hop-table file its brief names (`owns: ["<dir>/segment-<n>.md"]`; read-only otherwise). Brief each with the subject, the start and end points of its segment, and the hop-table format. Then merge: check that segment ends meet, resolve conflicts by reading the code yourself, and fill gaps with a second pass.
 
 ## 5. Draw (read [references/diagrams.md](references/diagrams.md) first)
 

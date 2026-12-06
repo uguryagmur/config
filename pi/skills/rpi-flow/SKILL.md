@@ -38,10 +38,12 @@ flowchart TD
     F -->|"update needed (gap, unproven 'safe to move')"| B
     F -->|"pick best idea, with reasoning"| G{idea check}
     G -->|idea update needed| F
+    G -.->|"new direction (gate)"| B
     G -->|"gate: research (human reads impact map + decision)"| ST1["stale-research check"]
     ST1 --> H["plan: change pattern, phase 0 pins untested behavior"]
     H --> I{"plan review: every caller handled, every requirement traced?"}
     I -->|update needed| H
+    I -.->|"research proved wrong"| B
     I -->|"gate: plan (phases leaves-first)"| ST2["stale-research check"]
     ST2 --> J[implement phase k]
     J --> K[implementer WP 1] & L[implementer WP 2] & M[implementer WP n]
@@ -78,14 +80,17 @@ If `rpi_status` is not available, no run is active: tell the user to start one w
 <artifacts>/rpi/<run-id>/
   task.md            the task (read first)            state.json / log.md     managed by the rpi tools
   decisions.md       rpi_record + human feedback       handoff.md              your notes at the last compaction
-  discovery/                frame, dossier, ideas, shortlist, prereg-<id>.md + prereg.lock, experiments/<id>/,
-                            results-/audit-/redteam-<id>.md, decision.md, graveyard.md (size discovery)
+  discovery/                frame, dossier-<n>-<topic>.md, dossier, ideas/<role>-<lens>.md, ideas,
+                            shortlist, screen-a.md / screen-b.md, prereg-<id>.md + prereg.lock,
+                            experiments/<id>/, results-/audit-/redteam-<id>.md,
+                            discovery/decision.md (go / no-go), graveyard.md   (size discovery)
   research/01-baseline.md   code map, commands, current test result
   research/repo-map.md      ranked definitions (large/brownfield), the scouts' starting map
   research/02-impact.md     references, public API, dependency depth
   research/03-probe-<idea>.md   Mikado graph: what really breaks, leaves first
   research/00-questions.md, area-<n>-<slug>.md, idea-<n>-<slug>.md
-  decision.md        chosen idea + why                 plan.md, progress.md, summary.md
+  decision.md        chosen idea of the research (the discovery run's is discovery/decision.md)
+  plan.md, progress.md, summary.md
   agents-md-proposal.md     verified commands, constraints, pitfalls for the project's AGENTS.md
   reviews/           every review document             agents/   full subagent reports
 ```
@@ -103,7 +108,7 @@ The user can switch modes any time (`/rpi mode auto|human`, or at a gate). Check
 
 ## Size and budgets
 
-In the baseline stage, `rpi_config set_size` (small | medium | large | brownfield, with a reason) sets these starting budgets and decides which research artifacts are required. Adjust single budgets with `rpi_config set_budget` (with a reason):
+In the baseline stage, `rpi_config set_size` (small | medium | large | brownfield | discovery, with a reason) sets these starting budgets and decides which research artifacts are required. Adjust single budgets with `rpi_config set_budget` (with a reason):
 
 | Task size | discovery (extra rounds) | research_review | idea_check | plan_review | implement_review (per phase) | final_review |
 |---|---|---|---|---|---|---|
@@ -117,16 +122,16 @@ Update the size or a budget when evidence changes (e.g. research reveals hidden 
 
 ## Discovery (the idea is unknown)
 
-Size `discovery` adds two stages after the baseline: **discover** (gather a sourced dossier, cheap breadth from several lenses and two model families, a Fable depth round, two screeners, a shortlist) and **experiment** (preregister and lock each test, run them in parallel, audit every pass, red-team ≤ 3 finalists, decide go / no-go at the `discovery` gate). Go continues into research → plan → implement to build the chosen idea; no-go either runs another round (budget `discovery`) from `graveyard.md` or ends the run. Money goes where it buys the most: Fable and Opus only read short documents and write short ones; DeepSeek reads, fetches and runs; Gemini cross-checks. The details and the reasons are in `skills/idea-discovery`.
+Size `discovery` adds two stages after the baseline: **discover** (gather a sourced dossier, cheap breadth from several lenses and two model families, a Fable depth round, two screeners, a shortlist) and **experiment** (preregister and lock each test, run them in parallel, audit every pass, red-team ≤ 3 finalists, decide go / no-go at the `discovery` gate). Go continues into research → plan → implement to build the chosen idea; no-go either runs another round (budget `discovery`, needs `discovery/graveyard.md`: the killed ideas and why) or ends the run. Money goes where it buys the most: Fable and Opus only read short documents and write short ones; DeepSeek reads, fetches and runs; Gemini cross-checks. The details and the reasons are in [../idea-discovery/SKILL.md](../idea-discovery/SKILL.md).
 
 ## Brownfield (large existing codebases, libraries)
 
 What goes wrong in big codebases is almost never the code a worker writes; it is a wrong belief in the research ("this class can move", "nobody else calls this") or a plan step too big to review. So:
 
 - **Research depth beats research breadth.** The baseline (build, tests and their current state), the impact map (every reference, public API, dependency depth) and prior art are not optional for medium and larger tasks - the tools enforce the baseline and, for large/brownfield, the impact map. Facts are gathered once per area, then the ideas are assessed against them.
-- **Research goes stale.** The stale-research check runs on `rpi_status`, on `/rpi resume` and when entering `plan` / `implement`: commits that are not this run's own and changed files the research cites. Re-check those claims before relying on them.
+- **Research goes stale.** The stale-research check runs on `rpi_status`, on `/rpi resume`, when entering `plan` and when implementation starts after the plan review (not on every entry into `implement`): commits that are not this run's own and changed files the research cites. Re-check those claims before relying on them.
 - **Human gates are where the leverage is.** Prefer human mode for at least the research and plan gates; a person who knows the codebase reading `decision.md` and the impact map is worth more than another review loop. Auto mode is best after the plan is approved (switch with `/rpi mode auto` at the plan gate).
-- **Small, reviewable phases.** A phase is a diff a human can review in one sitting, unless it is mechanical: then it is a large-scale change (`skills/large-scale-change`: codemod, expand, sharded migrate in parallel, contract), reviewed as a script plus its output.
+- **Small, reviewable phases.** A phase is a diff a human can review in one sitting, unless it is mechanical: then it is a large-scale change ([../large-scale-change/SKILL.md](../large-scale-change/SKILL.md): codemod, expand, sharded migrate in parallel, contract), reviewed as a script plus its output.
 - **Compatibility is a requirement**, even if the task does not say so: keep public APIs, formats and behavior unless the task asks to break them; prefer add → migrate → deprecate → remove across phases.
 - **Throwing research away is normal.** If the research gate shows a wrong mental model, restart research with sharper questions instead of patching it.
 
