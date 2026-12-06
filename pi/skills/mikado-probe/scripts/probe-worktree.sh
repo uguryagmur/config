@@ -14,6 +14,9 @@ usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [[ $# -ge 1 ]] || usage
 cmd=$1 name=${2:-}
 
+# names end up in a path and in git's worktree list: keep them boring
+need_name() { [[ -n $name && $name =~ ^[A-Za-z0-9._-]+$ ]] || { echo "name: letters, digits, . _ -" >&2; exit 2; }; }
+
 top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "not inside a git repository" >&2; exit 1; }
 repo=$(basename -- "$top")
 base=${TMPDIR:-/tmp}
@@ -21,19 +24,22 @@ path_for() { printf '%s/mikado-%s-%s' "$base" "$repo" "$1"; }
 
 case $cmd in
     create)
-        [[ -n $name && $name =~ ^[A-Za-z0-9._-]+$ ]] || { echo "name: letters, digits, . _ -" >&2; exit 2; }
+        need_name
         dir=$(path_for "$name")
         [[ -e $dir ]] && { echo "$dir already exists (remove it first)" >&2; exit 1; }
+        git -C "$top" worktree prune # drop bookkeeping of worktrees deleted by hand, or add refuses
         git -C "$top" worktree add --quiet --detach "$dir" HEAD
         echo "$dir"
         ;;
     reset)
+        need_name
         dir=$(path_for "$name")
         git -C "$dir" reset --quiet --hard HEAD
         git -C "$dir" clean --quiet -fdx
         echo "reset $dir"
         ;;
     remove)
+        need_name
         dir=$(path_for "$name")
         if [[ -d $dir ]]; then git -C "$top" worktree remove --force "$dir"; fi
         git -C "$top" worktree prune

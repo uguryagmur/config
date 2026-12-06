@@ -19,6 +19,10 @@ cp -r "$pkg/extensions" "$pkg/skills" "$pkg/agents" "$pkg/package.json" "$rt/pkg
 ln -s "$modules/@earendil-works" "$rt/node_modules/@earendil-works"
 ln -s "$modules/typebox" "$rt/node_modules/typebox"
 
+# Run with the orchestra's environment cleared: inside a pi subagent it exports PI_ORCHESTRA_*
+# (depth, role, path, mode, owns, delegate, ...) and the extension under test would pick them up.
+for v in $(compgen -v PI_ORCHESTRA_ || true); do unset "$v"; done
+
 status=0
 for t in "$here"/*.test.mts; do
     echo "== ${t##*/} (pi $version)"

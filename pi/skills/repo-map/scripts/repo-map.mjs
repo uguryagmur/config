@@ -3,7 +3,8 @@
 //
 //   node repo-map.mjs [--max-lines 300] [--per-file 8] [--json] [path ...]
 //
-// Lists tracked files (git ls-files; optional path filters), finds definitions with
+// Lists tracked files (git ls-files from the repository root, whatever directory you are in;
+// optional path filters relative to the current directory), finds definitions with
 // per-language patterns (functions, types, classes, traits, macros, constants), ranks every
 // symbol by how many OTHER files mention its name, ranks files by their symbols, and prints
 // the most important definitions with their line numbers - within a line budget, so it fits
@@ -13,15 +14,20 @@ import fs from "node:fs";
 import path from "node:path";
 
 const args = process.argv.slice(2);
-const opt = (name, dflt) => {
+// a bad value must fail loudly: NaN silently produces nothing
+const intOpt = (name, dflt) => {
 	const i = args.indexOf(`--${name}`);
 	if (i < 0) return dflt;
-	const v = args[i + 1];
+	const raw = args[i + 1];
+	if (raw === undefined || !/^\d+$/.test(raw) || Number(raw) < 1) {
+		console.error(`repo-map: --${name} needs a positive integer (got ${raw === undefined ? "nothing" : JSON.stringify(raw)})`);
+		process.exit(2);
+	}
 	args.splice(i, 2);
-	return v;
+	return Number(raw);
 };
-const maxLines = Number(opt("max-lines", 300));
-const perFile = Number(opt("per-file", 8));
+const maxLines = intOpt("max-lines", 300);
+const perFile = intOpt("per-file", 8);
 const asJson = args.includes("--json");
 const filters = args.filter((a) => !a.startsWith("--"));
 
@@ -49,10 +55,28 @@ const LANG = {
 const STOP = new Set(["main", "new", "init", "test", "tests", "self", "get", "set", "run", "default", "from", "into", "clone", "drop", "fmt", "next", "len", "data", "value", "type", "name", "index", "start", "end", "update", "setup", "build", "parse", "call", "apply", "string", "error", "result", "options", "config"]);
 
 let files;
+// Map the whole repository: git ls-files runs at the top level, so the result does not depend
+// on the directory the user happened to be in. Path filters are relative to that directory.
+let top;
 try {
-	files = execFileSync("git", ["ls-files", "-z", "--", ...filters], { encoding: "utf8", maxBuffer: 256 << 20 }).split("\0").filter(Boolean);
+	top = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+	if (!top) throw new Error("empty toplevel");
 } catch {
 	console.error("repo-map: not inside a git repository");
+	process.exit(2);
+}
+const scope = filters.map((f) => {
+	const rel = path.relative(top, path.resolve(process.cwd(), f)) || ".";
+	if (rel.startsWith("..")) {
+		console.error(`repo-map: ${f} is outside the repository (${top})`);
+		process.exit(2);
+	}
+	return rel;
+});
+try {
+	files = execFileSync("git", ["ls-files", "-z", "--", ...scope], { cwd: top, encoding: "utf8", maxBuffer: 256 << 20 }).split("\0").filter(Boolean);
+} catch {
+	console.error("repo-map: git ls-files failed");
 	process.exit(2);
 }
 
@@ -62,9 +86,10 @@ for (const f of files) {
 	const lang = LANG[path.extname(f).slice(1).toLowerCase()] ?? (path.basename(f).match(/^(bashrc|\.bashrc|profile)$/) ? "shell" : undefined);
 	let content;
 	try {
-		const st = fs.statSync(f);
+		const full = path.join(top, f);
+		const st = fs.statSync(full);
 		if (!st.isFile() || st.size > 1_000_000) continue;
-		content = fs.readFileSync(f, "utf8");
+		content = fs.readFileSync(full, "utf8");
 	} catch {
 		continue;
 	}
@@ -121,6 +146,7 @@ if (asJson) {
 
 const out = [
 	`# Repo map (${files.length} files, ${defs.length} definitions; ranked by how many other files use them)`,
+	...(scope.length ? [`Scope: ${scope.join(" ")} (relative to the repository root ${top})`] : []),
 	"",
 	"Format: `file` - `line: definition  [used by N other files]`. Heuristic, for orientation: verify in the code.",
 	"",

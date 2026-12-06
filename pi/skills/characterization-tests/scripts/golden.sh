@@ -2,7 +2,7 @@
 # golden.sh - characterization tests for anything you can run from a shell.
 #
 #   golden.sh record <name> -- <command...>   run it, store stdout/stderr/exit code as approved
-#   golden.sh check  <name> -- <command...>   run it again, fail with a diff if anything changed
+#   golden.sh check  <name>                   run the recorded command again, fail with a diff
 #   golden.sh check-all                       re-run every recorded case (uses the stored command)
 #   golden.sh list                            recorded cases
 #
@@ -33,13 +33,18 @@ run_case() { # <cwd> <command...> -> normalized combined record on stdout
     rm -f "$out" "$err"
 }
 
-check_one() { # <name> -> 0 same, 1 changed
+check_one() { # <name> -> 0 same, 1 changed, 2 malformed case file
     local name=$1
     local cmdfile="$dir/$name.cmd" golden="$dir/$name.golden"
     [[ -f $cmdfile && -f $golden ]] || { echo "no recorded case '$name'" >&2; return 2; }
     local cwd cmd
     scrub=
-    { IFS= read -r cwd; IFS= read -r cmd; IFS= read -r scrub || true; } <"$cmdfile"
+    { IFS= read -r cwd || true; IFS= read -r cmd || true; IFS= read -r scrub || true; } <"$cmdfile"
+    # a .cmd holds the directory on line 1 and the shell-quoted command on line 2
+    [[ -n ${cwd:-} && -n ${cmd:-} ]] || {
+        echo "golden: malformed $cmdfile - line 1 must be the directory and line 2 the command (re-record with: golden.sh record $name -- ...)" >&2
+        exit 2
+    }
     local actual
     actual=$(mktemp)
     eval "run_case \"\$cwd\" $cmd" >"$actual"
@@ -63,15 +68,18 @@ case $action in
         echo "recorded $dir/$name.golden"
         ;;
     check)
-        [[ $# -ge 1 ]] || usage
+        [[ $# -eq 1 ]] || usage
         check_one "$1"
         ;;
     check-all)
-        status=0
+        [[ -d $dir ]] || { echo "golden: no golden directory $dir (record a case first: golden.sh record <name> -- <command...>)" >&2; exit 2; }
+        status=0 cases=0
         while IFS= read -r f; do
             name=${f#"$dir/"}; name=${name%.cmd}
+            cases=$((cases + 1))
             check_one "$name" || status=1
         done < <(find "$dir" -name '*.cmd' | sort)
+        ((cases > 0)) || { echo "golden: no recorded cases in $dir (record one first: golden.sh record <name> -- <command...>)" >&2; exit 2; }
         exit $status
         ;;
     list)

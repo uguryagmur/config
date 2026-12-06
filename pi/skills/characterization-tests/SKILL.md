@@ -60,7 +60,7 @@ and a short list of what is pinned (and what is not).
    | Go | golden files with an `-update` flag | `go test ./... -update` |
    | anything with a command line | `scripts/golden.sh` | `golden.sh record` |
 
-   `scripts/golden.sh record <name> -- <command...>` stores stdout, stderr and the exit code in `tests/golden/<name>.golden`; `golden.sh check <name> -- <command...>` fails with a diff when they change; `golden.sh check-all` re-runs every recorded case.
+   `scripts/golden.sh record <name> -- <command...>` stores stdout, stderr and the exit code in `tests/golden/<name>.golden`; `golden.sh check <name>` re-runs the stored command and fails with a diff when the output changed; `golden.sh check-all` re-runs every recorded case.
 4. **Determinism.** Run the suite twice on the unchanged code. Anything that differs (time, random, hash order, absolute paths, ids) gets normalized: fixed seeds, scrubbed fields, sorted output. Flaky characterization tests are worse than none.
 5. **Commit** them as their own change, before the real change - in a plan, as phase 0.
 6. **Change, then compare.** Any diff is reviewed: intended (update the recorded output and say why in the commit or progress notes) or a regression (fix the code).

@@ -6,6 +6,8 @@
 # Each iteration runs `pi -p` with a fresh context on the prompt file (re-read
 # every time, so you can tune it while it runs). Stops on the completion marker,
 # after 3 failed iterations in a row, at MAX, or when $(dirname LOGDIR)/STOP exists.
+# Exit status: 0 stopped by the marker or STOP, 1 stopped after 3 failed iterations,
+# 3 MAX reached without the marker (the work is not done).
 set -uo pipefail
 
 max=25
@@ -16,7 +18,7 @@ marker="<promise>COMPLETE</promise>"
 logdir="thoughts/ralph/$(date +%Y%m%d-%H%M)"
 max_failures=3
 
-usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 while getopts "n:p:m:t:k:d:h" opt; do
     case $opt in
         n) max=$OPTARG ;;
@@ -32,6 +34,7 @@ done
 
 command -v pi >/dev/null || { echo "pi not found in PATH" >&2; exit 1; }
 [[ -f $prompt ]] || { echo "prompt file not found: $prompt" >&2; exit 1; }
+[[ $max =~ ^[1-9][0-9]*$ ]] || { echo "ralph: -n needs a positive number of iterations (got '$max')" >&2; usage 2; }
 mkdir -p "$logdir"
 stopfile="$(dirname "$logdir")/STOP"
 sessions="$HOME/.pi/agent/orchestra/sessions/ralph-$(basename "$logdir")"
@@ -45,7 +48,9 @@ export PI_ORCHESTRA_MODE=auto
 export PI_ORCHESTRA_AUTO_ANSWER="Nobody can answer: this is an unattended ralph loop. Decide yourself (prefer the option that matches the specs and is easy to reverse), write the decision and why into the plan file, and continue."
 
 echo "ralph: prompt=$prompt max=$max logs=$logdir   (stop: touch $stopfile)"
-failures=0
+# one section per run, so log.md stays readable when the loop is restarted
+printf '\n## run %s\n' "$(date '+%F %T')" >>"$logdir/log.md"
+failures=0 exit_code=0
 for ((i = 1; i <= max; i++)); do
     if [[ -f $stopfile ]]; then
         rm -f "$stopfile"
@@ -81,11 +86,17 @@ $marker"
         ((failures++))
         echo "iteration failed (exit $status), $failures in a row"
         if ((failures >= max_failures)); then
-            echo "$failures failed iterations in a row - stopping."
+            echo "$failures failed iterations in a row - stopping (the work is not finished)."
+            exit_code=1
             break
         fi
     else
         failures=0
     fi
+    if ((i == max)); then
+        echo "iteration limit ($max) reached without the completion marker - the work is not finished."
+        exit_code=3
+    fi
 done
 echo "logs: $logdir"
+exit "$exit_code"

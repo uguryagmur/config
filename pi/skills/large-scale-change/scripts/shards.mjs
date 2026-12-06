@@ -17,8 +17,19 @@ const opt = (name, dflt) => {
 	const i = args.indexOf(`--${name}`);
 	return i >= 0 ? args[i + 1] : dflt;
 };
-const maxFiles = Number(opt("max-files", 40));
-const depth = Number(opt("depth", 2));
+// a bad option value must fail loudly: --max-files 0 never terminates, NaN makes no shards
+const intOpt = (name, dflt, min) => {
+	const i = args.indexOf(`--${name}`);
+	if (i < 0) return dflt;
+	const raw = args[i + 1];
+	if (raw === undefined || !/^\d+$/.test(raw) || Number(raw) < min) {
+		console.error(`shards: --${name} needs an integer >= ${min} (got ${raw === undefined ? "nothing" : JSON.stringify(raw)})`);
+		process.exit(2);
+	}
+	return Number(raw);
+};
+const maxFiles = intOpt("max-files", 40, 1);
+const depth = intOpt("depth", 2, 0);
 const asJson = args.includes("--json");
 
 const files = fs
@@ -34,17 +45,36 @@ if (!files.length) {
 
 // --- CODEOWNERS -------------------------------------------------------------------------
 function loadCodeowners() {
-	const candidates = [opt("codeowners"), ".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"].filter(Boolean);
+	const given = opt("codeowners");
+	if (given && !fs.existsSync(given)) {
+		console.error(`shards: --codeowners file not found: ${given}`);
+		process.exit(2);
+	}
+	const candidates = [given, ".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"].filter(Boolean);
 	const file = candidates.find((f) => fs.existsSync(f));
 	if (!file) return undefined;
 	const rules = [];
 	for (const line of fs.readFileSync(file, "utf8").split("\n")) {
-		const t = line.trim();
+		const t = line.replace(/\s+#.*$/, "").trim(); // strip inline comments
 		if (!t || t.startsWith("#")) continue;
 		const [pattern, ...owners] = t.split(/\s+/);
 		rules.push({ re: globToRe(pattern), owners: owners.join(" ") || "(no owner)" });
 	}
 	return { file, rules };
+}
+// [abc] / [a-z] / [!abc]: a regex class means the same thing, so only escape what a class
+// would interpret differently (backslash, a closing bracket, a leading ^).
+function classToRe(body) {
+	if (body.startsWith("!")) body = `^${body.slice(1)}`;
+	let out = "";
+	for (let i = 0; i < body.length; i++) {
+		const c = body[i];
+		if (c === "\\") out += "\\\\";
+		else if (c === "]") out += "\\]";
+		else if (c === "^" && i === 0) out += "\\^";
+		else out += c;
+	}
+	return `[${out}]`;
 }
 function globToRe(pattern) {
 	let p = pattern;
@@ -59,7 +89,14 @@ function globToRe(pattern) {
 			i++;
 		} else if (c === "*") re += "[^/]*";
 		else if (c === "?") re += "[^/]";
-		else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+		else if (c === "[") {
+			const end = p.indexOf("]", i + 1);
+			if (end < 0) re += "\\["; // unterminated: a literal bracket
+			else {
+				re += classToRe(p.slice(i + 1, end));
+				i = end;
+			}
+		} else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
 	}
 	// a pattern without a slash matches at any depth; a directory name matches everything below it
 	const prefix = anchored || p.includes("/") ? "^" : "(^|.*/)";
@@ -73,7 +110,7 @@ const ownerOf = (f) => {
 };
 const dirOf = (f) => {
 	const parts = path.posix.dirname(f).split("/");
-	return parts[0] === "." ? "." : parts.slice(0, depth).join("/");
+	return parts[0] === "." ? "." : parts.slice(0, depth).join("/") || "."; // depth 0: no grouping
 };
 
 // --- group, split, merge ----------------------------------------------------------------------

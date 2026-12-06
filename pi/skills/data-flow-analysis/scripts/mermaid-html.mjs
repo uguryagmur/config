@@ -19,6 +19,8 @@ const output = args.filter((a) => !a.startsWith("--"))[1] ?? input.replace(/\.(m
 const markdown = fs.readFileSync(input, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "");
 const title = (markdown.match(/^#\s+(.+)$/m)?.[1] ?? path.basename(input)).replace(/</g, "&lt;");
 
+// The markdown goes into the page as a JS string. Escape every '</' (as '<\/', a valid JS
+// escape) so a report cannot close the script tag it is embedded in.
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
@@ -41,7 +43,7 @@ const html = `<!doctype html>
 <script type="module">
 import { marked } from "https://cdn.jsdelivr.net/npm/marked@15/lib/marked.esm.js";
 import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-const source = ${JSON.stringify(markdown)};
+const source = ${JSON.stringify(markdown).replace(/<\//g, "<\\/")};
 const content = document.getElementById("content");
 content.innerHTML = marked.parse(source);
 for (const code of content.querySelectorAll("pre > code.language-mermaid")) {

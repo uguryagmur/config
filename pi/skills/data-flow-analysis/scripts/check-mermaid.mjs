@@ -5,16 +5,31 @@
 //
 // Each diagram is rendered with the same renderer pi uses in the terminal
 // (lovely-mermaid, bundled with pi), and checked against common mermaid.js
-// pitfalls. Exit code 1 when a diagram does not render cleanly.
+// pitfalls. Exit codes: 0 clean, 1 a diagram does not render cleanly, 2 usage,
+// 3 linted but not rendered because the renderer was not found.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const args = process.argv.slice(2);
-const file = args.find((a) => !a.startsWith("--"));
-const show = args.includes("--show");
-const width = Number(args[args.indexOf("--width") + 1]) || 120;
+// --width N takes a value, so it must not be mistaken for the file argument
+const files = [];
+let show = false;
+let width = 120;
+for (let i = 0; i < args.length; i++) {
+	const a = args[i];
+	if (a === "--show") show = true;
+	else if (a === "--width" || a.startsWith("--width=")) {
+		const v = a === "--width" ? args[++i] : a.slice("--width=".length);
+		if (!/^[1-9][0-9]*$/.test(v ?? "")) {
+			console.error("check-mermaid: --width needs a positive integer");
+			process.exit(2);
+		}
+		width = Number(v);
+	} else if (!a.startsWith("--")) files.push(a);
+}
+const file = files[0];
 if (!file) {
 	console.error("usage: check-mermaid.mjs <file.md|file.mmd> [--show] [--width N]");
 	process.exit(2);
@@ -97,7 +112,7 @@ if (!blocks.length) {
 	process.exit(0);
 }
 const lm = await loadRenderer();
-if (!lm) console.log("note: pi's renderer (lovely-mermaid) not found; only lint checks run");
+if (!lm) console.error("check-mermaid: warning: pi's renderer (lovely-mermaid) not found - only the lint checks ran (set PI_MANAGED_INSTALL_ROOT or install pi; exit code 3)");
 
 let bad = 0;
 for (const [i, block] of blocks.entries()) {
@@ -118,4 +133,5 @@ for (const [i, block] of blocks.entries()) {
 	if (problems.length) bad++;
 }
 console.log(bad ? `${bad}/${blocks.length} diagram(s) need fixes` : `all ${blocks.length} diagram(s) OK`);
-process.exit(bad ? 1 : 0);
+// 3 = linted but not rendered (no renderer), so a caller can tell that from a clean run
+process.exit(bad ? 1 : lm ? 0 : 3);
