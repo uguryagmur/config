@@ -19,10 +19,10 @@
     "strategist":             {"model": "anthropic/claude-fable-5-2", "thinking": "xhigh"},
     "gatherer":               {"model": "deepseek/deepseek-flash", "thinking": "high"},
     "ideator-deepseek":       {"model": "deepseek/deepseek-flash", "thinking": "high"},
-    "ideator-gemini":         {"model": "google/gemini-4-neon", "thinking": "high"},
+    "ideator-gemini":         {"model": "anthropic/claude-sonnet-5-5", "thinking": "high"},
     "screener":               {"model": "deepseek/deepseek-flash", "thinking": "high"},
     "experimenter":           {"model": "deepseek/deepseek-flash", "thinking": "high"},
-    "experiment-auditor":     {"model": "google/gemini-4-neon", "thinking": "high"},
+    "experiment-auditor":     {"model": "anthropic/claude-sonnet-5-5", "thinking": "high"},
     "red-team":               {"model": "anthropic/claude-opus-5-5", "thinking": "high"},
     "rpi-researcher":         {"model": "deepseek/deepseek-flash", "thinking": "high"},
     "rpi-research-reviewer":  {"model": "anthropic/claude-sonnet-5-5", "thinking": "high"},
@@ -30,6 +30,13 @@
     "rpi-plan-reviewer":      {"model": "anthropic/claude-sonnet-5-5", "thinking": "high"},
     "rpi-implementer":        {"model": "deepseek/deepseek-flash", "thinking": "high"},
     "rpi-implement-reviewer": {"model": "anthropic/claude-sonnet-5-5", "thinking": "high"}
+  },
+  "$paused": {
+    "why": "Gemini's monthly cap is used up. These roles run on the models above until it resets; to restore, copy them back into \"roles\" (or pick them with /orchestra) and delete this block. The orchestra extension ignores keys starting with $.",
+    "roles": {
+      "ideator-gemini": {"model": "google/gemini-4-neon", "thinking": "high"},
+      "experiment-auditor": {"model": "google/gemini-4-neon", "thinking": "high"}
+    }
   },
   "defaultMode": "human",
   "maxConcurrency": 4,
