@@ -242,6 +242,11 @@ A widget above the editor shows the stages, the current one and its review budge
 ```mermaid
 flowchart TD
     A(["/rpi task"]) --> BL["baseline: size, build + test today, repo map, constraints + compatibility boundaries"]
+    BL -->|"size discovery: frame (metric, test protocol, kill criteria)"| DS["discover: dossier, cheap ideas from many lenses, Fable depth, screen"]
+    DS --> EX{"experiment: locked preregistrations, parallel tests, audit, red team / gate: discovery"}
+    EX -->|"no-go, rounds left: graveyard"| DS
+    EX -->|"no-go"| P(done)
+    EX -->|"go: build the chosen idea"| B
     BL --> B[research]
     B --> AR["area researchers: facts per area (large codebases)"]
     AR --> IM["impact map: every reference, public API, dependency depth"]
@@ -274,7 +279,7 @@ The `rpi_*` tools only allow these edges. Each transition hands the orchestrator
 
 | | human | auto (overnight) |
 |---|---|---|
-| After research / plan / at the end | a review dialog: approve, revise with feedback, send back, switch to auto, stop | passes automatically after the orchestrator's self-review checklist |
+| After discovery (discovery tasks) / research / plan / at the end | a review dialog: approve, revise with feedback, send back, switch to auto, stop | passes automatically after the orchestrator's self-review checklist |
 | Questions nobody below can answer | asked to you | the orchestrator decides and records it in `decisions.md` |
 | The model stops early | it waits for you | it is nudged to continue (up to 3 times) |
 
@@ -284,14 +289,31 @@ Loops you ask for at a gate do not count against budgets.
 
 In the baseline stage the orchestrator sizes the task with `rpi_config set_size` (with a reason). The size sets the starting budgets (max review loops per gate) and decides what research must produce. The tools refuse to skip a required artifact:
 
-| Size | Required before moving on | Budgets: research review / idea check / plan review / implement review (per phase) / final |
+| Size | Required before moving on | Budgets: extra discovery rounds / research review / idea check / plan review / implement review (per phase) / final |
 |---|---|---|
-| small | nothing (baseline optional) | 1 / 0 / 1 / 1 / 1 |
-| medium | `01-baseline.md` (impact map recommended) | 2 / 1 / 2 / 2 / 1 |
-| large | `01-baseline.md`, `02-impact.md` | 3 / 1 / 3 / 3 / 2 |
-| brownfield | `01-baseline.md`, `02-impact.md` | 4 / 2 / 4 / 3 / 2 |
+| small | nothing (baseline optional) | 0 / 1 / 0 / 1 / 1 / 1 |
+| medium | `01-baseline.md` (impact map recommended) | 0 / 2 / 1 / 2 / 2 / 1 |
+| large | `01-baseline.md`, `02-impact.md` | 0 / 3 / 1 / 3 / 3 / 2 |
+| brownfield | `01-baseline.md`, `02-impact.md` | 0 / 4 / 2 / 4 / 3 / 2 |
+| discovery | `discovery/frame.md`; dossier, ideas, shortlist; locked preregistrations, audits, red team, `decision.md` (see below) | 1 / 2 / 1 / 2 / 2 / 1 |
 
 It can re-size or raise single budgets later, with a reason, never above `budgetCeiling` (6) and never below what is used. A refused loop forces a decision instead of an endless cycle.
+
+### Discovery (task size `discovery`)
+
+For tasks where the idea itself is the unknown ("find a betting strategy that beats the
+closing line", "find a faster algorithm for..."). The flow runs the
+[idea-discovery](../pi/skills/idea-discovery/SKILL.md) steps as two stages before the normal
+research → plan → implement, which then builds the chosen idea:
+
+| Stage | What happens | Who |
+|---|---|---|
+| baseline | `discovery/frame.md`: metric and baseline, test protocol (holdout, costs, sample size, variant budget), kill criteria, rubric, lenses | strategist (Fable) |
+| discover | dossier (sourced facts, data, prior art) → idea cards from 3-5 lenses → depth round → two screeners → shortlist | gatherers, ideators (DeepSeek, Gemini), strategist, screeners |
+| experiment | preregistrations locked (`rpi_config preregister`) → experiments in parallel → audits of every pass → red team of ≤ 3 finalists → `decision.md` → gate `discovery` | screeners, experimenters, experiment auditor (Gemini), red team (Opus), strategist |
+| then | **go** → research / plan / implement build the chosen idea; **no-go** with budget → another round from `graveyard.md`; **no-go** → done | |
+
+Rails: the frame needs `## Test protocol` and `## Kill criteria`; `discover` needs dossier, ideas and shortlist; leaving `experiment` needs every `results-<id>.md` to have a locked, **unchanged** preregistration (sha256 in state.json and `discovery/prereg.lock`) and a `Verdict:` line, every pass an `Audit:` line, and for go a chosen idea with a pass, a clean audit and a red team that is not `fatal`. Start one with `/rpi auto <task>` and say in the task that it is a discovery task (the orchestrator sizes it in the baseline stage).
 
 ### Intentional compaction
 
@@ -313,6 +335,7 @@ Research describes the code at one commit. On `rpi_status`, `/rpi resume` and wh
 |---|---|
 | `task.md` | the task |
 | `research/01-baseline.md` | code map, build/test commands and durations, current test result |
+| `discovery/` | discovery runs: `frame.md`, `dossier.md`, `ideas.md`, `shortlist.md`, `prereg-<id>.md` + `prereg.lock`, `experiments/<id>/`, `results-`, `audit-`, `redteam-<id>.md`, `decision.md`, `graveyard.md` |
 | `research/repo-map.md` | ranked definitions of a large repository (scouts start from it) |
 | `research/02-impact.md` | every reference of the touched symbols, public API, dependency depth |
 | `research/03-probe-<idea>.md` | Mikado probe: prerequisite graph, leaves to start with, surprises |
@@ -419,7 +442,7 @@ node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the br
 | `taskTimeoutMinutes` | 90 | kill a subagent after this (0 = never) |
 | `artifactsDir` | `thoughts` | where research/plans/runs go (per project) |
 | `persistSubagentSessions` | true | keep subagent session files |
-| `budgets` / `budgetCeiling` | 2,1,2,2,2 / 6 | starting review budgets / hard max |
+| `budgets` / `budgetCeiling` | discovery 1, research_review 2, idea_check 1, plan_review 2, implement_review 2, final_review 2 / 6 | starting loop budgets (until the task is sized) / hard max |
 | `autoNudges` | 3 | nudges for a stalled auto flow |
 | `contextCompactPercent` | 60 | orchestrator context % that triggers intentional compaction (0 = off) |
 | `contextCompactTokens` | 150000 | the same as an absolute size; whichever comes first (0 = off). Keeps 1M-token orchestrators cheap |

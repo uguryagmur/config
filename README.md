@@ -202,7 +202,7 @@ flowchart TD
 
 | Skill | In plain words | You get |
 |---|---|---|
-| `rpi-flow` | the orchestrated research → plan → implement pipeline with review loops and gates; start it with `/rpi` | `thoughts/rpi/<run>/` with every document, a branch with one commit per phase |
+| `rpi-flow` | the orchestrated research → plan → implement pipeline with review loops and gates; start it with `/rpi`. For tasks whose idea is unknown it first runs idea discovery (task size `discovery`: experiments, go / no-go) and then builds the winner | `thoughts/rpi/<run>/` with every document, a branch with one commit per phase |
 | `idea-discovery` | when the answer is not known yet (a strategy, an algorithm, a product idea): fix how success is measured and tested first, let cheap models produce many ideas and the strongest one extend them, lock each test's pass/kill rules before running it, test the best ideas, have another model family audit the code and Opus attack the survivors, then decide go / no-go. In `/rpi` it is task size `discovery` | `decision.md` (go: which idea and what to build; no-go: why), experiments with their code |
 | `rpi-research` | find out how the relevant code works **today**, with sources (`file:line`), before anyone decides anything | a research document |
 | `rpi-plan` | turn research into small, reviewable phases; inside a phase, work that can run in parallel without touching the same files. It picks a named change pattern first ([change patterns](pi/skills/rpi-plan/references/change-patterns.md): expand/migrate/contract, branch by abstraction, strangler fig, feature flag, ...) | a plan document |

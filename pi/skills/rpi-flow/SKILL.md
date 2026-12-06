@@ -11,7 +11,9 @@ disable-model-invocation: true
 `/rpi <task>` runs a whole change the way [ACE-FCA](https://github.com/humanlayer/advanced-context-engineering-for-coding-agents/blob/main/ace-fca.md)
 recommends: **research** how the code works today, **plan** the change in small verifiable
 phases, **implement** phase by phase - with reviews after each step and, in human mode, your
-approval at three gates (after research, after the plan, at the end). The main pi session is
+approval at three gates (after research, after the plan, at the end). When the idea itself is
+unknown (find a strategy, an algorithm), task size `discovery` first finds and tests candidate
+ideas by experiment and decides go / no-go at a fourth gate, then builds the winner. The main pi session is
 the *orchestrator*: it reads little itself, sends subagents to read, write and test, and keeps
 every result on disk in `thoughts/rpi/<run>/`, so a crash, a restart or a context compaction
 loses nothing (`/rpi resume`). The `rpi_*` tools are rails: they only allow the moves in the
@@ -22,6 +24,11 @@ decision) and the plan - a wrong line there becomes hundreds of wrong lines of c
 ```mermaid
 flowchart TD
     A(["/rpi task"]) --> BL["baseline: size, build + test today, repo map, constraints + compatibility boundaries"]
+    BL -->|"size discovery: frame (metric, test protocol, kill criteria)"| DS["discover: dossier, cheap ideas from many lenses, Fable depth, screen"]
+    DS --> EX{"experiment: locked preregistrations, parallel tests, audit, red team / gate: discovery"}
+    EX -->|"no-go, rounds left: graveyard"| DS
+    EX -->|"no-go"| P(done)
+    EX -->|"go: build the chosen idea"| B
     BL --> B[research]
     B --> AR["area researchers: facts per area (large codebases)"]
     AR --> IM["impact map: every reference, public API, dependency depth"]
@@ -71,6 +78,8 @@ If `rpi_status` is not available, no run is active: tell the user to start one w
 <artifacts>/rpi/<run-id>/
   task.md            the task (read first)            state.json / log.md     managed by the rpi tools
   decisions.md       rpi_record + human feedback       handoff.md              your notes at the last compaction
+  discovery/                frame, dossier, ideas, shortlist, prereg-<id>.md + prereg.lock, experiments/<id>/,
+                            results-/audit-/redteam-<id>.md, decision.md, graveyard.md (size discovery)
   research/01-baseline.md   code map, commands, current test result
   research/repo-map.md      ranked definitions (large/brownfield), the scouts' starting map
   research/02-impact.md     references, public API, dependency depth
@@ -85,7 +94,7 @@ If `rpi_status` is not available, no run is active: tell the user to start one w
 
 | | human | auto (overnight) |
 |---|---|---|
-| Gates (research, plan, final) | `rpi_gate` asks the user; follow their decision and feedback | `rpi_gate` passes; do the gate's self-review checklist first |
+| Gates (discovery, research, plan, final) | `rpi_gate` asks the user; follow their decision and feedback | `rpi_gate` passes; do the gate's self-review checklist first |
 | Subagent questions you cannot answer | `ask_parent` asks the user | decide yourself; `rpi_record` the decision and why |
 | Budget exhausted | ask the user via the next gate, or raise with reason | raise (with reason) only if evidence justifies it, else move on and record known issues |
 | Stopping early | allowed, explain why | never stop silently; keep going until `done` (you are nudged if you stop) |
@@ -96,14 +105,19 @@ The user can switch modes any time (`/rpi mode auto|human`, or at a gate). Check
 
 In the baseline stage, `rpi_config set_size` (small | medium | large | brownfield, with a reason) sets these starting budgets and decides which research artifacts are required. Adjust single budgets with `rpi_config set_budget` (with a reason):
 
-| Task size | research_review | idea_check | plan_review | implement_review (per phase) | final_review |
-|---|---|---|---|---|---|
-| small (one area, < ~200 lines) | 1 | 0 | 1 | 1 | 1 |
-| medium | 2 | 1 | 2 | 2 | 1 |
-| large / risky / unfamiliar code | 3 | 1 | 3 | 3 | 2 |
-| brownfield: public API / library with dependents, or > ~100k lines | 4 | 2 | 4 | 3 | 2 |
+| Task size | discovery (extra rounds) | research_review | idea_check | plan_review | implement_review (per phase) | final_review |
+|---|---|---|---|---|---|---|
+| small (one area, < ~200 lines) | 0 | 1 | 0 | 1 | 1 | 1 |
+| medium | 0 | 2 | 1 | 2 | 2 | 1 |
+| large / risky / unfamiliar code | 0 | 3 | 1 | 3 | 3 | 2 |
+| brownfield: public API / library with dependents, or > ~100k lines | 0 | 4 | 2 | 4 | 3 | 2 |
+| discovery: the idea itself is unknown (strategy, algorithm, approach) | 1 | 2 | 1 | 2 | 2 | 1 |
 
 Update the size or a budget when evidence changes (e.g. research reveals hidden coupling), always with a reason; budgets never drop below what is used. Loops the human asks for are free. A refused transition tells you why; never work around the rails.
+
+## Discovery (the idea is unknown)
+
+Size `discovery` adds two stages after the baseline: **discover** (gather a sourced dossier, cheap breadth from several lenses and two model families, a Fable depth round, two screeners, a shortlist) and **experiment** (preregister and lock each test, run them in parallel, audit every pass, red-team ≤ 3 finalists, decide go / no-go at the `discovery` gate). Go continues into research → plan → implement to build the chosen idea; no-go either runs another round (budget `discovery`) from `graveyard.md` or ends the run. Money goes where it buys the most: Fable and Opus only read short documents and write short ones; DeepSeek reads, fetches and runs; Gemini cross-checks. The details and the reasons are in `skills/idea-discovery`.
 
 ## Brownfield (large existing codebases, libraries)
 
@@ -122,6 +136,7 @@ What goes wrong in big codebases is almost never the code a worker writes; it is
 
 ## Subagents and models
 
+Discovery roles (size discovery, see the stage cards): `strategist` (Fable: frame, depth, decision - brief it with file paths, never with pasted text, never ask it to search), `gatherer`, `ideator-deepseek`, `ideator-gemini`, `screener`, `experimenter`, `experiment-auditor`, `red-team`.
 Roles: `scout`, `mikado-prober`, `rpi-researcher`, `rpi-research-reviewer`, `rpi-planner`, `rpi-plan-reviewer`, `rpi-implementer`, `rpi-implement-reviewer`, `reviewer`, `worker`. The user sets each role's model and thinking level with `/orchestra`; do not override them unless a task clearly needs it.
 Parallel tasks in one `subagent` call; file-editing tasks need disjoint `owns`. Researchers/reviewers own only their output document.
 
@@ -141,4 +156,4 @@ Each transition returns the instructions ("stage card") for the new stage - foll
 
 ## Final report (stage done)
 
-In chat: outcome in two sentences; what changed (files/phases); how to verify manually; decisions and assumptions (from decisions.md); known issues; the AGENTS.md proposal (apply with `/skill:project-context`); artifacts path; branch/commits.
+In chat: outcome in two sentences (discovery no-go: what was tested, why nothing survived, the most promising direction); what changed (files/phases); how to verify manually; decisions and assumptions (from decisions.md); known issues; the AGENTS.md proposal (apply with `/skill:project-context`); artifacts path; branch/commits.

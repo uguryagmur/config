@@ -8,6 +8,7 @@
  *   - keeps all state on disk (<artifacts>/rpi/<run>/state.json) so a flow survives
  *     compaction, crashes and restarts, and shows progress in a widget.
  */
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -19,6 +20,8 @@ import { type Mode, oneLine, packageRoot, slugify, timestampId } from "./shared.
 
 export type Stage =
 	| "baseline"
+	| "discover"
+	| "experiment"
 	| "research"
 	| "research_review"
 	| "idea_check"
@@ -29,9 +32,11 @@ export type Stage =
 	| "final_review"
 	| "done";
 
-export const STAGES: Stage[] = ["baseline", "research", "research_review", "idea_check", "plan", "plan_review", "implement", "implement_review", "final_review", "done"];
+export const STAGES: Stage[] = ["baseline", "discover", "experiment", "research", "research_review", "idea_check", "plan", "plan_review", "implement", "implement_review", "final_review", "done"];
 const STAGE_LABEL: Record<Stage, string> = {
 	baseline: "baseline",
+	discover: "discover",
+	experiment: "experiment",
 	research: "research",
 	research_review: "research review",
 	idea_check: "idea check",
@@ -44,7 +49,9 @@ const STAGE_LABEL: Record<Stage, string> = {
 };
 
 const EDGES: Record<Stage, Stage[]> = {
-	baseline: ["research"],
+	baseline: ["discover", "research"], // discover only for size discovery
+	discover: ["experiment"],
+	experiment: ["discover", "research", "done"], // next round | go: build the chosen idea | no-go
 	research: ["research_review"],
 	research_review: ["research", "idea_check"],
 	idea_check: ["research_review", "plan"],
@@ -58,6 +65,7 @@ const EDGES: Record<Stage, Stage[]> = {
 
 /** The review stage that owns each loop budget. */
 const STAGE_GATE: Partial<Record<Stage, Gate>> = {
+	experiment: "discovery",
 	research_review: "research_review",
 	idea_check: "idea_check",
 	plan_review: "plan_review",
@@ -65,21 +73,26 @@ const STAGE_GATE: Partial<Record<Stage, Gate>> = {
 	final_review: "final_review",
 };
 
-type GateName = "research" | "plan" | "final";
-const GATE_STAGE: Record<GateName, Stage> = { research: "idea_check", plan: "plan_review", final: "final_review" };
+type GateName = "discovery" | "research" | "plan" | "final";
+const GATE_STAGE: Record<GateName, Stage> = { discovery: "experiment", research: "idea_check", plan: "plan_review", final: "final_review" };
 
 /** Task size, set in the baseline stage; it decides which artifacts research must produce. */
-export type TaskSize = "small" | "medium" | "large" | "brownfield";
-export const TASK_SIZES: TaskSize[] = ["small", "medium", "large", "brownfield"];
+export type TaskSize = "small" | "medium" | "large" | "brownfield" | "discovery";
+export const TASK_SIZES: TaskSize[] = ["small", "medium", "large", "brownfield", "discovery"];
 /** Starting review budgets per size (the skill's budget table). Never lowered below what is used. */
 const SIZE_BUDGETS: Record<TaskSize, Record<Gate, number>> = {
-	small: { research_review: 1, idea_check: 0, plan_review: 1, implement_review: 1, final_review: 1 },
-	medium: { research_review: 2, idea_check: 1, plan_review: 2, implement_review: 2, final_review: 1 },
-	large: { research_review: 3, idea_check: 1, plan_review: 3, implement_review: 3, final_review: 2 },
-	brownfield: { research_review: 4, idea_check: 2, plan_review: 4, implement_review: 3, final_review: 2 },
+	small: { discovery: 0, research_review: 1, idea_check: 0, plan_review: 1, implement_review: 1, final_review: 1 },
+	medium: { discovery: 0, research_review: 2, idea_check: 1, plan_review: 2, implement_review: 2, final_review: 1 },
+	large: { discovery: 0, research_review: 3, idea_check: 1, plan_review: 3, implement_review: 3, final_review: 2 },
+	brownfield: { discovery: 0, research_review: 4, idea_check: 2, plan_review: 4, implement_review: 3, final_review: 2 },
+	discovery: { discovery: 1, research_review: 2, idea_check: 1, plan_review: 2, implement_review: 2, final_review: 1 },
 };
+/** Stages only discovery runs go through (hidden in the widget otherwise). */
+const DISCOVERY_STAGES: Stage[] = ["discover", "experiment"];
 const BASELINE_DOC = "research/01-baseline.md";
 const IMPACT_DOC = "research/02-impact.md";
+const FRAME_DOC = "discovery/frame.md";
+const DISCOVER_DOCS = ["discovery/dossier.md", "discovery/ideas.md", "discovery/shortlist.md"];
 
 interface Approval {
 	decision: string;
@@ -115,6 +128,8 @@ export interface RpiState {
 	/** HEAD when the baseline was taken / when research was handed to review (staleness checks). */
 	baseCommit?: string;
 	researchCommit?: string;
+	/** Discovery runs: locked preregistrations (sha256 per idea id), round, chosen idea. */
+	discovery?: { round: number; sealed: Record<string, { sha256: string; at: string }>; chosen?: string };
 	/** Intentional compaction of the orchestrator's context (see index.ts). */
 	context?: {
 		nudged?: boolean;
@@ -146,7 +161,13 @@ export function saveState(state: RpiState) {
 export function loadState(runDir: string): RpiState | undefined {
 	try {
 		const state = JSON.parse(fs.readFileSync(path.join(runDir, "state.json"), "utf8")) as RpiState;
-		return state?.version === 1 ? state : undefined;
+		if (state?.version !== 1) return undefined;
+		// Runs started before a gate existed (e.g. discovery) get it with 0 used / 0 budget.
+		for (const gate of GATES) {
+			state.used[gate] ??= 0;
+			state.budgets[gate] ??= 0;
+		}
+		return state;
 	} catch {
 		return undefined;
 	}
@@ -271,6 +292,68 @@ export async function staleResearch(pi: ExtensionAPI, state: RpiState): Promise<
 	return `⚠ Stale-research check: ${head}. Cited by this run's documents: ${hits.slice(0, 15).join(", ")}${hits.length > 15 ? " …" : ""}.\nBefore relying on claims about these files, have a scout re-check them (git diff ${since.slice(0, 10)}..HEAD -- <path>) and update the research/plan; rpi_record what changed.`;
 }
 
+// ── discovery: locked preregistrations, results, audits, decision ──────────────
+
+const sha256 = (file: string) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+/** First "<Key>: value" line (start of line, case-insensitive), lower-cased value. */
+function keyLine(file: string, key: string): string | undefined {
+	try {
+		const m = fs.readFileSync(file, "utf8").match(new RegExp(`^\\**${key}\\**:\\**\\s*([\\w.-]+)`, "im"));
+		return m?.[1].toLowerCase().replace(/\.+$/, "");
+	} catch {
+		return undefined;
+	}
+}
+
+/** Problems that keep a discovery run from leaving the experiment stage (empty = fine). */
+export function discoveryProblems(state: RpiState): string[] {
+	const dir = path.join(state.runDir, "discovery");
+	const sealed = state.discovery?.sealed ?? {};
+	const problems: string[] = [];
+	for (const [id, lock] of Object.entries(sealed)) {
+		const f = path.join(dir, `prereg-${id}.md`);
+		if (!fs.existsSync(f)) problems.push(`prereg-${id}.md is locked but missing`);
+		else if (sha256(f) !== lock.sha256) problems.push(`prereg-${id}.md changed after it was locked - kill criteria cannot move; restore it (git / your notes) or kill the idea and preregister a new version (${id}v2)`);
+	}
+	let files: string[] = [];
+	try {
+		files = fs.readdirSync(dir);
+	} catch {}
+	for (const f of files) {
+		const m = f.match(/^results-(.+)\.md$/);
+		if (!m) continue;
+		const id = m[1];
+		if (!sealed[id]) problems.push(`results-${id}.md has no locked preregistration (rpi_config preregister must come before the experiment)`);
+		const verdict = keyLine(path.join(dir, f), "Verdict");
+		if (verdict !== "pass" && verdict !== "kill") problems.push(`results-${id}.md has no "Verdict: pass" / "Verdict: kill" line`);
+		if (verdict === "pass") {
+			const audit = keyLine(path.join(dir, `audit-${id}.md`), "Audit");
+			if (audit !== "clean" && audit !== "flawed") problems.push(`${id} passed but audit-${id}.md (with "Audit: clean|flawed") is missing - every pass is audited`);
+		}
+	}
+	return problems;
+}
+
+/** The decision.md verdict: go (with the chosen id) or no-go; problems when go is not backed by evidence. */
+function discoveryDecision(state: RpiState): { decision?: "go" | "no-go"; chosen?: string; problems: string[] } {
+	const dir = path.join(state.runDir, "discovery");
+	const file = path.join(dir, "decision.md");
+	const raw = keyLine(file, "Decision");
+	const decision = raw === "go" ? "go" : raw === "no-go" ? "no-go" : undefined;
+	if (!decision) return { problems: [`discovery/decision.md needs a "Decision: go" or "Decision: no-go" line (strategist, decide step)`] };
+	if (decision === "no-go") return { decision, problems: [] };
+	const text = fs.readFileSync(file, "utf8");
+	const chosen = text.match(/^\**Chosen\**:\**\s*([\w.-]+)/im)?.[1];
+	if (!chosen) return { decision, problems: ['"Decision: go" needs a "Chosen: <idea id>" line'] };
+	const problems: string[] = [];
+	if (keyLine(path.join(dir, `results-${chosen}.md`), "Verdict") !== "pass") problems.push(`the chosen idea ${chosen} has no results-${chosen}.md with "Verdict: pass"`);
+	if (keyLine(path.join(dir, `audit-${chosen}.md`), "Audit") !== "clean") problems.push(`the chosen idea ${chosen} needs audit-${chosen}.md with "Audit: clean"`);
+	const red = keyLine(path.join(dir, `redteam-${chosen}.md`), "Red team");
+	if (!red) problems.push(`the chosen idea ${chosen} needs redteam-${chosen}.md with a "Red team: survives|weakened|fatal" line`);
+	else if (red === "fatal") problems.push(`the red team found ${chosen} fatal; choose another finalist, run another round, or decide no-go`);
+	return { decision, chosen, problems };
+}
+
 // ── stage cards (skills/rpi-flow/references/stages.md) ───────────────────────
 
 function stageCard(stage: Stage): string {
@@ -286,6 +369,7 @@ function stageCard(stage: Stage): string {
 // ── summaries ────────────────────────────────────────────────────────────────
 
 function loopGate(from: Stage, to: Stage, verdict?: string): Gate | undefined {
+	if (from === "experiment" && to === "discover") return "discovery";
 	if (from === "research_review" && to === "research") return "research_review";
 	if (from === "idea_check" && to === "research_review") return "idea_check";
 	if (from === "plan_review" && to === "plan") return "plan_review";
@@ -311,6 +395,10 @@ export function summary(state: RpiState): string {
 		`Task: ${oneLine(state.task, 300)}`,
 	];
 	if (state.size) lines.push(`Task size: ${state.size}`);
+	if (state.discovery) {
+		const sealed = Object.keys(state.discovery.sealed);
+		lines.push(`Discovery: round ${state.discovery.round}; locked preregistrations: ${sealed.length ? sealed.join(", ") : "none"}${state.discovery.chosen ? `; chosen: ${state.discovery.chosen}` : ""}`);
+	}
 	if (state.idea) lines.push(`Chosen idea: ${state.idea.title}`);
 	if (state.phases.length) lines.push(`Phases: ${state.phases.map((p, i) => `${i + 1}. ${p.name}${i + 1 < state.phase || state.stage === "final_review" || state.stage === "done" ? " ✓" : i + 1 === state.phase ? " ●" : ""}`).join("  ")}`);
 	lines.push(`Review budgets used: ${budgetsLine(state)}`);
@@ -325,7 +413,16 @@ function nextMoves(state: RpiState): string {
 		const gate = loopGate(state.stage, to);
 		const notes: string[] = [];
 		if (gate) notes.push(`review loop, ${used(state, gate)}/${state.budgets[gate]} used`);
-		if (state.stage === "baseline" && to === "research") notes.push(`needs rpi_config set_size${state.size && state.size !== "small" ? ` + ${BASELINE_DOC}` : " (+ the baseline document unless small)"}`);
+		if (state.stage === "baseline" && to === "discover") notes.push(`only for size discovery; needs ${FRAME_DOC} with "## Test protocol" and "## Kill criteria"`);
+		if (state.stage === "discover" && to === "experiment") notes.push(`needs ${DISCOVER_DOCS.join(", ")}`);
+		if (state.stage === "experiment") {
+			const lock = "every results file preregistered (rpi_config preregister) and unchanged locks; audits for passes";
+			if (to === "discover") notes.push(`next round: ${lock}; discovery/graveyard.md`);
+			if (to === "research") notes.push(`go: ${lock}; decision.md "Decision: go" + "Chosen: <id>" with a pass, a clean audit and a non-fatal red team${state.mode === "human" ? "; rpi_gate discovery approved" : ""}`);
+			if (to === "done") notes.push(`no-go: ${lock}; decision.md "Decision: no-go"${state.mode === "human" ? "; rpi_gate discovery approved" : ""}`);
+		}
+		if (state.stage === "baseline" && to === "research" && state.size === "discovery") notes.push("not for discovery tasks: go to discover");
+		else if (state.stage === "baseline" && to === "research") notes.push(`needs rpi_config set_size${state.size && state.size !== "small" ? ` + ${BASELINE_DOC}` : " (+ the baseline document unless small)"}`);
 		if (state.stage === "research" && to === "research_review" && (state.size === "large" || state.size === "brownfield")) notes.push(`needs ${IMPACT_DOC}`);
 		if (state.stage === "research_review" && to === "idea_check") notes.push("needs idea_title + idea_reasoning");
 		if (state.stage === "idea_check" && to === "plan" && state.mode === "human") notes.push("needs rpi_gate research approved");
@@ -350,8 +447,9 @@ export function renderWidget(ctx: ExtensionContext, state: RpiState | undefined,
 	ctx.ui.setWidget("orchestra", (_tui, theme) => {
 		const lines: string[] = [];
 		if (state) {
-			const current = STAGES.indexOf(state.stage);
-			const parts = STAGES.map((stage, i) => {
+			const shown = STAGES.filter((s) => state.size === "discovery" || !DISCOVERY_STAGES.includes(s) || s === state.stage);
+			const current = shown.indexOf(state.stage);
+			const parts = shown.map((stage, i) => {
 				let label = STAGE_LABEL[stage];
 				if (stage === "implement" && state.phases.length) label += ` ${Math.max(state.phase, 0)}/${state.phases.length}`;
 				const gate = STAGE_GATE[stage];
@@ -467,7 +565,35 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 					return false;
 				}
 			};
+			if (from === "baseline" && to === "discover") {
+				if (state.size !== "discovery") return refuse("discover is for task size discovery (rpi_config set_size discovery, with a reason); code tasks go to research.");
+				const frame = path.join(state.runDir, FRAME_DOC);
+				const body = has(FRAME_DOC) ? fs.readFileSync(frame, "utf8") : "";
+				if (!/^##\s+Test protocol/im.test(body) || !/^##\s+Kill criteria/im.test(body)) {
+					return refuse(`write ${FRAME_DOC} first (strategist; template skills/idea-discovery/references/templates.md) - it needs "## Test protocol" and "## Kill criteria" sections: every experiment is judged by them.`);
+				}
+				state.baseCommit = await gitHead(pi, state.cwd);
+				state.discovery ??= { round: 1, sealed: {} };
+			}
+			if (from === "discover" && to === "experiment") {
+				const missing = DISCOVER_DOCS.filter((d) => !has(d));
+				if (missing.length) return refuse(`write ${missing.join(", ")} first (gather -> breadth -> depth -> screen).`);
+			}
+			if (from === "experiment") {
+				const problems = discoveryProblems(state);
+				if (to === "discover" && !has("discovery/graveyard.md")) problems.push("record the killed ideas and why in discovery/graveyard.md (the next round starts from it)");
+				if (to === "research" || to === "done") {
+					const d = discoveryDecision(state);
+					problems.push(...d.problems);
+					if (d.decision && to === "research" && d.decision !== "go") problems.push('decision.md says no-go: finish with "done", or run another round with "discover"');
+					if (d.decision && to === "done" && d.decision !== "no-go") problems.push('decision.md says go: build it with "research"');
+					if (!problems.length && state.mode === "human" && state.approvals.discovery?.decision !== "approve") problems.push("the discovery gate is not approved yet - call rpi_gate with gate: discovery");
+					if (!problems.length && d.chosen) state.discovery = { ...(state.discovery ?? { round: 1, sealed: {} }), chosen: d.chosen };
+				}
+				if (problems.length) return refuse(`\n- ${problems.join("\n- ")}`);
+			}
 			if (from === "baseline" && to === "research") {
+				if (state.size === "discovery") return refuse("a discovery task finds and tests its idea first: go to discover (with discovery/frame.md).");
 				if (!state.size) return refuse("size the task first: rpi_config action set_size (small | medium | large | brownfield) with a reason.");
 				if (state.size !== "small" && !has(BASELINE_DOC)) {
 					return refuse(`write ${BASELINE_DOC} first (code map, build/test commands and durations, targeted test commands, the current test result). Only small tasks may skip it.`);
@@ -517,6 +643,10 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 			}
 
 			// Effects
+			if (to === "discover") {
+				delete state.approvals.discovery;
+				if (from === "experiment" && state.discovery) state.discovery.round += 1;
+			}
 			if (to === "research" || to === "research_review") delete state.approvals.research;
 			if (to === "research") {
 				delete state.idea;
@@ -558,10 +688,10 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 		label: "RPI gate",
 		defaultActive: false,
 		description:
-			"Review gate after research (stage idea_check), plan (plan_review) and implementation (final_review). Human mode: shows your summary to the user and returns their decision and feedback. Auto mode: passes immediately.",
+			"Review gate after discovery (stage experiment: go / no-go), research (stage idea_check), plan (plan_review) and implementation (final_review). Human mode: shows your summary to the user and returns their decision and feedback. Auto mode: passes immediately.",
 		promptSnippet: "Ask the user to review research / plan / final result (passes automatically in auto mode)",
 		parameters: Type.Object({
-			gate: StringEnum(["research", "plan", "final"]),
+			gate: StringEnum(["discovery", "research", "plan", "final"]),
 			summary: Type.String({ description: "What the user should review: key findings/decisions/changes, risks, and artifact paths. Concise." }),
 		}),
 		renderCall(args, theme) {
@@ -595,6 +725,12 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 			}
 
 			const options: Record<GateName, [string, string][]> = {
+				discovery: [
+					["approve", "✓ Approve the decision (go: build the chosen idea / no-go: finish)"],
+					["revise", "↺ Another discovery round (write feedback)"],
+					["auto", "⚙ Approve and switch to fully-automated mode"],
+					["stop", "✗ Stop the flow"],
+				],
 				research: [
 					["approve", "✓ Approve - continue to planning"],
 					["revise", "✎ Revise the research / idea (write feedback)"],
@@ -661,11 +797,12 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 		label: "RPI config",
 		defaultActive: false,
 		description:
-			"Size the task (sets the starting review budgets and which research artifacts are required), set a review budget (max review loops for a gate, with a reason; capped by the ceiling), or record the plan's implementation phases (in order; each depends on the previous).",
+			"Size the task (sets the starting review budgets and which research artifacts are required), set a review budget (max review loops for a gate, with a reason; capped by the ceiling), record the plan's implementation phases (in order; each depends on the previous), or lock preregistrations of a discovery run before their experiments run.",
 		promptSnippet: "Size the RPI task, set review budgets or the plan's implementation phases",
 		parameters: Type.Object({
-			action: StringEnum(["set_size", "set_budget", "set_phases"]),
-			size: Type.Optional(StringEnum(TASK_SIZES as [string, ...string[]], { description: "set_size: small | medium | large | brownfield" })),
+			action: StringEnum(["set_size", "set_budget", "set_phases", "preregister"]),
+			size: Type.Optional(StringEnum(TASK_SIZES as [string, ...string[]], { description: "set_size: small | medium | large | brownfield | discovery" })),
+			ids: Type.Optional(Type.Array(Type.String(), { description: "preregister: idea ids whose discovery/prereg-<id>.md to lock (before any results-<id>.md exists)" })),
 			gate: Type.Optional(StringEnum(GATES as [string, ...string[]])),
 			max: Type.Optional(Type.Number({ description: "set_budget: max loops" })),
 			reason: Type.Optional(Type.String({ description: "set_size / set_budget: why" })),
@@ -685,8 +822,11 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 				}
 				log(state, `task size **${old ?? "-"} → ${size}**: ${params.reason}; budgets ${budgetsLine(state)}`);
 				progressed(state, ctx);
+				if (size === "discovery") fs.mkdirSync(path.join(state.runDir, "discovery"), { recursive: true });
 				const needs =
-					size === "small"
+					size === "discovery"
+						? `Discovery: the strategist writes ${FRAME_DOC} (goal, metric, test protocol, kill criteria, lenses, budget) in this stage; then discover -> experiment -> (go) research -> plan -> implement, or (no-go) done. No code baseline needed for greenfield work.`
+						: size === "small"
 						? "Small: the baseline document is optional; research may go straight to ideas."
 						: `Required: ${BASELINE_DOC} before research${size === "large" || size === "brownfield" ? `, ${IMPACT_DOC} before research review` : ` (${IMPACT_DOC} when shared code may change)`}.`;
 				return text(`Task size: ${size}. Budgets: ${budgetsLine(state)}\n${needs}`, { size });
@@ -702,6 +842,32 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 				log(state, `budget **${gate}** ${old} → ${max}: ${params.reason}`);
 				progressed(state, ctx);
 				return text(`Budget ${gate}: ${old} → ${max}. Current: ${budgetsLine(state)}`, { gate, max });
+			}
+			if (params.action === "preregister") {
+				if (state.stage !== "experiment") return text(`Preregistrations are locked in the experiment stage (before the experimenters run), not at ${state.stage}.`, {}, true);
+				if (!params.ids?.length) return text("preregister needs ids (idea ids with a discovery/prereg-<id>.md).", {}, true);
+				const dir = path.join(state.runDir, "discovery");
+				const disc = (state.discovery ??= { round: 1, sealed: {} });
+				const errors: string[] = [];
+				const lockLines: string[] = [];
+				for (const id of params.ids.map((i) => i.trim())) {
+					const file = path.join(dir, `prereg-${id}.md`);
+					if (!/^[\w.-]+$/.test(id)) errors.push(`${id}: ids are letters, digits, . _ -`);
+					else if (disc.sealed[id]) errors.push(`${id}: already locked (a changed test is a new version, e.g. ${id}v2)`);
+					else if (!fs.existsSync(file) || fs.statSync(file).size < 200) errors.push(`${id}: discovery/prereg-${id}.md is missing or too short`);
+					else if (fs.existsSync(path.join(dir, `results-${id}.md`))) errors.push(`${id}: results-${id}.md already exists - a preregistration written after results is not one`);
+					else {
+						const at = now();
+						disc.sealed[id] = { sha256: sha256(file), at };
+						lockLines.push(`${disc.sealed[id].sha256}  prereg-${id}.md  ${at.replace(/\.\d+Z$/, "Z")}\n`);
+					}
+				}
+				// Same format as skills/idea-discovery/scripts/prereg.sh, so `prereg.sh verify` works on the run too.
+				if (lockLines.length) fs.appendFileSync(path.join(dir, "prereg.lock"), lockLines.join(""), "utf8");
+				const locked = lockLines.map((l) => l.split("  ")[1]);
+				if (locked.length) log(state, `preregistrations locked: ${locked.join(", ")}`);
+				progressed(state, ctx);
+				return text(`${locked.length ? `Locked: ${locked.join(", ")}. Experiments may run now; these files must not change.` : "Nothing locked."}${errors.length ? `\nRefused:\n- ${errors.join("\n- ")}` : ""}`, { locked: locked.length }, !!errors.length && !locked.length);
 			}
 			if (!params.phases?.length) return text("set_phases needs at least one phase.", {}, true);
 			if (!["plan", "plan_review", "final_review"].includes(state.stage)) {

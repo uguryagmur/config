@@ -2,6 +2,7 @@
 // check-sync: the rpi flow is described in several places that must agree.
 //
 //   extensions/orchestra/rpi.ts        the truth: STAGES, STAGE_LABEL, SIZE_BUDGETS, RPI_TOOLS
+//   extensions/orchestra/config.ts     GATES (the order of the budget columns)
 //   skills/rpi-flow/references/stages.md   one "## <stage>" card per stage
 //   skills/rpi-flow/SKILL.md           the flow diagram, the size/budget table, the tools
 //   docs/pi.md                         a verbatim copy of the diagram, the size/budget table
@@ -49,7 +50,7 @@ const check = (name, ok, detail = "") => {
 const stages = JSON.parse(rpiTs.match(/export const STAGES: Stage\[\] = (\[[^\]]*\])/)[1]);
 const labels = Object.fromEntries([...rpiTs.match(/const STAGE_LABEL[^{]*\{([^}]*)\}/)[1].matchAll(/(\w+): "([^"]+)"/g)].map((m) => [m[1], m[2]]));
 const tools = JSON.parse(rpiTs.match(/export const RPI_TOOLS = (\[[^\]]*\])/)[1]);
-const gates = ["research_review", "idea_check", "plan_review", "implement_review", "final_review"];
+const gates = JSON.parse(read("extensions/orchestra/config.ts").match(/export const GATES: Gate\[\] = (\[[^\]]*\])/)[1]);
 const sizes = {};
 for (const m of rpiTs.match(/const SIZE_BUDGETS[^=]*= \{([\s\S]*?)\n\};/)[1].matchAll(/(\w+): \{([^}]*)\}/g)) {
 	const b = Object.fromEntries([...m[2].matchAll(/(\w+): (\d+)/g)].map((x) => [x[1], Number(x[2])]));
@@ -74,7 +75,7 @@ const rowNums = (row) => (row.match(/\d+/g) ?? []).map(Number);
 for (const [size, want] of Object.entries(sizes)) {
 	const skillRow = skill.split("\n").find((l) => new RegExp(`^\\| ${size}\\b`).test(l));
 	const skillNums = skillRow ? rowNums(skillRow.split("|").slice(2).join("|")) : [];
-	check(`rpi-flow SKILL budget row "${size}" = SIZE_BUDGETS`, JSON.stringify(skillNums.slice(-5)) === JSON.stringify(want), `table: ${skillRow ?? "(missing)"}\n    code: ${want.join(" / ")}`);
+	check(`rpi-flow SKILL budget row "${size}" = SIZE_BUDGETS`, JSON.stringify(skillNums.slice(-gates.length)) === JSON.stringify(want), `table: ${skillRow ?? "(missing)"}\n    code: ${want.join(" / ")}`);
 	const docsRow = docs.split("\n").find((l) => new RegExp(`^\\| ${size} \\|`).test(l));
 	const docsNums = docsRow ? rowNums(docsRow.split("|").at(-2)) : [];
 	check(`docs/pi.md budget row "${size}" = SIZE_BUDGETS`, JSON.stringify(docsNums) === JSON.stringify(want), `table: ${docsRow ?? "(missing)"}\n    code: ${want.join(" / ")}`);

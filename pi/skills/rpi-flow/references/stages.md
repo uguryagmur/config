@@ -13,6 +13,7 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
    | medium | several files or areas | baseline; impact map if shared code may change |
    | large | many areas, risky, or unfamiliar code | baseline + impact map |
    | brownfield | public API / library with dependents, or > ~100k lines | baseline + impact map, human gates recommended |
+   | discovery | the idea itself is unknown: find a strategy / algorithm / approach, validate it by experiment, then build it (greenfield) | `discovery/frame.md`; then the `discover` and `experiment` stages |
 
    Re-size later (`set_size` again, with a reason) when research reveals more coupling; budgets never drop below what is used.
 3. Large/brownfield: first generate the repo map (`node skills/repo-map/scripts/repo-map.mjs --max-lines 300 > research/repo-map.md`, focused on the task's directories in huge repositories) and name it in every scout and researcher brief.
@@ -23,7 +24,29 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
    - the commit (`git rev-parse HEAD`);
    - **Constraints**: project rules that are already true, each with its evidence (README, CONTRIBUTING, AGENTS.md, CI config, Cargo.toml/pyproject settings): supported platforms and toolchain versions, API stability / semver policy, formatting and lint gates, dependency policy. Do not invent rules; no evidence, no constraint.
 4. Append **Compatibility boundaries** to `task.md`: what this task must NOT change (public APIs, file/wire formats, behavior of untouched features, performance budgets), from the task text and the constraints. Unclear ones: ask (human mode) or decide and `rpi_record` (auto).
-**Exit:** size set; baseline written unless small; compatibility boundaries in task.md. → `research` (the tool records the commit for the stale-research check).
+5. **Discovery** (instead of 3-4, unless an existing codebase matters): one `strategist` call writes `discovery/frame.md` from task.md with the frame template (`skills/idea-discovery/references/templates.md`): goal, success metric and baseline, constraints, **test protocol** (data, split with an untouched holdout, costs, sample size, variant budget), **kill criteria**, screening rubric, 6-10 lenses, budget. Brief it with the paths, not pasted text. Read the frame completely: every later step is judged by it. Human mode: show it to the user with `ask_parent` and apply corrections (cheapest correction point of the run). Auto: check it against task.md yourself and `rpi_record` its assumptions.
+**Exit:** size set; baseline written unless small; compatibility boundaries in task.md. → `research` (the tool records the commit for the stale-research check). Discovery: frame written → `discover`.
+
+## discover
+**Goal:** many good candidate ideas, cheaply, then the best few chosen for testing. Directory `discovery/`; templates in `skills/idea-discovery/references/templates.md`; roles and why in `skills/idea-discovery/SKILL.md`. Never read large files yourself; give paths.
+1. **Gather** (round 1, or when the graveyard shows missing facts): 2-4 `gatherer`s in ONE call, one topic each (data sources and how to get them; prior art and why it failed; costs, rules and constraints; the domain's known inefficiencies), each owning `discovery/dossier-<n>-<topic>.md`. Then one `gatherer` merges them into `discovery/dossier.md` (under ~60 KB, sources kept).
+2. **Breadth**: in ONE call, 2-3 `ideator-deepseek` and 1-2 `ideator-gemini`, each with a different lens from the frame (round 2+: lenses not used yet, plus `discovery/graveyard.md`), each owning `discovery/ideas/<role>-<lens>.md`, 5-10 cards each.
+3. **Depth**: one `strategist` call (frame, dossier, all card files, graveyard in round 2+) writes `discovery/ideas.md`: deduplicated and numbered (`I-01`...; round 2 continues the numbering), sharpened, recombined, plus its own non-obvious ideas.
+4. **Screen**: two `screener`s in ONE call score `ideas.md` on the frame's rubric (`discovery/screen-a.md`, `screen-b.md`); merge into `discovery/shortlist.md`: as many ideas as the frame's experiment budget (usually 4-8), disagreements kept, rejected ideas with one line each.
+**Exit:** `dossier.md`, `ideas.md`, `shortlist.md` written. → `experiment`.
+
+## experiment
+**Goal:** test the shortlisted ideas honestly and decide go / no-go. Results count only if their test was locked before they existed.
+1. **Preregister**: `screener`s (ONE call, one or two ideas each) write `discovery/prereg-<id>.md` for every shortlisted idea from the frame's protocol. Read them quickly for gaps, then lock them: `rpi_config` action `preregister`, `ids` = the idea ids. A locked file must never change; a test that turns out wrong means killing the idea or preregistering `<id>v2`.
+2. **Experiment**: one `experimenter` per locked idea in ONE call (parallel), `owns: ["<run>/discovery/experiments/<id>/**", "<run>/discovery/results-<id>.md"]` (paths relative to the task's cwd), brief: frame, card, preregistration, dossier data sources. Each writes `results-<id>.md` starting with `Verdict: pass` or `Verdict: kill`.
+3. **Audit**: for every `Verdict: pass`, one `experiment-auditor` (owns `discovery/audit-<id>.md`). `Audit: flawed` → the experimenter fixes the bug and re-runs (the holdout of a flawed run does not count) → audit again. The tool refuses to leave this stage while a pass has no audit.
+4. **Red team**: the best ≤ 3 ideas with a pass and a clean audit, one `red-team` each (owns `discovery/redteam-<id>.md`, line `Red team: survives|weakened|fatal`).
+5. **Decide**: one `strategist` call with frame, shortlist, every results/audit/red-team file → `discovery/decision.md` with `Decision: go` + `Chosen: <id>`, or `Decision: no-go`. Append killed ideas with the reason to `discovery/graveyard.md`.
+6. Gate: `rpi_gate` gate `discovery` with: ideas tested, each verdict with its key number, the decision and why, the top risks from the red team, the cost-relevant facts (capacity, limits). Auto mode self-review first: every pass audited, the chosen idea's audit clean and red team not fatal, the decision follows the evidence.
+7. Then (the tool checks the locks, verdict lines, audits, decision and red team):
+   - **go** → `rpi_transition` to `research`: research and build the chosen idea (greenfield: the research ideas are ways to build it; the experiment code is the starting point; the frame's metric becomes a requirement and its kill criteria monitoring).
+   - **no-go, budget left** (`discovery` budget = extra rounds) → `rpi_transition` to `discover` with what the next round must do differently.
+   - **no-go** → `rpi_transition` to `done`; the final report explains what was tested, why nothing survived, and the most promising direction.
 
 ## research
 **Goal:** understand the code as it is today and explore several candidate ideas in parallel.
@@ -108,4 +131,4 @@ Returned by `rpi_status` / `rpi_transition` for the current stage. Paths are rel
 6. Auto mode: unmet requirements and budget left → back to `implement` (or `plan`). Otherwise `rpi_transition` to `done` with an acceptance summary as the reason, listing known issues.
 
 ## done
-The flow is finished. Give the user the final report described in the skill (outcome, changes, manual verification steps, decisions/assumptions, known issues, artifacts, branch).
+The flow is finished. Give the user the final report described in the skill (outcome, changes, manual verification steps, decisions/assumptions, known issues, artifacts, branch). Discovery no-go: what was tested, each verdict with its key number, why nothing survived (from decision.md and graveyard.md), and the most promising direction for a next run.

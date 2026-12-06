@@ -17,8 +17,9 @@ export interface ModelChoice {
 	thinking?: ThinkingLevel;
 }
 
-export type Gate = "research_review" | "idea_check" | "plan_review" | "implement_review" | "final_review";
-export const GATES: Gate[] = ["research_review", "idea_check", "plan_review", "implement_review", "final_review"];
+export type Gate = "discovery" | "research_review" | "idea_check" | "plan_review" | "implement_review" | "final_review";
+/** Loop budgets. discovery = extra discovery rounds (experiment -> discover). */
+export const GATES: Gate[] = ["discovery", "research_review", "idea_check", "plan_review", "implement_review", "final_review"];
 
 export interface OrchestraConfig {
 	/** Model for the main session while an rpi flow runs (the orchestrator). */
@@ -75,7 +76,7 @@ export const DEFAULT_CONFIG: OrchestraConfig = {
 	taskTimeoutMinutes: 90,
 	artifactsDir: "thoughts",
 	persistSubagentSessions: true,
-	budgets: { research_review: 2, idea_check: 1, plan_review: 2, implement_review: 2, final_review: 2 },
+	budgets: { discovery: 1, research_review: 2, idea_check: 1, plan_review: 2, implement_review: 2, final_review: 2 },
 	budgetCeiling: 6,
 	autoNudges: 3,
 	contextCompactPercent: 60,

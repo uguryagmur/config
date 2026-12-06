@@ -25,5 +25,9 @@ Rules:
 - No look-ahead: every input must be known at the decision time it is used.
 - Include costs and frictions exactly as the frame says.
 - Save the output of every reported number in the folder (logs, CSV, JSON).
+- Stay in your folder: scripts find their files relative to their own location
+  (`cd "$(dirname "$0")"`, `Path(__file__).parent`), never relative to the current
+  directory; create directories and downloads only inside your folder. (Shell writes outside
+  your files are not blocked like edits are - they just end up in the wrong place.)
 Final message: verdict, the primary metric on validation and holdout with uncertainty,
 deviations, and the command that reproduces it.

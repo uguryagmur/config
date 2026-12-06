@@ -47,11 +47,12 @@ verify)
     for r in "$dir"/results-*.md; do
         id=${r##*/results-}; id=${id%.md}
         [[ -f $lock ]] && grep -q "  prereg-$id.md  " "$lock" || say "results-$id.md has no sealed preregistration"
-        verdict=$(grep -oiE '^Verdict:[[:space:]]*(pass|kill)' "$r" | head -1 | awk '{print tolower($2)}') || true
+        # "Verdict: pass" or "**Verdict:** pass" (same rule as the rpi tool)
+        verdict=$(grep -oiE '^\**Verdict\**:\**[[:space:]]*(pass|kill)' "$r" | head -1 | grep -oiE '(pass|kill)$' | tr 'A-Z' 'a-z') || true
         [[ -n $verdict ]] || { say "results-$id.md has no 'Verdict: pass|kill' line"; continue; }
         if [[ $verdict == pass ]]; then
             a="$dir/audit-$id.md"
-            [[ -f $a ]] && grep -qiE '^Audit:[[:space:]]*(clean|flawed)' "$a" || say "$id passed but has no audit-$id.md with an 'Audit: clean|flawed' line"
+            [[ -f $a ]] && grep -qiE '^\**Audit\**:\**[[:space:]]*(clean|flawed)' "$a" || say "$id passed but has no audit-$id.md with an 'Audit: clean|flawed' line"
         fi
     done
     ((problems == 0)) && echo "✓ preregistrations intact, results and audits complete" || { echo "$problems problem(s)"; exit 1; }
