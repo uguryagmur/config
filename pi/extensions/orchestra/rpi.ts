@@ -14,7 +14,7 @@ import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@e
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { type Gate, GATES, loadConfig, type OrchestraConfig } from "./config.ts";
+import { contextPressure, type Gate, GATES, loadConfig, type OrchestraConfig } from "./config.ts";
 import { type Mode, oneLine, packageRoot, slugify, timestampId } from "./shared.ts";
 
 export type Stage =
@@ -444,10 +444,10 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 
 			if (!EDGES[from].includes(to)) return refuse("not an edge of the flow diagram.");
 			// Intentional compaction is a rail too: stage boundaries are where everything is on disk.
-			const percent = ctx.getContextUsage()?.percent;
-			if (state.context?.nudged && !state.context.disabled && config.contextCompactPercent && percent != null && percent >= config.contextCompactPercent) {
+			const pressure = contextPressure(ctx.getContextUsage(), config);
+			if (state.context?.nudged && !state.context.disabled && pressure?.over) {
 				return refuse(
-					`the orchestrator's context is at ${Math.round(percent)}% (threshold ${config.contextCompactPercent}%). Compact first: call rpi_compact with your handoff notes, then end your turn. You continue automatically and make this transition after the compaction.`,
+					`the orchestrator's context is at ${pressure.describe}. Compact first: call rpi_compact with your handoff notes, then end your turn. You continue automatically and make this transition after the compaction.`,
 				);
 			}
 			const human = state.humanRequest;

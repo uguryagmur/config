@@ -14,7 +14,7 @@
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { registerCommands } from "./commands.ts";
-import { loadConfig } from "./config.ts";
+import { contextPressure, loadConfig } from "./config.ts";
 import { registerChildSide } from "./parent.ts";
 import { registerRalph } from "./ralph.ts";
 import { loadState, RPI_TOOLS, type RpiState, registerRpi, renderWidget, saveState, summary } from "./rpi.ts";
@@ -96,9 +96,9 @@ export default function orchestra(pi: ExtensionAPI) {
 		pi.on("turn_end", async (_event, ctx) => {
 			if (rpi?.status !== "active") return;
 			const config = loadConfig(ctx.cwd, ctx.isProjectTrusted());
-			const percent = ctx.getContextUsage()?.percent;
-			if (!config.contextCompactPercent || percent == null) return;
-			if (percent < config.contextCompactPercent) {
+			const pressure = contextPressure(ctx.getContextUsage(), config);
+			if (!pressure) return;
+			if (!pressure.over) {
 				if (rpi.context?.afterCompact) {
 					rpi.context.afterCompact = false;
 					saveState(rpi);
@@ -109,12 +109,10 @@ export default function orchestra(pi: ExtensionAPI) {
 			if (c.afterCompact) {
 				// First reading after a compaction: still above the threshold means compaction cannot help.
 				c.afterCompact = false;
-				if (percent >= config.contextCompactPercent) {
-					c.disabled = true;
-					saveState(rpi);
-					if (ctx.hasUI) ctx.ui.notify(`Context is still at ${Math.round(percent)}% after compaction; not enforcing ${config.contextCompactPercent}% for this run (raise contextCompactPercent).`, "warning");
-					return;
-				}
+				c.disabled = true;
+				saveState(rpi);
+				if (ctx.hasUI) ctx.ui.notify(`Context is still at ${pressure.describe} after compaction; not enforcing it for this run (raise contextCompactPercent / contextCompactTokens).`, "warning");
+				return;
 			}
 			if (c.nudged || c.requested || c.disabled) return;
 			c.nudged = true;
@@ -122,7 +120,7 @@ export default function orchestra(pi: ExtensionAPI) {
 			pi.sendMessage(
 				{
 					customType: "orchestra-context",
-					content: `Context is at ${Math.round(percent)}% (compaction threshold ${config.contextCompactPercent}%). Finish the step you are on (do not start new subagent work), make sure decisions are in decisions.md / progress.md, then call rpi_compact with your handoff notes and end your turn. You will continue automatically with a fresh context. Until then rpi_transition is refused.`,
+					content: `Context is at ${pressure.describe}. Finish the step you are on (do not start new subagent work), make sure decisions are in decisions.md / progress.md, then call rpi_compact with your handoff notes and end your turn. You will continue automatically with a fresh context. Until then rpi_transition is refused.`,
 					display: true,
 				},
 				{ deliverAs: "steer" },
@@ -169,8 +167,7 @@ export default function orchestra(pi: ExtensionAPI) {
 			if (rpi?.status === "active") {
 				if (rpi.context?.requested) return compactNow(ctx, rpi, true);
 				// The model ignored the request and the window keeps filling: compact anyway.
-				const percent = ctx.getContextUsage()?.percent;
-				if (config.contextCompactPercent && rpi.context?.nudged && percent != null && percent >= Math.min(90, config.contextCompactPercent + 15)) {
+				if (rpi.context?.nudged && contextPressure(ctx.getContextUsage(), config)?.forced) {
 					return compactNow(ctx, rpi, false);
 				}
 			}

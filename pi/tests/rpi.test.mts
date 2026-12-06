@@ -53,12 +53,13 @@ const pi: any = {
 	events: { emit: () => {}, on: () => {} },
 };
 let usage = 10;
+let windowSize = 100_000; // 1M-token models: percent stays low while tokens grow
 const compacts: any[] = [];
 const ctx: any = {
 	cwd: proj,
 	hasUI: false,
 	isProjectTrusted: () => false,
-	getContextUsage: () => ({ tokens: usage * 1000, contextWindow: 100000, percent: usage }),
+	getContextUsage: () => ({ tokens: (usage * windowSize) / 100, contextWindow: windowSize, percent: usage }),
 	compact: (o: any) => {
 		compacts.push(o);
 		o.onComplete?.({});
@@ -194,6 +195,27 @@ ok("ineffective compaction -> disabled for this run", rpiMod.loadState(s3.runDir
 fs.writeFileSync(path.join(s3.runDir, "research/idea-1.md"), "x".repeat(300));
 r = await call("rpi_transition", { to: "research_review", reason: "done" });
 ok("disabled: transitions no longer refused", !r.isError, r.text);
+
+// ---- token threshold (1M-token windows) -------------------------------------------------
+const s4 = rpiMod.createRun(proj, config, "Token cap test", "auto");
+ctx.sessionManager.getBranch = () => [{ type: "custom", customType: "orchestra-rpi", data: { runDir: s4.runDir } }];
+for (const fn of handlers.get("session_start") ?? []) await fn({}, ctx);
+windowSize = 1_000_000;
+sent.length = 0;
+usage = 12; // 120k tokens of 1M: under both thresholds
+for (const fn of handlers.get("turn_end") ?? []) await fn({}, ctx);
+ok("1M window, 120k tokens: no nudge", sent.length === 0);
+usage = 16; // 160k tokens: 16% but over the 150k token limit
+for (const fn of handlers.get("turn_end") ?? []) await fn({}, ctx);
+ok("1M window, 160k tokens: nudged by the token limit", sent.length === 1 && /160k tokens/.test(sent[0].msg.content), JSON.stringify(sent.at(-1)?.msg.content));
+const before = compacts.length;
+usage = 17;
+for (const fn of handlers.get("agent_settled") ?? []) await fn({ aborted: false }, ctx);
+ok("170k tokens (< 1.25 x limit): not forced yet", compacts.length === before);
+usage = 19; // 190k > 187.5k
+for (const fn of handlers.get("agent_settled") ?? []) await fn({ aborted: false }, ctx);
+ok("190k tokens: forced compaction", compacts.length === before + 1);
+windowSize = 100_000;
 
 console.log(fail ? `\n${fail} FAILED` : "\nall passed");
 process.exit(fail ? 1 : 0);

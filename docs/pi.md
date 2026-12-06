@@ -285,13 +285,13 @@ It can re-size or raise single budgets later, with a reason, never above `budget
 
 ### Intentional compaction
 
-ACE-FCA keeps the context window at 40-60%. When the orchestrator's context passes `contextCompactPercent` (default 60%):
+ACE-FCA keeps the context window at 40-60%. When the orchestrator's context passes `contextCompactPercent` (default 60%) **or** `contextCompactTokens` (default 150k tokens; with 1M-token models 60% would be 600k tokens re-read and paid for on every turn):
 
 1. at the end of that turn it is told so (once) and finishes the current step;
 2. it writes its working state with `rpi_compact` → `handoff.md` (stage, subagent batches and question ids in flight, what it learned that is not on disk yet, next steps) and ends its turn;
 3. the session is compacted with instructions specific to the run, then continues by itself from `rpi_status` + `handoff.md`.
 
-If it ignores the request and the window reaches threshold + 15%, the session is compacted anyway. Set `contextCompactPercent` to 0 to turn this off.
+If it ignores the request and the window reaches threshold + 15% (or 1.25 × the token limit), the session is compacted anyway. Set both to 0 to turn this off.
 
 ### Stale research
 
@@ -412,6 +412,7 @@ node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the br
 | `budgets` / `budgetCeiling` | 2,1,2,2,2 / 6 | starting review budgets / hard max |
 | `autoNudges` | 3 | nudges for a stalled auto flow |
 | `contextCompactPercent` | 60 | orchestrator context % that triggers intentional compaction (0 = off) |
+| `contextCompactTokens` | 150000 | the same as an absolute size; whichever comes first (0 = off). Keeps 1M-token orchestrators cheap |
 | `ralph` | 25 iterations, `<promise>COMPLETE</promise>`, 3 failures | Ralph defaults |
 
 ---

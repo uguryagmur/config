@@ -55,6 +55,11 @@ export interface OrchestraConfig {
 	 * the window at 40-60%.
 	 */
 	contextCompactPercent: number;
+	/**
+	 * The same as an absolute size (0 = off): whichever is reached first triggers. Needed for
+	 * 1M-token models, where 60% would be 600k tokens re-read (and paid for) on every turn.
+	 */
+	contextCompactTokens: number;
 	ralph: { maxIterations: number; completionMarker: string; maxConsecutiveFailures: number };
 }
 
@@ -74,8 +79,26 @@ export const DEFAULT_CONFIG: OrchestraConfig = {
 	budgetCeiling: 6,
 	autoNudges: 3,
 	contextCompactPercent: 60,
+	contextCompactTokens: 150_000,
 	ralph: { maxIterations: 25, completionMarker: "<promise>COMPLETE</promise>", maxConsecutiveFailures: 3 },
 };
+
+/**
+ * Context pressure of the orchestrator against contextCompactPercent / contextCompactTokens.
+ * over = ask for intentional compaction; forced = compact even without handoff notes
+ * (threshold + 15 points, max 90%, or 1.25 x the token limit). Undefined = unknown / off.
+ */
+export function contextPressure(usage: { tokens: number | null; percent: number | null } | undefined, config: OrchestraConfig) {
+	if (!usage || usage.percent == null) return undefined;
+	const pct = config.contextCompactPercent;
+	const cap = config.contextCompactTokens;
+	if (!pct && !cap) return undefined;
+	const tokens = usage.tokens ?? 0;
+	const over = (!!pct && usage.percent >= pct) || (!!cap && tokens >= cap);
+	const forced = (!!pct && usage.percent >= Math.min(90, pct + 15)) || (!!cap && tokens >= cap * 1.25);
+	const limits = [pct ? `${pct}%` : "", cap ? `${Math.round(cap / 1000)}k tokens` : ""].filter(Boolean).join(" or ");
+	return { over, forced, describe: `${Math.round(usage.percent)}% / ${Math.round(tokens / 1000)}k tokens (compaction threshold ${limits})` };
+}
 
 export const userConfigPath = () => path.join(getAgentDir(), "orchestra.json");
 export const projectConfigPath = (cwd: string) => path.join(cwd, CONFIG_DIR_NAME, "orchestra.json");
@@ -119,6 +142,7 @@ function merge(base: OrchestraConfig, raw: Record<string, unknown> | undefined):
 	next.autoNudges = num(raw.autoNudges, 0) ?? next.autoNudges;
 	const pct = num(raw.contextCompactPercent, 0);
 	if (pct !== undefined && pct <= 95) next.contextCompactPercent = pct;
+	next.contextCompactTokens = num(raw.contextCompactTokens, 0) ?? next.contextCompactTokens;
 	if (typeof raw.artifactsDir === "string" && raw.artifactsDir.trim()) next.artifactsDir = raw.artifactsDir.trim();
 	if (typeof raw.persistSubagentSessions === "boolean") next.persistSubagentSessions = raw.persistSubagentSessions;
 	const q = raw.questionTimeoutMinutes as Record<string, unknown> | undefined;

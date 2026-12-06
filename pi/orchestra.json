@@ -28,5 +28,6 @@
   "budgetCeiling": 6,
   "autoNudges": 3,
   "contextCompactPercent": 60,
+  "contextCompactTokens": 150000,
   "ralph": {"maxIterations": 25, "completionMarker": "<promise>COMPLETE</promise>", "maxConsecutiveFailures": 3}
 }
