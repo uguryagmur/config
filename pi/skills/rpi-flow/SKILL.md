@@ -92,6 +92,7 @@ If `rpi_status` is not available, no run is active: tell the user to start one w
   decision.md        chosen idea of the research (the discovery run's is discovery/decision.md)
   plan.md, progress.md, summary.md
   agents-md-proposal.md     verified commands, constraints, pitfalls for the project's AGENTS.md
+  costs.jsonl / costs.md    cost per subagent task / per role at the end (rpi_status shows the total)
   reviews/           every review document             agents/   full subagent reports
 ```
 
@@ -161,4 +162,4 @@ Each transition returns the instructions ("stage card") for the new stage - foll
 
 ## Final report (stage done)
 
-In chat: outcome in two sentences (discovery no-go: what was tested, why nothing survived, the most promising direction); what changed (files/phases); how to verify manually; decisions and assumptions (from decisions.md); known issues; the AGENTS.md proposal (apply with `/skill:project-context`); artifacts path; branch/commits.
+In chat: the cost table from the `done` transition (who spent what, which model); outcome in two sentences (discovery no-go: what was tested, why nothing survived, the most promising direction); what changed (files/phases); how to verify manually; decisions and assumptions (from decisions.md); known issues; the AGENTS.md proposal (apply with `/skill:project-context`); artifacts path; branch/commits.

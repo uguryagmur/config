@@ -33,6 +33,7 @@ const sent: { msg: any; opts: any }[] = [];
 const pi: any = {
 	registerTool: (t: any) => tools.set(t.name, t),
 	registerCommand: () => {},
+	registerShortcut: () => {},
 	on: (ev: string, fn: Function) => handlers.set(ev, [...(handlers.get(ev) ?? []), fn]),
 	exec: async (cmd: string, args: string[], o: any) => {
 		try {
@@ -420,6 +421,51 @@ const fb = { ...config, fallbacks: { "google/g": "anthropic/s", "anthropic/s": "
 ok("fallback chain follows the map without cycles", JSON.stringify(sub.fallbackChain(fb, "anthropic/f")) === JSON.stringify(["anthropic/o", "anthropic/s", "google/g"]) && JSON.stringify(sub.fallbackChain(fb, "google/g")) === JSON.stringify(["anthropic/s"]));
 const runner = await import(`${RT}/pkg/extensions/orchestra/runner.ts`);
 ok("provider errors are recognised (Gemini 402, auth), task errors are not", runner.PROVIDER_ERROR.test('{"code":402,"message":"Your prepayment credits are depleted."}') && runner.PROVIDER_ERROR.test("No API key found for anthropic") && !runner.PROVIDER_ERROR.test("tests failed: 3 of 40"));
+
+// ---- costs per role ---------------------------------------------------------------------
+const cr = rpiMod.createRun(proj, config, "Cost test", "auto");
+await attach(cr);
+const t0 = Date.parse(rpiMod.loadState(cr.runDir)!.createdAt);
+const asst = (cost: number, dt: number, model = "claude-sonnet-5-5") => ({ type: "message", message: { role: "assistant", provider: "anthropic", model, usage: { cost: { total: cost } }, timestamp: t0 + dt } });
+const runEntry = { type: "custom", customType: "orchestra-rpi", data: { runDir: cr.runDir } };
+ctx.sessionManager.getBranch = () => [asst(9, -60_000), runEntry, asst(0.5, 1000), asst(0.25, 2000)];
+fs.writeFileSync(path.join(cr.runDir, "costs.jsonl"), [
+	{ role: "strategist", model: "anthropic/claude-fable-5-2", status: "completed", cost: 1.5 },
+	{ role: "experimenter", model: "deepseek/deepseek-flash", status: "completed", cost: 0.1 },
+	{ role: "experimenter", model: "deepseek/deepseek-flash", status: "failed", cost: 0.05 },
+].map((x) => JSON.stringify(x)).join("\n") + "\n");
+r = await call("rpi_status", {});
+const cs = rpiMod.loadState(cr.runDir)!.costs!;
+ok("orchestrator cost: only messages after the run started", Math.abs(cs.orchestrator - 0.75) < 1e-9 && cs.models.includes("anthropic/claude-sonnet-5-5"), JSON.stringify(cs));
+ok("status shows the cost line, most expensive first", /Cost so far: \$2\.40 \(strategist \$1\.50, orchestrator \$0\.75, experimenter \$0\.15\)/.test(r.text), r.text);
+await call("rpi_status", {});
+ok("no double counting on repeated reads", Math.abs(rpiMod.loadState(cr.runDir)!.costs!.orchestrator - 0.75) < 1e-9);
+ctx.sessionManager.getBranch = () => [asst(9, -60_000), runEntry, asst(0.5, 1000), asst(0.25, 2000), asst(0.25, 3000, "claude-opus-5-5")];
+const table = rpiMod.costTable(rpiMod.loadState(cr.runDir)!);
+ok("cost table: roles, models, failed tasks, shares, total", table.includes("| strategist | anthropic/claude-fable-5-2 | 1 | $1.500 | 63% |") && table.includes("| experimenter | deepseek/deepseek-flash | 2 (1 failed) | $0.150 |") && table.includes("**$2.400**"), table);
+await call("rpi_config", { action: "set_size", size: "small", reason: "x" });
+await go("research");
+fs.writeFileSync(path.join(cr.runDir, "research/idea-1.md"), "x".repeat(300));
+await go("research_review");
+await go("idea_check", { idea_title: "A", idea_reasoning: "r" });
+await call("rpi_gate", { gate: "research", summary: "s" });
+await go("plan");
+await call("rpi_config", { action: "set_phases", phases: [{ name: "p1", goal: "g" }] });
+await go("plan_review");
+await call("rpi_gate", { gate: "plan", summary: "s" });
+await go("implement");
+await go("implement_review");
+await go("final_review", { verdict: "pass" });
+r = await go("done");
+ok("done: cost table in the result and in costs.md (new orchestrator messages included)", r.text.includes("## Costs") && fs.readFileSync(path.join(cr.runDir, "costs.md"), "utf8").includes("anthropic/claude-opus-5-5") && /\$2\.650/.test(r.text), r.text.slice(-800));
+
+// ---- /agents: report discovery ------------------------------------------------------------
+const reportsMod = await import(`${RT}/pkg/extensions/orchestra/reports.ts`);
+fs.mkdirSync(path.join(cr.runDir, "agents"), { recursive: true });
+fs.writeFileSync(path.join(cr.runDir, "agents", "20261206-120000-b1-1-worker.md"), `<!-- orchestra-report ${JSON.stringify({ label: "worker#1: fix", role: "worker", status: "failed", model: "deepseek/deepseek-flash", cost: 0.12 })} -->\n# worker#1: fix\n`);
+fs.writeFileSync(path.join(cr.runDir, "agents", "b9-1-scout.md"), "# scout#1: old format\n\nbody\n");
+const found = reportsMod.findReports(ctx, cr.runDir);
+ok("findReports: new and old report formats, metadata parsed", found.some((x: any) => x.label === "worker#1: fix" && x.status === "failed" && x.cost === 0.12) && found.some((x: any) => x.label === "scout#1: old format"), JSON.stringify(found.map((x: any) => x.label)));
 
 console.log(fail ? `\n${fail} FAILED` : "\nall passed");
 process.exit(fail ? 1 : 0);

@@ -11,5 +11,17 @@
 
   "tui.input.newLine": ["shift+enter"],
   "tui.editor.deleteToLineEnd": ["alt+k"],
-  "app.model.select": ["alt+m"]
+  "tui.editor.deleteWordForward": ["alt+delete"],
+  "tui.editor.yankPop": [],
+  "app.model.select": ["alt+m"],
+
+    "tui.altScreen.halfPageUp": ["alt+u"],
+  "tui.altScreen.halfPageDown": ["alt+d"],
+  "tui.altScreen.lineUp": ["alt+y"],
+  "tui.altScreen.lineDown": ["alt+e"],
+  "tui.altScreen.top": ["ctrl+home", "alt+<"],
+  "tui.altScreen.bottom": ["ctrl+end", "alt+>"],
+  "tui.altScreen.previousPrompt": ["ctrl+shift+up", "alt+p"],
+  "tui.altScreen.nextPrompt": ["ctrl+shift+down", "alt+n"],
+  "tui.altScreen.search": ["ctrl+shift+f", "alt+/"]
 }

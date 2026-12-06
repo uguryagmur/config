@@ -131,6 +131,8 @@ export interface RpiState {
 	researchCommit?: string;
 	/** Discovery runs: locked preregistrations (sha256 per idea id), round, chosen idea. */
 	discovery?: { round: number; sealed: Record<string, { sha256: string; at: string }>; chosen?: string };
+	/** The orchestrator's own model cost, summed from its session (subagents: costs.jsonl). */
+	costs?: { orchestrator: number; models: string[]; checkpoint: number };
 	/** Intentional compaction of the orchestrator's context (see index.ts). */
 	context?: {
 		nudged?: boolean;
@@ -360,6 +362,88 @@ function discoveryDecision(state: RpiState): { decision?: "go" | "no-go"; chosen
 	return { decision, chosen, problems };
 }
 
+// ── costs: who spent what ───────────────────────────────────────────────────────
+
+/**
+ * Add the orchestrator's model usage since the last checkpoint (assistant messages and usage
+ * entries of the current session branch). Works across sessions: after /rpi resume the new
+ * session's messages are newer than the checkpoint. Subagent costs are not in these messages.
+ */
+export function trackOrchestratorCost(state: RpiState, ctx: ExtensionContext) {
+	const c = (state.costs ??= { orchestrator: 0, models: [], checkpoint: Date.parse(state.createdAt) || 0 });
+	let latest = c.checkpoint;
+	let entries: any[] = [];
+	try {
+		entries = ctx.sessionManager.getBranch() as any[];
+	} catch {
+		return;
+	}
+	for (const e of entries) {
+		const msg = e?.type === "message" && e.message?.role === "assistant" ? e.message : undefined;
+		const usage = msg?.usage ?? (e?.type === "usage" ? e.usage : undefined);
+		if (!usage) continue;
+		const at = msg ? Number(msg.timestamp) : Date.parse(e.timestamp);
+		if (!(at > c.checkpoint)) continue;
+		c.orchestrator += usage.cost?.total ?? 0;
+		const model = msg ? `${msg.provider}/${msg.model}` : e.provider && e.model ? `${e.provider}/${e.model}` : undefined;
+		if (model && !c.models.includes(model)) c.models.push(model);
+		latest = Math.max(latest, at);
+	}
+	c.checkpoint = latest;
+}
+
+interface CostRow {
+	who: string;
+	models: Set<string>;
+	tasks: number;
+	failed: number;
+	cost: number;
+}
+
+/** Cost per role (from costs.jsonl) plus the orchestrator, most expensive first. */
+export function costRows(state: RpiState): { rows: CostRow[]; total: number } {
+	const byRole = new Map<string, CostRow>();
+	try {
+		for (const line of fs.readFileSync(path.join(state.runDir, "costs.jsonl"), "utf8").split("\n")) {
+			if (!line.trim()) continue;
+			let r: any;
+			try {
+				r = JSON.parse(line);
+			} catch {
+				continue;
+			}
+			const row = byRole.get(r.role) ?? { who: String(r.role), models: new Set<string>(), tasks: 0, failed: 0, cost: 0 };
+			row.tasks += 1;
+			if (r.status !== "completed") row.failed += 1;
+			row.cost += Number(r.cost) || 0;
+			if (r.model) row.models.add(String(r.model));
+			byRole.set(r.role, row);
+		}
+	} catch {}
+	const rows = [...byRole.values()];
+	if (state.costs) rows.push({ who: "orchestrator (main session)", models: new Set(state.costs.models), tasks: 0, failed: 0, cost: state.costs.orchestrator });
+	rows.sort((a, b) => b.cost - a.cost);
+	return { rows, total: rows.reduce((s, r) => s + r.cost, 0) };
+}
+
+export function costTable(state: RpiState): string {
+	const { rows, total } = costRows(state);
+	if (!rows.length) return "No costs recorded yet.";
+	const pct = (x: number) => (total > 0 ? `${Math.round((100 * x) / total)}%` : "-");
+	return [
+		"| Who | Model(s) | Tasks | Cost | Share |",
+		"|---|---|---|---|---|",
+		...rows.map((r) => `| ${r.who} | ${[...r.models].join(", ") || "-"} | ${r.tasks ? `${r.tasks}${r.failed ? ` (${r.failed} failed)` : ""}` : "-"} | $${r.cost.toFixed(3)} | ${pct(r.cost)} |`),
+		`| **total** | | ${rows.reduce((s, r) => s + r.tasks, 0)} | **$${total.toFixed(3)}** | |`,
+	].join("\n");
+}
+
+function costLine(state: RpiState): string | undefined {
+	const { rows, total } = costRows(state);
+	if (!rows.length) return undefined;
+	return `Cost so far: $${total.toFixed(2)} (${rows.slice(0, 3).map((r) => `${r.who.replace(" (main session)", "")} $${r.cost.toFixed(2)}`).join(", ")}${rows.length > 3 ? ", ..." : ""}) - /rpi cost for the table`;
+}
+
 // ── stage cards (skills/rpi-flow/references/stages.md) ───────────────────────
 
 function stageCard(stage: Stage): string {
@@ -411,6 +495,8 @@ export function summary(state: RpiState): string {
 	lines.push(`Review budgets used: ${budgetsLine(state)}`);
 	const approvals = (Object.keys(state.approvals) as GateName[]).map((g) => `${g}: ${state.approvals[g]!.decision} (${state.approvals[g]!.by})`);
 	if (approvals.length) lines.push(`Gates passed: ${approvals.join(", ")}`);
+	const cost = costLine(state);
+	if (cost) lines.push(cost);
 	if (state.humanRequest) lines.push(`Pending human request: ${state.humanRequest.decision}${state.humanRequest.feedback ? ` - "${oneLine(state.humanRequest.feedback, 200)}"` : ""}`);
 	return lines.join("\n");
 }
@@ -500,6 +586,7 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 	const noRun = () => text("No active RPI flow. The user starts one with /rpi <task> (or /rpi resume).", {}, true);
 	const progressed = (state: RpiState, ctx: ExtensionContext) => {
 		state.nudges = 0;
+		trackOrchestratorCost(state, ctx);
 		saveState(state);
 		host.refresh(ctx);
 	};
@@ -511,9 +598,11 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 		description: "Show the active RPI flow: stage, phase, budgets, gates, artifacts, the instructions for the current stage, and the allowed next transitions.",
 		promptSnippet: "Show the RPI flow state and the instructions for the current stage",
 		parameters: Type.Object({}),
-		async execute() {
+		async execute(_id, _params, _signal, _onUpdate, ctx) {
 			const state = requireRun();
 			if (!state) return noRun();
+			trackOrchestratorCost(state, ctx);
+			saveState(state);
 			const stale = await staleResearch(pi, state);
 			return text(`${summary(state)}${stale ? `\n\n${stale}` : ""}\n\n${stageCard(state.stage)}\n\n${nextMoves(state)}`, { stage: state.stage });
 		},
@@ -688,7 +777,9 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 			progressed(state, ctx);
 			if (to === "done") {
 				host.set(state, ctx);
-				return text(`✓ Flow ${state.id} is done.\n\n${summary(state)}\n\nWrite the final report for the user now (see the rpi-flow skill).`, { stage: to });
+				const table = costTable(state);
+				fs.writeFileSync(path.join(state.runDir, "costs.md"), `# Costs: ${state.id}\n\n${table}\n\nSubagents from costs.jsonl (one line per task); the orchestrator from its session messages.\n`, "utf8");
+				return text(`✓ Flow ${state.id} is done.\n\n${summary(state)}\n\n## Costs (saved to costs.md)\n\n${table}\n\nWrite the final report for the user now (see the rpi-flow skill); include this cost table.`, { stage: to });
 			}
 			if (to === "plan" || (to === "implement" && from === "plan_review")) {
 				const stale = await staleResearch(pi, state);
@@ -963,9 +1054,9 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 	});
 
 	// ── /rpi command ─────────────────────────────────────────────────────────
-	const SUB = ["status", "resume", "list", "mode", "abort", "detach", "auto", "human"];
+	const SUB = ["status", "cost", "resume", "list", "mode", "abort", "detach", "auto", "human"];
 	pi.registerCommand("rpi", {
-		description: "Research → plan → implement flow: /rpi [auto|human] <task>, /rpi status|resume|list|mode|abort",
+		description: "Research → plan → implement flow: /rpi [auto|human] <task>, /rpi status|cost|resume|list|mode|abort",
 		getArgumentCompletions(prefix) {
 			const items = SUB.filter((s) => s.startsWith(prefix.trim())).map((s) => ({ value: s, label: s }));
 			return items.length ? items : null;
@@ -1010,6 +1101,16 @@ async function handleRpiCommand(pi: ExtensionAPI, host: RpiHost, args: string, c
 			return;
 		}
 		ctx.ui.notify(`${summary(active)}\n${nextMoves(active)}`, "info");
+		return;
+	}
+	if (first === "cost") {
+		const state = active ?? listRuns(ctx.cwd, config)[0];
+		if (!state) return ctx.ui.notify("No RPI run in this project.", "info");
+		if (state === active) {
+			trackOrchestratorCost(state, ctx);
+			saveState(state);
+		}
+		ctx.ui.notify(`Costs of ${state.id}${state === active ? "" : " (latest run)"}:\n${costTable(state)}`, "info");
 		return;
 	}
 	if (first === "list") {

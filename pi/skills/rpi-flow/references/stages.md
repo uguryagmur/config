@@ -133,4 +133,4 @@ Paths starting with `skills/` point into the pi package and are absolute when yo
 6. Auto mode: unmet requirements and budget left → back to `implement` (or `plan`). Otherwise `rpi_transition` to `done` with an acceptance summary as the reason, listing known issues.
 
 ## done
-The flow is finished. Give the user the final report described in the skill (outcome, changes, manual verification steps, decisions/assumptions, known issues, artifacts, branch). Discovery no-go: what was tested, each verdict with its key number, why nothing survived (from `discovery/decision.md` and `discovery/graveyard.md`), and the most promising direction for a next run.
+The flow is finished. Give the user the final report described in the skill (the cost table returned by the transition, outcome, changes, manual verification steps, decisions/assumptions, known issues, artifacts, branch). Discovery no-go: what was tested, each verdict with its key number, why nothing survived (from `discovery/decision.md` and `discovery/graveyard.md`), and the most promising direction for a next run.

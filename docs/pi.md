@@ -55,6 +55,9 @@ Yanks and deletes also go to the system clipboard. Full reference: `~/.pi/agent/
 | `\` then `Enter` | New line (works in every terminal) | built in |
 | `Alt+K` | Delete to end of line | `Ctrl+K` |
 | `Alt+M` | Model picker | `Ctrl+L` |
+| `Alt+U` `Alt+D`, `Alt+Y` `Alt+E` | Scroll the conversation half a page / a line | `Alt+D` delete word forward (now `Alt+Delete`), `Alt+Y` yank-pop (dropped) |
+| `Alt+P` `Alt+N`, `Alt+<` `Alt+>`, `Alt+/` | Previous / next prompt, top / end, search (see below) | added next to `Ctrl+Shift+Up/Down`, `Ctrl+Home/End`, `Ctrl+Shift+F`, which kitty and Ptyxis keep for themselves |
+| `Alt+A` | Subagent reports (`/agents`) | - |
 
 New line, all options: `Shift+Enter` (kitty), `\`+`Enter`, `o`/`O` in NORMAL, `Alt+O` in INSERT (pi-vim).
 
@@ -95,6 +98,48 @@ wider than the window falls back to its LaTeX source. nvim uses the same rendere
 | `Ctrl+T` | Expand / collapse thinking |
 | `Ctrl+C` / `Ctrl+D` | Clear the editor (twice: quit) / quit when empty |
 | `/hotkeys` | All active keys |
+
+### Moving around the conversation (scrolling, search, jumps)
+
+pi runs **fullscreen** (pi's default `tuiMode`): the editor stays at the bottom and the
+conversation (the *transcript*) scrolls inside pi. The terminal's and tmux's own scrollback
+do not see it, so use these keys (they work while you type, in INSERT and NORMAL):
+
+| Keys | Action |
+|---|---|
+| `PageUp` / `PageDown` | One page up / down |
+| `Alt+U` / `Alt+D` | Half a page up / down (vim's `Ctrl+U` / `Ctrl+D`) |
+| `Alt+Y` / `Alt+E` | One line up / down (vim's `Ctrl+Y` / `Ctrl+E`) |
+| `Alt+P` / `Alt+N` | Jump to the previous / next of **your prompts** |
+| `Alt+<` / `Alt+>` (or `Ctrl+Home` / `Ctrl+End`) | Top of the conversation / back to the end, following new output |
+| `Alt+/` | **Search** the conversation: type, `Enter` = next match, `Shift+Enter` = previous, `Esc` closes |
+| mouse wheel (`Alt`+wheel = 5× faster) | Scroll |
+| `Ctrl+O` | Expand / collapse **all** tool outputs (long command output, subagent reports) |
+| `Ctrl+T` | Expand / collapse thinking blocks |
+| `Ctrl+X` or `/copy` | Copy the last answer to the clipboard (selecting text with the mouse copies it too) |
+| `/tree` | The whole session as a tree: jump to any message, `Ctrl+O` cycles filters (e.g. hide tool results), `Shift+L` labels a message |
+| `/export` | The session as an HTML page (read it in a browser) |
+
+When you scroll up, a hint `↓ Jump to latest message` appears; `Alt+>` goes back. Search
+finds only what is shown: collapsed outputs (`... 81 more lines`) are searched after `Ctrl+O`.
+pi's own defaults for search (`Ctrl+Shift+F`) and prompt jumps (`Ctrl+Shift+Up/Down`) are
+taken by kitty and Ptyxis, hence the `Alt` keys. Prefer the terminal's scrollback? `/settings`
+→ `tuiMode: regular`; then tmux copy mode (`Ctrl+/` `[`, vi keys, `/` to search) works.
+
+Watch out in pi-vim: **after `Esc` you are in NORMAL mode**, where letters are commands.
+Press `i` before typing a prompt or a `/command` (the mode is shown bottom-right).
+
+### Watching and reading subagents
+
+| What | How |
+|---|---|
+| Progress while they run | The `subagent` block in the conversation updates live: one line per task with status, current tool call, cost. The widget above the editor lists running batches and who waits for an answer |
+| A finished batch | The tool result shows every report (shortened); `Ctrl+O` expands it to the full, rendered reports |
+| **Any report, any time** | **`/agents`** or **`Alt+A`**: newest reports first (✓ done, ✗ failed, ⊘ aborted, age, model, cost). `Enter` opens a pager: `j`/`k` line, `Ctrl+D`/`Ctrl+U` half page, `Space`/`b` page, `g`/`G` top/end, `r` jumps to the report, `n`/`p` next/previous report, `q` closes. `/agents last` opens the newest one directly |
+| A report as a file | Inside `/rpi`: `thoughts/rpi/<run>/agents/`; otherwise `~/.pi/agent/orchestra/reports/<day>/`. Each file has status, model, cost, time, the task brief and the report: open it in nvim in another tmux pane |
+| Exactly what a subagent did | Its session (every tool call and result): `pi --session <file>` with the path from the report's **Session** line (`~/.pi/agent/orchestra/sessions/`) |
+| A subagent asks a question | The batch returns early with the question; in human mode you answer when pi asks you |
+| What a run cost, per role | `/rpi cost` (also in `rpi_status` and `costs.md` at the end) |
 
 ---
 
@@ -193,8 +238,9 @@ A model that is not available falls back to the parent's model (noted in the res
 ### Where things go
 
 - Subagent session files: `~/.pi/agent/orchestra/sessions/<day or run>/` - open one with `pi --session <file>` to see exactly what a subagent did. Delete old ones whenever you like.
-- Full reports of subagents in an RPI flow: `<run>/agents/`.
+- Reports of every subagent: `<run>/agents/` in an RPI flow, else `~/.pi/agent/orchestra/reports/<day>/` - browse them with `/agents` (`Alt+A`).
 - `Ctrl+O` on a subagent result shows every report rendered as markdown.
+- Costs per task in an RPI flow: `<run>/costs.jsonl` (one line per finished task: role, model, status, cost, tokens).
 
 ---
 
@@ -233,7 +279,8 @@ Research → plan → implement, after [ACE-FCA](https://github.com/humanlayer/a
 |---|---|
 | `/rpi <task>` | Start a flow; asks for the mode |
 | `/rpi human <task>` / `/rpi auto <task>` | Start in that mode |
-| `/rpi status` | Stage, phase, budgets, next steps |
+| `/rpi status` | Stage, phase, budgets, cost so far, next steps |
+| `/rpi cost` | Cost table of the run: each role and the orchestrator, with models, tasks (failed ones), cost and share of the total |
 | `/rpi mode auto` / `/rpi mode human` | Switch mode mid-flow (e.g. going to bed) |
 | `/rpi resume [id]` | Continue an unfinished flow (after a restart, crash, or `/new`); reports stale research and points at `handoff.md` |
 | `/rpi list` | Runs in this project |
@@ -353,6 +400,8 @@ Research describes the code at one commit. The check runs on `rpi_status`, on `/
 | `decisions.md` | every decision, assumption, risk and your gate feedback |
 | `log.md` | timeline of transitions, budgets, gates, compactions |
 | `handoff.md` | the orchestrator's notes at the last intentional compaction |
+| `agents/` | every subagent's report: status, model, cost, the brief, the report (`/agents` to browse) |
+| `costs.jsonl` / `costs.md` | cost per subagent task (written as tasks finish) / the table per role at the end (`/rpi cost` any time) |
 | `agents-md-proposal.md` | lessons of the run for the project's AGENTS.md (verified commands, constraints, pitfalls); you decide whether to apply it |
 | `agents/` | full reports of all subagents |
 | `state.json` | the flow state (resume uses it) |
@@ -462,6 +511,7 @@ node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the br
 | Problem | Fix |
 |---|---|
 | Changed a skill, agent, keybinding or the extension | `/reload` |
+| A provider's budget is used up for a while (e.g. Gemini's monthly cap) | move its roles to other models and park the old choices under `"$paused"` in `orchestra.json` (ignored by the extension; currently: `ideator-gemini` and `experiment-auditor` on Sonnet until Gemini resets). Copy them back to `roles` to restore. Unplanned outages are covered by `fallbacks` |
 | A subagent "model not available" | the role's model has no credentials: `/orchestra` → pick another, or `/login` |
 | `Shift+Enter` sends the prompt | Ptyxis/GNOME Terminal can't send it (see [Terminals](#terminals-kitty-vs-the-fedora-terminal-ptyxis)): use `\`+`Enter` or kitty. In kitty + tmux: restart the tmux server once (`tmux kill-server`) |
 | `Ctrl+H` deletes / `Ctrl+J` sends or breaks the line | the terminal-keys extension is not loaded: `/reload`, check `pi list` |

@@ -165,6 +165,33 @@ interface Batch {
 	snapshot?: Map<string, string>;
 	snapshotCwds?: string[];
 	outputsDir?: string;
+	/** Set inside an /rpi run: the run directory (costs.jsonl, log.md). */
+	runDir?: string;
+	/** Task indexes whose cost is already in costs.jsonl. */
+	costLogged: Set<number>;
+}
+
+/** Where reports of subagents outside an /rpi run are saved (one folder per day). */
+export const reportsRoot = () => path.join(getAgentDir(), "orchestra", "reports");
+const stamp = () => new Date().toLocaleString("sv-SE").replace(/[-: ]/g, "").replace(/^(\d{8})(\d{6}).*/, "$1-$2");
+
+/** One saved report: a machine-readable first line, a readable header, the brief, the report. */
+function reportMarkdown(batch: Batch, t: BatchTask, v: TaskView, full: string): string {
+	const c = t.child;
+	const meta = { label: t.label, role: t.def.name, status: c.status, model: v.model, cost: Number(c.usage.cost.toFixed(4)), durationMs: v.durationMs ?? 0, toolCalls: c.toolCalls, batch: batch.id, at: new Date().toISOString() };
+	const lines = [
+		`<!-- orchestra-report ${JSON.stringify(meta)} -->`,
+		`# ${t.label}`,
+		"",
+		`- **Status:** ${c.status}${c.status !== "completed" && c.error ? ` - ${oneLine(c.error, 400)}` : ""}`,
+		`- **Model:** ${v.model ?? "?"} · **Cost:** $${c.usage.cost.toFixed(3)} · **Time:** ${formatDuration(v.durationMs ?? 0)} · **Tool calls:** ${c.toolCalls}`,
+		`- **Batch:** ${batch.id} · **cwd:** ${t.cwd} · **owns:** ${t.owns === undefined ? "unrestricted" : t.owns.length ? t.owns.join(", ") : "nothing (read-only)"}`,
+	];
+	const notes = [...(t.note ? [t.note] : []), ...c.notes];
+	if (notes.length) lines.push(`- **Notes:** ${notes.join("; ")}`);
+	if (v.sessionFile) lines.push(`- **Session:** \`${v.sessionFile}\` (replay: \`pi --session <file>\`)`);
+	lines.push("", "## Task", "", c.opts.task.trim(), "", "## Report", "", full || "(no final message)", "");
+	return lines.join("\n");
 }
 
 export interface TaskView {
@@ -358,11 +385,12 @@ async function finalText(pi: ExtensionAPI, batch: Batch): Promise<{ text: string
 		const c = t.child;
 		const v = views[t.index];
 		const full = c.finalText();
-		if (batch.outputsDir && full) {
+		if (batch.outputsDir) {
 			try {
 				fs.mkdirSync(batch.outputsDir, { recursive: true });
-				const file = path.join(batch.outputsDir, `${batch.id}-${t.index + 1}-${t.def.name}.md`);
-				fs.writeFileSync(file, `# ${t.label}\n\n${full}\n`, "utf8");
+				// Timestamped: batch ids restart at b1 in every pi process (e.g. after /rpi resume).
+				const file = path.join(batch.outputsDir, `${stamp()}-${batch.id}-${t.index + 1}-${t.def.name}.md`);
+				fs.writeFileSync(file, reportMarkdown(batch, t, v, full), "utf8");
 				v.outputFile = file;
 			} catch {
 				/* best effort */
@@ -409,9 +437,9 @@ async function finalText(pi: ExtensionAPI, batch: Batch): Promise<{ text: string
 	const failures = failedTasks.length
 		? `⚠ ${failedTasks.length} of ${batch.tasks.length} failed: ${failedTasks.map((t) => `${t.label} (${oneLine(t.child.error ?? t.child.status, 160)})`).join("; ")}. Retry them with a better brief, or another model if the error comes from the provider (credits, quota, auth: see orchestra.json "fallbacks").`
 		: "";
-	if (failures && batch.outputsDir) {
+	if (failures && batch.runDir) {
 		try {
-			fs.appendFileSync(path.join(path.dirname(batch.outputsDir), "log.md"), `- ${new Date().toLocaleString("sv-SE").slice(0, 16)} batch ${batch.id}: ${oneLine(failures, 600)}\n`, "utf8");
+			fs.appendFileSync(path.join(batch.runDir, "log.md"), `- ${new Date().toLocaleString("sv-SE").slice(0, 16)} batch ${batch.id}: ${oneLine(failures, 600)}\n`, "utf8");
 		} catch {
 			/* best effort */
 		}
@@ -454,13 +482,33 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 	const startupAgents = [...discoverAgents(process.cwd(), false).values()];
 	const roster = startupAgents.map((a) => `${a.name} (${a.description})`).join(" | ");
 
+	/** Top level inside an /rpi run: one costs.jsonl line per finished task (nested subagents are included in their parent's usage). */
+	const logCosts = (batch: Batch, all = false) => {
+		if (identity.depth !== 0 || !batch.runDir) return;
+		const lines: string[] = [];
+		for (const t of batch.tasks) {
+			if ((!all && !t.child.finished) || batch.costLogged.has(t.index)) continue;
+			batch.costLogged.add(t.index);
+			const u = t.child.usage;
+			lines.push(JSON.stringify({ at: new Date().toISOString(), batch: batch.id, label: t.label, role: t.def.name, model: t.child.model ?? t.child.opts.model, status: t.child.status, cost: u.cost, input: u.input, output: u.output, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite }));
+		}
+		if (!lines.length) return;
+		try {
+			fs.appendFileSync(path.join(batch.runDir, "costs.jsonl"), `${lines.join("\n")}\n`, "utf8");
+		} catch {
+			/* best effort */
+		}
+	};
+
 	const finishCall = async (batch: Batch, outcome: "done" | "question" | "aborted", ctx: ExtensionContext) => {
 		const usage = batchUsage(batch);
 		const delta = subUsage(usage, batch.reported);
 		batch.reported = usage;
 		const piUsage = toPiUsage(delta);
+		logCosts(batch);
 		if (outcome === "aborted") {
 			for (const t of batch.tasks) t.child.abort("parent tool call was aborted");
+			logCosts(batch, true); // usage so far of the stopped tasks
 			batches.delete(batch.id);
 			for (const w of writerLog) if (w.batch === batch.id) w.to ??= Date.now();
 			const views = batch.tasks.map((t) => view(t, false));
@@ -625,7 +673,9 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 				taskByQid: new Map(),
 				delivered: new Set(),
 				reported: emptyUsage(),
-				outputsDir: runDir ? path.join(runDir, "agents") : undefined,
+				outputsDir: runDir ? path.join(runDir, "agents") : path.join(reportsRoot(), stamp().slice(0, 8)),
+				runDir,
+				costLogged: new Set(),
 			};
 			if (writers.length) {
 				batch.snapshotCwds = [...new Set(writers.map(cwdOf))];

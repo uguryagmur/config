@@ -17,6 +17,7 @@ import { registerCommands } from "./commands.ts";
 import { contextPressure, loadConfig } from "./config.ts";
 import { registerChildSide } from "./parent.ts";
 import { registerRalph } from "./ralph.ts";
+import { registerReports } from "./reports.ts";
 import { loadState, RPI_TOOLS, type RpiState, registerRpi, renderWidget, saveState, summary } from "./rpi.ts";
 import { readIdentity } from "./shared.ts";
 import { abortAllBatches, type Host, openBatches, registerSubagentTools } from "./subagent.ts";
@@ -62,6 +63,7 @@ export default function orchestra(pi: ExtensionAPI) {
 		});
 		registerRalph(pi);
 		registerCommands(pi);
+		registerReports(pi, () => (rpi ? rpi.runDir : undefined));
 
 		// Restore the flow this session was working on (resume, reload, fork).
 		pi.on("session_start", async (_event, ctx) => {

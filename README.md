@@ -147,6 +147,12 @@ slow commands took. → [all bash details](docs/bash.md)
 | `\`+`Enter` (or `Shift+Enter` in kitty) | New line (`Enter` sends) |
 | `Esc` `Esc` | Stop the agent |
 | `Ctrl+G` | Edit the prompt in nvim |
+| `PageUp`/`PageDown`, `Alt+U`/`Alt+D`, `Alt+Y`/`Alt+E` | Scroll the conversation: page, half page, line |
+| `Alt+P` / `Alt+N`, `Alt+<` / `Alt+>` | Previous / next of your prompts; top / back to the end |
+| `Alt+/` | Search the conversation (`Enter` next, `Shift+Enter` previous, `Esc` close) |
+| `Ctrl+O` | Expand / collapse tool output and subagent reports |
+| `/agents` or `Alt+A` | Browse every subagent's report in a pager (`j`/`k`, `Ctrl+D`/`U`, `n`/`p`, `q`) |
+| `/rpi status`, `/rpi cost` | Where a run is; what it cost per role |
 | `/rpi <task>`, `/rpi auto <task>` | Research → plan → implement flow, human-reviewed or overnight |
 | `/orchestra` | Model + thinking level per subagent role |
 | `/skill:rpi-research` `rpi-plan` `rpi-implement` | Each step on its own |
@@ -218,3 +224,4 @@ flowchart TD
 | `ralph-loop` | run the same prompt again and again with a fresh agent, one backlog item per round, e.g. overnight | commits per item, a log |
 
 Details: [docs/pi.md](docs/pi.md#3-skills).
+Planned improvements: [IDEAS.md](IDEAS.md).

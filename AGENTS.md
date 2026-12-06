@@ -19,6 +19,11 @@ changes the running setup immediately**. Treat it like production.
   and, for keys/commands, the cheat sheet in `README.md`.
 - Keep the owner's choices (models in `pi/orchestra.json`, colors, keys) unless asked.
 
+## Ideas backlog
+
+[IDEAS.md](IDEAS.md) lists improvements worth building (why and how). Build one only when
+asked, in its own commit, then mark it done there with what it became. New ideas go there too.
+
 ## Layout
 
 | Path | What | Installed as |
