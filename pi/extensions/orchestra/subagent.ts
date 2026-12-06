@@ -81,15 +81,24 @@ export function fallbackChain(config: OrchestraConfig, model: string | undefined
 	return chain;
 }
 
+/** "provider/model" with the provider swapped by providerOutsideRpi (outside /rpi runs only). */
+export function outsideRpiModel(config: OrchestraConfig, model: string | undefined, inRpi: boolean): string | undefined {
+	if (inRpi || !model) return model;
+	const slash = model.indexOf("/");
+	const to = slash > 0 ? config.providerOutsideRpi[model.slice(0, slash)] : undefined;
+	return to ? `${to}/${model.slice(slash + 1)}` : model;
+}
+
 /** user role config > orchestrator's per-task choice > agent file > user defaults > inherit. */
 export function resolveModel(
 	ctx: ExtensionContext,
 	config: OrchestraConfig,
 	def: AgentDef,
 	override: { model?: string; thinking?: string },
+	inRpi = false,
 ): Resolved {
 	const role = config.roles[def.name] ?? {};
-	let model = role.model ?? override.model ?? def.model ?? config.defaults.model;
+	let model = outsideRpiModel(config, role.model ?? override.model ?? def.model ?? config.defaults.model, inRpi);
 	const thinking =
 		role.thinking ?? (isThinkingLevel(override.thinking) ? override.thinking : undefined) ?? def.thinking ?? config.defaults.thinking ?? ctx.thinkingLevel;
 	let note: string | undefined;
@@ -98,7 +107,9 @@ export function resolveModel(
 		const found = slash > 0 ? ctx.modelRegistry.find(m.slice(0, slash), m.slice(slash + 1)) : undefined;
 		return !!found && ctx.modelRegistry.getAvailable().some((a) => a.provider === found.provider && a.id === found.id);
 	};
-	const chain = fallbackChain(config, model).filter(isAvailable);
+	// The chain is configured with in-run model names; look it up before the outside-run swap.
+	const configured = role.model ?? override.model ?? def.model ?? config.defaults.model;
+	const chain = [...new Set(fallbackChain(config, configured).map((m) => outsideRpiModel(config, m, inRpi)!))].filter((m) => m !== model && isAvailable(m));
 	if (model && !isAvailable(model)) {
 		const wanted = model;
 		model = chain.shift();
@@ -688,7 +699,7 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 			}
 
 			for (const [index, t] of labelled.entries()) {
-				const resolved = resolveModel(ctx, config, t.def, t.input);
+				const resolved = resolveModel(ctx, config, t.def, t.input, !!runDir);
 				const owns = ownsOf(t) ?? identity.owns;
 				const delegate = t.def.delegate && identity.depth + 2 <= config.maxDepth;
 				const tools = t.def.tools

@@ -131,6 +131,8 @@ export interface RpiState {
 	researchCommit?: string;
 	/** Discovery runs: locked preregistrations (sha256 per idea id), round, chosen idea. */
 	discovery?: { round: number; sealed: Record<string, { sha256: string; at: string }>; chosen?: string };
+	/** The session's model before /rpi switched it to the orchestrator model; restored when the run ends. */
+	restoreModel?: { model: string; thinking?: string };
 	/** The orchestrator's own model cost, summed from its session (subagents: costs.jsonl). */
 	costs?: { orchestrator: number; models: string[]; checkpoint: number };
 	/** Intentional compaction of the orchestrator's context (see index.ts). */
@@ -777,6 +779,7 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 			progressed(state, ctx);
 			if (to === "done") {
 				host.set(state, ctx);
+				await restoreSessionModel(pi, ctx, state);
 				const table = costTable(state);
 				fs.writeFileSync(path.join(state.runDir, "costs.md"), `# Costs: ${state.id}\n\n${table}\n\nSubagents from costs.jsonl (one line per task); the orchestrator from its session messages.\n`, "utf8");
 				return text(`✓ Flow ${state.id} is done.\n\n${summary(state)}\n\n## Costs (saved to costs.md)\n\n${table}\n\nWrite the final report for the user now (see the rpi-flow skill); include this cost table.`, { stage: to });
@@ -885,6 +888,7 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 				state.status = "aborted";
 				saveState(state);
 				host.set(state, ctx);
+				await restoreSessionModel(pi, ctx, state);
 				return text("The user stopped the flow. Briefly summarize where things stand and end your turn.", { decision });
 			}
 			if (decision === "auto") {
@@ -1067,9 +1071,31 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 	});
 }
 
+/**
+ * Put the session back on the model it had before /rpi (e.g. the subscription model after a run
+ * on the API-key orchestrator), so later chat prompts do not keep billing the run's model.
+ */
+export async function restoreSessionModel(pi: ExtensionAPI, ctx: ExtensionContext, state: RpiState) {
+	const r = state.restoreModel;
+	if (!r) return;
+	delete state.restoreModel;
+	saveState(state);
+	const slash = r.model.indexOf("/");
+	const model = slash > 0 ? ctx.modelRegistry.find(r.model.slice(0, slash), r.model.slice(slash + 1)) : undefined;
+	const ok = !!model && (await pi.setModel(model));
+	if (ok && r.thinking) pi.setThinkingLevel(r.thinking as Parameters<ExtensionAPI["setThinkingLevel"]>[0]);
+	if (ctx.hasUI) ctx.ui.notify(ok ? `RPI run ended: back to ${r.model}${r.thinking ? ` (${r.thinking})` : ""}.` : `RPI run ended; could not switch back to ${r.model}.`, ok ? "info" : "warning");
+}
+
 async function startFlow(pi: ExtensionAPI, host: RpiHost, ctx: ExtensionCommandContext, state: RpiState, resume: boolean) {
 	const config = loadConfig(ctx.cwd, ctx.isProjectTrusted());
 	const o = config.orchestrator;
+	const current = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined;
+	// Remember the chat model once per run (a resume in a session already on the orchestrator keeps the first one).
+	if (o.model && current && current !== o.model && !state.restoreModel) {
+		state.restoreModel = { model: current, thinking: pi.getThinkingLevel?.() };
+		saveState(state);
+	}
 	if (o.model) {
 		const slash = o.model.indexOf("/");
 		const model = slash > 0 ? ctx.modelRegistry.find(o.model.slice(0, slash), o.model.slice(slash + 1)) : undefined;
@@ -1139,10 +1165,12 @@ async function handleRpiCommand(pi: ExtensionAPI, host: RpiHost, args: string, c
 		saveState(active);
 		log(active, "aborted by the user");
 		host.set(active, ctx);
+		await restoreSessionModel(pi, ctx, active);
 		ctx.ui.notify("RPI flow aborted.", "info");
 		return;
 	}
 	if (first === "detach") {
+		if (active) await restoreSessionModel(pi, ctx, active);
 		pi.appendEntry("orchestra-rpi", { runDir: null });
 		host.set(undefined, ctx);
 		ctx.ui.notify("Detached from the RPI flow (it stays on disk; /rpi resume to continue).", "info");

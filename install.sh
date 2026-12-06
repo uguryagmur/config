@@ -51,6 +51,7 @@ agent_dir=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}
 install_one pi/settings.json    "$agent_dir/settings.json"
 install_one pi/keybindings.json "$agent_dir/keybindings.json"
 install_one pi/orchestra.json   "$agent_dir/orchestra.json"
+install_one pi/models.json      "$agent_dir/models.json"
 if [[ $repo != "$HOME/Shop/config" ]]; then
     echo "warning pi/settings.json loads the pi package from ~/Shop/config/pi, but this repo is at $repo:"
     echo "        move the repo there, or edit \"packages\" in pi/settings.json"

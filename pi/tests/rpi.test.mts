@@ -30,10 +30,19 @@ const ok = (name: string, cond: boolean, extra = "") => {
 const tools = new Map<string, any>();
 const handlers = new Map<string, Function[]>();
 const sent: { msg: any; opts: any }[] = [];
+const modelSwitches: string[] = [];
+const thinkingSwitches: string[] = [];
+const available = ["anthropic/claude-sonnet-5-5", "anthropic-api/claude-sonnet-5-5", "anthropic-api/claude-opus-5-5", "deepseek/deepseek-flash", "anthropic/claude-opus-5-5"];
 const pi: any = {
 	registerTool: (t: any) => tools.set(t.name, t),
 	registerCommand: () => {},
 	registerShortcut: () => {},
+	setModel: async (m: any) => {
+		modelSwitches.push(`${m.provider}/${m.id}`);
+		return true;
+	},
+	setThinkingLevel: (l: string) => thinkingSwitches.push(l),
+	getThinkingLevel: () => "high",
 	on: (ev: string, fn: Function) => handlers.set(ev, [...(handlers.get(ev) ?? []), fn]),
 	exec: async (cmd: string, args: string[], o: any) => {
 		try {
@@ -81,6 +90,12 @@ const ctx: any = {
 	ui,
 	sessionManager: { getBranch: () => [] },
 	isIdle: () => true,
+	modelRegistry: {
+		find: (provider: string, id: string) => ({ provider, id }),
+		getAvailable: () => available.map((m) => ({ provider: m.split("/")[0], id: m.split("/")[1] })),
+	},
+	model: { provider: "deepseek", id: "deepseek-flash" },
+	thinkingLevel: "high",
 };
 
 const rpiMod = await import(`${RT}/pkg/extensions/orchestra/rpi.ts`);
@@ -466,6 +481,41 @@ fs.writeFileSync(path.join(cr.runDir, "agents", "20261206-120000-b1-1-worker.md"
 fs.writeFileSync(path.join(cr.runDir, "agents", "b9-1-scout.md"), "# scout#1: old format\n\nbody\n");
 const found = reportsMod.findReports(ctx, cr.runDir);
 ok("findReports: new and old report formats, metadata parsed", found.some((x: any) => x.label === "worker#1: fix" && x.status === "failed" && x.cost === 0.12) && found.some((x: any) => x.label === "scout#1: old format"), JSON.stringify(found.map((x: any) => x.label)));
+
+// ---- API key only for /rpi: provider swap outside runs, model restored after a run ---------
+const cfgApi = { ...config, roles: { reviewer: { model: "anthropic-api/claude-sonnet-5-5" }, planner: { model: "anthropic-api/claude-fable-5-2" } }, providerOutsideRpi: { "anthropic-api": "anthropic" }, fallbacks: { "anthropic-api/claude-fable-5-2": "anthropic-api/claude-opus-5-5", "anthropic-api/claude-opus-5-5": "deepseek/deepseek-flash" } };
+const defOf = (name: string) => ({ name, description: "", prompt: "", source: "test" });
+let res = sub.resolveModel(ctx, cfgApi, defOf("reviewer"), {}, false);
+ok("outside /rpi: anthropic-api role runs on the subscription provider", res.model === "anthropic/claude-sonnet-5-5", JSON.stringify(res));
+res = sub.resolveModel(ctx, cfgApi, defOf("reviewer"), {}, true);
+ok("inside /rpi: the API-key provider", res.model === "anthropic-api/claude-sonnet-5-5", JSON.stringify(res));
+res = sub.resolveModel(ctx, cfgApi, defOf("planner"), {}, false);
+ok("outside /rpi: unavailable model -> fallback chain, swapped too", res.model === "anthropic/claude-opus-5-5" && JSON.stringify(res.fallbacks) === JSON.stringify(["deepseek/deepseek-flash"]), JSON.stringify(res));
+res = sub.resolveModel(ctx, cfgApi, defOf("planner"), {}, true);
+ok("inside /rpi: fallback chain on the API-key provider", res.model === "anthropic-api/claude-opus-5-5", JSON.stringify(res));
+const rs = rpiMod.createRun(proj, config, "Restore test", "auto");
+await attach(rs);
+const rst = rpiMod.loadState(rs.runDir)!;
+rst.restoreModel = { model: "anthropic/claude-sonnet-5-5", thinking: "high" };
+rpiMod.saveState(rst);
+await attach(rs);
+modelSwitches.length = 0;
+await call("rpi_config", { action: "set_size", size: "small", reason: "x" });
+await go("research");
+fs.writeFileSync(path.join(rs.runDir, "research/idea-1.md"), "x".repeat(300));
+await go("research_review");
+await go("idea_check", { idea_title: "A", idea_reasoning: "r" });
+await call("rpi_gate", { gate: "research", summary: "s" });
+await go("plan");
+await call("rpi_config", { action: "set_phases", phases: [{ name: "p1", goal: "g" }] });
+await go("plan_review");
+await call("rpi_gate", { gate: "plan", summary: "s" });
+await go("implement");
+await go("implement_review");
+await go("final_review", { verdict: "pass" });
+ok("before done: still on the run's model", modelSwitches.length === 0);
+await go("done");
+ok("done: the session goes back to the chat model and thinking level", modelSwitches.join() === "anthropic/claude-sonnet-5-5" && thinkingSwitches.at(-1) === "high" && !rpiMod.loadState(rs.runDir)!.restoreModel, modelSwitches.join());
 
 console.log(fail ? `\n${fail} FAILED` : "\nall passed");
 process.exit(fail ? 1 : 0);

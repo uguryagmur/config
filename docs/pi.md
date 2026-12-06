@@ -4,7 +4,8 @@ Config: [`pi/`](../pi). Installed by [`install.sh`](../install.sh):
 
 | Repo | Installed as | What |
 |---|---|---|
-| `pi/settings.json` | `~/.pi/agent/settings.json` (symlink) | default model, `packages`: this repo's `pi/` + `npm:pi-vim` |
+| `pi/settings.json` | `~/.pi/agent/settings.json` (symlink) | new sessions: `anthropic/claude-sonnet-5-5` (subscription), thinking `high`; `packages`: this repo's `pi/` + `npm:pi-vim` |
+| `pi/models.json` | `~/.pi/agent/models.json` (symlink) | the `anthropic-api` provider: Anthropic billed to an API key, for `/rpi` (see below) |
 | `pi/` (a pi package) | listed in settings as `~/Shop/config/pi`, loaded in place (not copied) | the **orchestra**, **terminal-keys** and **tps** extensions + the skills in `skills/` |
 | `pi/keybindings.json` | `~/.pi/agent/keybindings.json` (symlink) | Ctrl+h/j/k/l movement and friends |
 | `pi/orchestra.json` | `~/.pi/agent/orchestra.json` (symlink) | model + thinking level per agent role |
@@ -16,6 +17,22 @@ After editing anything here: `/reload` inside pi. Everything else in `~/.pi/agen
 The links work both ways. When pi saves a setting (`/settings`, picking a default model, the changelog version after an update) or `/orchestra` saves a model choice, the repo file changes too. `git diff` shows it; commit it or `git checkout` it.
 
 The package path `~/Shop/config/pi` assumes the repo lives at `~/Shop/config`. Elsewhere, edit `packages` in `pi/settings.json` (`install.sh` warns about it).
+
+### Anthropic: subscription for chats, API key for `/rpi`
+
+Two Anthropic credentials side by side, as two providers:
+
+| Provider | Credential | Used by |
+|---|---|---|
+| `anthropic` (built in) | your subscription: `/login` → Anthropic (OAuth) | every new session and normal prompts (`settings.json`: Sonnet 5.5, thinking high), and subagents you start outside `/rpi` |
+| `anthropic-api` (`pi/models.json`) | an API key in `~/.pi/agent/auth.json` | the `/rpi` orchestrator and every Anthropic role inside a run (`pi/orchestra.json`) |
+| `deepseek`, `google` | their API keys (as before) | always |
+
+- **Add the key:** `~/Shop/config/pi/scripts/set-api-key.sh anthropic-api` (hidden input; checked with a free request to Anthropic; saved with mode 600 next to your OAuth login). `/login` does not list custom providers, hence the script. Remove it: `set-api-key.sh --remove anthropic-api`.
+- **Starting `/rpi`** switches the session to `anthropic-api/claude-sonnet-5-5` (medium); when the run ends (done, stopped at a gate, `/rpi abort`, `/rpi detach`) it **switches back** to the model and thinking level you had, so later prompts go to the subscription again.
+- **Subagents outside a run** (you ask for a subagent in a normal chat, Ralph loops): `providerOutsideRpi` in `orchestra.json` maps `anthropic-api` to `anthropic`, so they use the subscription too.
+- **Before the key exists**, `anthropic-api` models count as unavailable: `/rpi` warns and keeps the current model, and Anthropic roles start on their `fallbacks` (the batch result says so). Add the key before a real run.
+- `anthropic-api`'s models are copies of pi's catalog entries (prices, limits, thinking levels); after a pi update that changes them, refresh `pi/models.json` from `pi-ai`'s `providers/data/anthropic.json`.
 
 > **Cost:** with Anthropic subscription auth, pi (a third-party harness) is billed per token. Every subagent is a full model session. Parallel research, reviews and overnight flows multiply that. That is why the bulk roles (scouting, implementing) are on a cheap model (DeepSeek V4.1 Flash, $0.30 / $1.20 per million tokens in/out) and the strongest models are kept for planning and review. The live choice per role is in `pi/orchestra.json`; `/orchestra` shows it and changes it.
 
@@ -508,7 +525,8 @@ node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the br
 
 | Key | Default | Meaning |
 |---|---|---|
-| `orchestrator` | `{model: anthropic/claude-sonnet-5-5, thinking: medium}` | model/thinking of the main session during `/rpi` (falls back to the current model if unavailable) |
+| `orchestrator` | `{model: anthropic-api/claude-sonnet-5-5, thinking: medium}` | model/thinking of the main session during `/rpi` (falls back to the current model if unavailable); the previous model is restored when the run ends |
+| `providerOutsideRpi` | `{}` (shipped: `{"anthropic-api": "anthropic"}`) | provider swaps for subagents started outside an `/rpi` run |
 | `defaults` | `{}` | fallback for roles without an entry |
 | `roles.<name>` | see `pi/orchestra.json` or `/orchestra show` | `{model: "provider/id", thinking: "off…max"}` per role |
 | `defaultMode` | `human` | mode preselected by `/rpi <task>` |

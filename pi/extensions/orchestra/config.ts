@@ -34,6 +34,12 @@ export interface OrchestraConfig {
 	 * Followed as a chain, at most 3 steps.
 	 */
 	fallbacks: Record<string, string>;
+	/**
+	 * Provider swaps for subagents started OUTSIDE an /rpi run, e.g. {"anthropic-api": "anthropic"}:
+	 * roles configured on the API-key provider use the subscription (OAuth) provider in normal
+	 * chats, so the API key is only billed by /rpi runs.
+	 */
+	providerOutsideRpi: Record<string, string>;
 	/** Mode a new /rpi flow uses when none is given: "human" asks for review at gates. */
 	defaultMode: Mode;
 	/** Max subagents running at the same time (per pi process). */
@@ -75,6 +81,7 @@ export const DEFAULT_CONFIG: OrchestraConfig = {
 	defaults: {},
 	roles: {},
 	fallbacks: {},
+	providerOutsideRpi: {},
 	defaultMode: "human",
 	maxConcurrency: 4,
 	maxParallelTasks: 8,
@@ -144,6 +151,11 @@ function merge(base: OrchestraConfig, raw: Record<string, unknown> | undefined):
 	if (raw.fallbacks && typeof raw.fallbacks === "object") {
 		for (const [from, to] of Object.entries(raw.fallbacks as Record<string, unknown>)) {
 			if (typeof to === "string" && to.includes("/") && from.includes("/")) next.fallbacks[from] = to.trim();
+		}
+	}
+	if (raw.providerOutsideRpi && typeof raw.providerOutsideRpi === "object") {
+		for (const [from, to] of Object.entries(raw.providerOutsideRpi as Record<string, unknown>)) {
+			if (typeof to === "string" && to.trim()) next.providerOutsideRpi[from] = to.trim();
 		}
 	}
 	if (raw.defaultMode === "auto" || raw.defaultMode === "human") next.defaultMode = raw.defaultMode;

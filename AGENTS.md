@@ -34,7 +34,7 @@ asked, in its own commit, then mark it done there with what it became. New ideas
 | `nvim/scripts/` | helper commands (`pi-latex`) | `~/.local/bin/` |
 | `kitty/` | looks like Ptyxis; Shift+Enter mapping | `~/.config/kitty` |
 | `pi/` | pi package: `extensions/` (orchestra, terminal-keys, tps), `skills/`, `agents/`, `scripts/` | listed in `pi/settings.json` |
-| `pi/{settings,keybindings,orchestra}.json` | pi configuration | `~/.pi/agent/` |
+| `pi/{settings,keybindings,orchestra,models}.json` | pi configuration (`models.json`: the `anthropic-api` provider; keys live only in `~/.pi/agent/auth.json`) | `~/.pi/agent/` |
 | `install.sh` | symlinks (or `--copy`), backups to `~/.config-backup/<ts>/`, idempotent | - |
 | `bootstrap.sh` | fresh Fedora: dnf packages, Rust, pi, then `install.sh` | - |
 | `docs/` | one document per tool; `README.md` has the cheat sheet | - |

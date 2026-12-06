@@ -2,7 +2,8 @@
   "$schema": "https://pi.dev/schemas/settings.schema.json",
   "lastChangelogVersion": "1.8.0",
   "defaultProvider": "anthropic",
-  "defaultModel": "claude-opus-4-8",
+  "defaultModel": "claude-sonnet-5-5",
+  "defaultThinkingLevel": "high",
   "hideThinkingBlock": true,
   "packages": [
     "~/Shop/config/pi",

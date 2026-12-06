@@ -68,6 +68,10 @@ git clone git@github.com:uguryagmur/config.git ~/Shop/config && cd ~/Shop/config
 pi itself: `curl -fsSL https://pi.dev/install.sh | sh` (before `./install.sh`, which then installs
 the pi packages). Keep the repo at `~/Shop/config`: pi loads its package from there.
 
+pi logins (machine-local, never in the repo): `/login` → Anthropic (your subscription, used by
+normal chats), DeepSeek and Google with their API keys, and the Anthropic **API key** for `/rpi`
+runs with `pi/scripts/set-api-key.sh anthropic-api` ([why two](docs/pi.md#anthropic-subscription-for-chats-api-key-for-rpi)).
+
 With symlinks the repo **is** the config: edit a file here (or in nvim via `~/.config/nvim`) and
 it applies on the next start or reload. Changes the tools save themselves also land here: the
 nvim plugin lockfile, pi's default model, `/orchestra` choices. `git status` shows them.
