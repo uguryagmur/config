@@ -21,6 +21,7 @@ export interface ReportFile {
 	model?: string;
 	cost?: number;
 	role?: string;
+	tps?: number;
 }
 
 function readMeta(file: string): ReportFile | undefined {
@@ -39,7 +40,7 @@ function readMeta(file: string): ReportFile | undefined {
 	if (meta) {
 		try {
 			const m = JSON.parse(meta[1]);
-			return { file, mtime, label: String(m.label ?? path.basename(file)), status: m.status, model: m.model, cost: m.cost, role: m.role };
+			return { file, mtime, label: String(m.label ?? path.basename(file)), status: m.status, model: m.model, cost: m.cost, role: m.role, tps: typeof m.tps === "number" ? m.tps : undefined };
 		} catch {}
 	}
 	// Reports written before the header existed: "# <label>" on the first line.
@@ -158,7 +159,7 @@ export async function openReports(ctx: ExtensionContext, activeRunDir: string | 
 	if (arg === "last") return page(ctx, reports, 0);
 	const options = reports.map(
 		(r, i) =>
-			`${String(i + 1).padStart(2)}. ${icon(r.status)} ${age(r.mtime).padStart(3)}  ${r.label}${r.model ? `  · ${r.model.replace(/^[^/]+\//, "")}` : ""}${r.cost !== undefined ? `  · $${r.cost.toFixed(3)}` : ""}`,
+			`${String(i + 1).padStart(2)}. ${icon(r.status)} ${age(r.mtime).padStart(3)}  ${r.label}${r.model ? `  · ${r.model.replace(/^[^/]+\//, "")}` : ""}${r.cost !== undefined ? `  · $${r.cost.toFixed(3)}` : ""}${r.tps !== undefined ? `  · ${r.tps} tok/s` : ""}`,
 	);
 	const pick = await ctx.ui.select("Subagent reports (newest first) - Enter opens, Esc closes", options);
 	if (!pick) return;

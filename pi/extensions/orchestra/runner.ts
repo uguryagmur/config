@@ -14,6 +14,7 @@ import * as path from "node:path";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { Message } from "@earendil-works/pi-ai";
 import type { AgentDef } from "./agents.ts";
+import { isDelta, SpeedMeter } from "./speed.ts";
 import { ASK_MARKER, ENV, emptyUsage, type Mode, oneLine, type UsageStats } from "./shared.ts";
 
 export type ChildStatus = "pending" | "running" | "waiting" | "completed" | "failed" | "aborted";
@@ -131,6 +132,8 @@ export class ChildAgent {
 	sessionFile?: string;
 	question?: ChildQuestion;
 	notes: string[] = [];
+	/** Generation speed of this child's model (tokens/s while streaming, time to first token). */
+	readonly speed = new SpeedMeter();
 	readonly done: Promise<void>;
 
 	private proc?: ChildProcess;
@@ -359,6 +362,7 @@ export class ChildAgent {
 					this.usage.cacheWrite += u?.cacheWrite ?? 0;
 					this.usage.cost += u?.cost?.total ?? 0;
 					this.usage.contextTokens = u?.totalTokens ?? this.usage.contextTokens;
+					this.speed.end(u?.output ?? 0);
 					this.model = msg.model ? `${msg.provider}/${msg.model}` : this.model;
 					this.stopReason = msg.stopReason;
 					if (msg.errorMessage) this.error = msg.errorMessage;
@@ -378,6 +382,12 @@ export class ChildAgent {
 				this.changed();
 				break;
 			}
+			case "turn_start":
+				this.speed.request();
+				break;
+			case "message_update":
+				if (isDelta(rec.assistantMessageEvent?.type)) this.speed.delta();
+				break;
 			case "tool_execution_start":
 				this.resumeIfAnswered();
 				this.toolCalls++;

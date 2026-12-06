@@ -28,6 +28,7 @@ import {
 	relativeInside,
 } from "./ownership.ts";
 import { ChildAgent, type ChildStatus, setConcurrencyLimit } from "./runner.ts";
+import { fmtSeconds, fmtTps } from "./speed.ts";
 import {
 	addUsage,
 	capText,
@@ -178,13 +179,14 @@ const stamp = () => new Date().toLocaleString("sv-SE").replace(/[-: ]/g, "").rep
 /** One saved report: a machine-readable first line, a readable header, the brief, the report. */
 function reportMarkdown(batch: Batch, t: BatchTask, v: TaskView, full: string): string {
 	const c = t.child;
-	const meta = { label: t.label, role: t.def.name, status: c.status, model: v.model, cost: Number(c.usage.cost.toFixed(4)), durationMs: v.durationMs ?? 0, toolCalls: c.toolCalls, batch: batch.id, at: new Date().toISOString() };
+	const tps = c.speed.average;
+	const meta = { label: t.label, role: t.def.name, status: c.status, model: v.model, cost: Number(c.usage.cost.toFixed(4)), durationMs: v.durationMs ?? 0, toolCalls: c.toolCalls, tps: tps === undefined ? undefined : Number(tps.toFixed(1)), batch: batch.id, at: new Date().toISOString() };
 	const lines = [
 		`<!-- orchestra-report ${JSON.stringify(meta)} -->`,
 		`# ${t.label}`,
 		"",
 		`- **Status:** ${c.status}${c.status !== "completed" && c.error ? ` - ${oneLine(c.error, 400)}` : ""}`,
-		`- **Model:** ${v.model ?? "?"} · **Cost:** $${c.usage.cost.toFixed(3)} · **Time:** ${formatDuration(v.durationMs ?? 0)} · **Tool calls:** ${c.toolCalls}`,
+		`- **Model:** ${v.model ?? "?"} · **Cost:** $${c.usage.cost.toFixed(3)} · **Time:** ${formatDuration(v.durationMs ?? 0)} · **Tool calls:** ${c.toolCalls}${tps !== undefined ? ` · **Speed:** ${fmtTps(tps)} tok/s, first token after ${fmtSeconds(c.speed.averageTtftMs)} on average` : ""}`,
 		`- **Batch:** ${batch.id} · **cwd:** ${t.cwd} · **owns:** ${t.owns === undefined ? "unrestricted" : t.owns.length ? t.owns.join(", ") : "nothing (read-only)"}`,
 	];
 	const notes = [...(t.note ? [t.note] : []), ...c.notes];
@@ -210,6 +212,8 @@ export interface TaskView {
 	note?: string;
 	sessionFile?: string;
 	outputFile?: string;
+	/** Average generation speed, tokens/s (undefined until a reply was long enough to measure). */
+	tps?: number;
 }
 
 export interface BatchDetails {
@@ -269,6 +273,7 @@ function view(t: BatchTask, full: boolean): TaskView {
 		durationMs: c.startedAt ? (c.endedAt ?? Date.now()) - c.startedAt : undefined,
 		note: [t.note, ...c.notes].filter(Boolean).join("; ") || undefined,
 		sessionFile: c.sessionFile,
+		tps: c.speed.average,
 	};
 }
 
@@ -396,7 +401,7 @@ async function finalText(pi: ExtensionAPI, batch: Batch): Promise<{ text: string
 				/* best effort */
 			}
 		}
-		const header = `### ${t.index + 1}. ${t.label} - ${statusIcon(c.status)} ${c.status} (${formatDuration(v.durationMs ?? 0)}, ${c.toolCalls} tool calls${c.usage.cost ? `, $${c.usage.cost.toFixed(3)}` : ""}${v.model ? `, ${v.model}` : ""})`;
+		const header = `### ${t.index + 1}. ${t.label} - ${statusIcon(c.status)} ${c.status} (${formatDuration(v.durationMs ?? 0)}, ${c.toolCalls} tool calls${c.usage.cost ? `, $${c.usage.cost.toFixed(3)}` : ""}${v.model ? `, ${v.model}` : ""}${v.tps !== undefined ? `, ${fmtTps(v.tps)} tok/s` : ""})`;
 		const extra: string[] = [];
 		if (t.note) extra.push(`Note: ${t.note}`);
 		if (c.notes.length) extra.push(`Note: ${c.notes.join("; ")}`);
@@ -806,7 +811,7 @@ function renderBatchResult(result: any, options: { expanded: boolean; isPartial?
 	if (!options.expanded || d.state !== "done") {
 		let text = `${head}${total.cost ? theme.fg("dim", `  ${formatUsage(total)}`) : ""}`;
 		for (const t of d.tasks) {
-			text += `\n${theme.fg(color(t.status), `${statusIcon(t.status)}`)} ${theme.fg("accent", t.label)}${t.durationMs ? theme.fg("dim", ` ${formatDuration(t.durationMs)}`) : ""}`;
+			text += `\n${theme.fg(color(t.status), `${statusIcon(t.status)}`)} ${theme.fg("accent", t.label)}${t.durationMs ? theme.fg("dim", ` ${formatDuration(t.durationMs)}`) : ""}${t.tps !== undefined ? theme.fg("dim", ` ${fmtTps(t.tps)} tok/s`) : ""}`;
 			if (t.activity && t.status !== "completed") text += theme.fg("muted", `  ${oneLine(t.activity, 70)}`);
 			if (t.status === "completed" && t.output) text += theme.fg("dim", `  ${oneLine(t.output, 70)}`);
 			if ((t.status === "failed" || t.status === "aborted") && t.error) text += theme.fg("error", `  ${oneLine(t.error, 70)}`);
@@ -824,7 +829,7 @@ function renderBatchResult(result: any, options: { expanded: boolean; isPartial?
 		box.addChild(new Spacer(1));
 		box.addChild(
 			new Text(
-				`${theme.fg(color(t.status), statusIcon(t.status))} ${theme.fg("toolTitle", theme.bold(t.label))}${theme.fg("dim", `  ${formatUsage(t.usage, t.model)}`)}`,
+				`${theme.fg(color(t.status), statusIcon(t.status))} ${theme.fg("toolTitle", theme.bold(t.label))}${theme.fg("dim", `  ${formatUsage(t.usage, t.model)}${t.tps !== undefined ? ` ${fmtTps(t.tps)} tok/s` : ""}`)}`,
 				0,
 				0,
 			),

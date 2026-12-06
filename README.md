@@ -153,6 +153,7 @@ slow commands took. → [all bash details](docs/bash.md)
 | `Ctrl+O` | Expand / collapse tool output and subagent reports |
 | `/agents` or `Alt+A` | Browse every subagent's report in a pager (`j`/`k`, `Ctrl+D`/`U`, `n`/`p`, `q`) |
 | `/rpi status`, `/rpi cost` | Where a run is; what it cost per role |
+| footer, `/tps` | Generation speed: tok/s of the last reply, time to first token, average per model |
 | `/rpi <task>`, `/rpi auto <task>` | Research → plan → implement flow, human-reviewed or overnight |
 | `/orchestra` | Model + thinking level per subagent role |
 | `/skill:rpi-research` `rpi-plan` `rpi-implement` | Each step on its own |

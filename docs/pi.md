@@ -5,7 +5,7 @@ Config: [`pi/`](../pi). Installed by [`install.sh`](../install.sh):
 | Repo | Installed as | What |
 |---|---|---|
 | `pi/settings.json` | `~/.pi/agent/settings.json` (symlink) | default model, `packages`: this repo's `pi/` + `npm:pi-vim` |
-| `pi/` (a pi package) | listed in settings as `~/Shop/config/pi`, loaded in place (not copied) | the **orchestra** and **terminal-keys** extensions + the skills in `skills/` |
+| `pi/` (a pi package) | listed in settings as `~/Shop/config/pi`, loaded in place (not copied) | the **orchestra**, **terminal-keys** and **tps** extensions + the skills in `skills/` |
 | `pi/keybindings.json` | `~/.pi/agent/keybindings.json` (symlink) | Ctrl+h/j/k/l movement and friends |
 | `pi/orchestra.json` | `~/.pi/agent/orchestra.json` (symlink) | model + thinking level per agent role |
 | (npm) `pi-vim` | installed by pi into `~/.pi/agent/npm/` | vim modes in the prompt editor |
@@ -140,6 +140,28 @@ Press `i` before typing a prompt or a `/command` (the mode is shown bottom-right
 | Exactly what a subagent did | Its session (every tool call and result): `pi --session <file>` with the path from the report's **Session** line (`~/.pi/agent/orchestra/sessions/`) |
 | A subagent asks a question | The batch returns early with the question; in human mode you answer when pi asks you |
 | What a run cost, per role | `/rpi cost` (also in `rpi_status` and `costs.md` at the end) |
+| How fast each subagent's model was | tok/s on each task line of the batch result, in the report header (**Speed**) and in the `/agents` list |
+
+### Speed: tokens per second
+
+The **tps** extension (`pi/extensions/tps.ts`) adds the generation speed to the footer after
+every reply:
+
+```text
+395 tok/s · first token 0.5s · deepseek-flash avg 395
+```
+
+- **tok/s**: output tokens divided by the time from the first streamed token to the end of
+  the reply, so waiting in the provider's queue and reading the prompt are not mixed in.
+  Output tokens include thinking, so a model that thinks a lot is measured on everything it
+  generates.
+- **first token**: time from the request to the first streamed token (TTFT), which grows
+  with the prompt size and the provider's load.
+- **avg**: token-weighted average of the current model in this session.
+- `/tps`: average speed and first-token time of every model used in this session.
+- Very short replies (under 16 tokens or 0.1 s) are skipped: tokens arrive in network bursts,
+  so their timing says nothing.
+- Subagents are measured the same way; see the line above. `PI_TPS=0` turns the footer item off.
 
 ---
 
