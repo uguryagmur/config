@@ -7,8 +7,9 @@
 #   pi/scripts/set-api-key.sh --remove anthropic-api
 #
 # Writes ~/.pi/agent/auth.json (or $PI_CODING_AGENT_DIR/auth.json), mode 600, keeping every
-# other entry (e.g. your Anthropic OAuth login under "anthropic"). anthropic-* keys are
-# checked first with a free request (GET /v1/models); nothing is billed.
+# other entry (e.g. your Anthropic OAuth login under "anthropic"). anthropic-* and deepinfra
+# keys are checked first with a free request (Anthropic GET /v1/models, DeepInfra GET /v1/me);
+# nothing is billed.
 set -euo pipefail
 
 usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
@@ -24,15 +25,23 @@ else
     read -rsp "API key for $provider (input hidden): " key
     echo
     [[ -n $key ]] || { echo "set-api-key: empty key, nothing saved" >&2; exit 1; }
+    # The key goes to curl on stdin (-H @-), not on its command line, where ps could show it.
+    vendor="" code=""
     if [[ $provider == anthropic* ]]; then
-        code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://api.anthropic.com/v1/models \
-            -H "x-api-key: $key" -H "anthropic-version: 2023-06-01" || true)
-        case $code in
-            200) echo "key accepted by Anthropic" ;;
-            401|403) echo "set-api-key: Anthropic rejected the key (HTTP $code); nothing saved" >&2; exit 1 ;;
-            *) echo "warning: could not verify the key (HTTP ${code:-none}); saving it anyway" >&2 ;;
-        esac
+        vendor=Anthropic
+        code=$(printf 'x-api-key: %s\nanthropic-version: 2023-06-01\n' "$key" | curl -s -o /dev/null -w '%{http_code}' \
+            --max-time 20 -H @- https://api.anthropic.com/v1/models || true)
+    elif [[ $provider == deepinfra* ]]; then
+        vendor=DeepInfra
+        code=$(printf 'Authorization: Bearer %s\n' "$key" | curl -s -o /dev/null -w '%{http_code}' \
+            --max-time 20 -H @- https://api.deepinfra.com/v1/me || true)
     fi
+    case $vendor:$code in
+        :*) ;;
+        *:200) echo "key accepted by $vendor" ;;
+        *:401|*:403) echo "set-api-key: $vendor rejected the key (HTTP $code); nothing saved" >&2; exit 1 ;;
+        *) echo "warning: could not verify the key (HTTP ${code:-none}); saving it anyway" >&2 ;;
+    esac
 fi
 
 mkdir -p "$(dirname "$auth")"

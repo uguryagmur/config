@@ -5,7 +5,7 @@ Config: [`pi/`](../pi). Installed by [`install.sh`](../install.sh):
 | Repo | Installed as | What |
 |---|---|---|
 | `pi/settings.json` | `~/.pi/agent/settings.json` (symlink) | new sessions: `anthropic/claude-sonnet-5-5` (subscription), thinking `high`; `packages`: this repo's `pi/` + `npm:pi-vim` |
-| `pi/models.json` | `~/.pi/agent/models.json` (symlink) | the `anthropic-api` provider: Anthropic billed to an API key, for `/rpi` (see below) |
+| `pi/models.json` | `~/.pi/agent/models.json` (symlink) | extra providers: `anthropic-api` (Anthropic billed to an API key, for `/rpi`) and `deepinfra` (see below) |
 | `pi/` (a pi package) | listed in settings as `~/Shop/config/pi`, loaded in place (not copied) | the **orchestra**, **terminal-keys** and **tps** extensions + the skills in `skills/` |
 | `pi/keybindings.json` | `~/.pi/agent/keybindings.json` (symlink) | Ctrl+h/j/k/l movement and friends |
 | `pi/orchestra.json` | `~/.pi/agent/orchestra.json` (symlink) | model + thinking level per agent role |
@@ -33,6 +33,28 @@ Two Anthropic credentials side by side, as two providers:
 - **Subagents outside a run** (you ask for a subagent in a normal chat, Ralph loops): `providerOutsideRpi` in `orchestra.json` maps `anthropic-api` to `anthropic`, so they use the subscription too.
 - **Before the key exists**, `anthropic-api` models count as unavailable: `/rpi` warns and keeps the current model, and Anthropic roles start on their `fallbacks` (the batch result says so). Add the key before a real run.
 - `anthropic-api`'s models are copies of pi's catalog entries (prices, limits, thinking levels); after a pi update that changes them, refresh `pi/models.json` from `pi-ai`'s `providers/data/anthropic.json`.
+
+### DeepInfra
+
+DeepInfra is not built into pi; `pi/models.json` adds it as the provider `deepinfra` (OpenAI-compatible, `https://api.deepinfra.com/v1/openai`).
+
+- **Add the key:** `~/Shop/config/pi/scripts/set-api-key.sh deepinfra` (hidden input; checked with a free request to DeepInfra's `/v1/me`; saved in `~/.pi/agent/auth.json`). Until then the `deepinfra` models do not show up in `/model`.
+- **Use a model:** `/model` → search "deepinfra", or `pi --model deepinfra/deepseek-ai/DeepSeek-V4.1-Flash`. In `orchestra.json` a role takes the same name, e.g. `"scout": {"model": "deepinfra/deepseek-ai/DeepSeek-V4.1-Flash"}`.
+- **Configured models** (prices per million tokens in/out, from DeepInfra's list):
+
+| Model | In / out | Context | Thinking |
+|---|---|---|---|
+| `deepseek-ai/DeepSeek-V4.1-Flash` | $0.20 / $0.60 | 1M | always on |
+| `deepseek-ai/DeepSeek-V4-Pro` | $1.30 / $2.60 | 1M | always on |
+| `moonshotai/Kimi-K3.1-Pro` | $2.00 / $10.00 | 1M | always on |
+| `zai-org/GLM-5.3` | $0.90 / $4.00 | 1M | always on |
+| `Qwen/Qwen3.8-Max` | $1.65 / $4.95 | 256K | off/low/medium/high |
+| `MiniMaxAI/MiniMax-M3` | $0.28 / $1.10 | 512K | always on |
+| `openai/gpt-oss-120b` | $0.04 / $0.17 | 128K | off/low/medium/high |
+
+- **More models, or prices changed:** `node ~/Shop/config/pi/scripts/deepinfra-models.mjs list [filter]` shows what DeepInfra serves (`*` = configured); `add <id>...`, `remove <id>...`, and `refresh` (prices/context; your hand edits to `compat` and thinking are kept). Then `/reload`.
+- **Thinking:** models DeepInfra tags `reasoning_effort` get pi's off/low/medium/high (`"none"` = off). The other reasoning models think on every request, so pi offers only `high` for them. DeepSeek, Kimi, GLM and MiniMax send their earlier reasoning back with tool calls, as their own APIs need.
+- **Not checked live yet:** the thinking settings follow DeepInfra's model tags and pi's catalog for the same models on other hosts. Routing and the key were tested (pi lists the models and sends the key to DeepInfra). If a model rejects a request (an error about `reasoning_effort` or `reasoning_content`), edit its `compat` in `pi/models.json`.
 
 > **Cost:** with Anthropic subscription auth, pi (a third-party harness) is billed per token. Every subagent is a full model session. Parallel research, reviews and overnight flows multiply that. That is why the bulk roles (scouting, implementing) are on a cheap model (DeepSeek V4.1 Flash, $0.30 / $1.20 per million tokens in/out) and the strongest models are kept for planning and review. The live choice per role is in `pi/orchestra.json`; `/orchestra` shows it and changes it.
 

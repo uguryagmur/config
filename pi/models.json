@@ -165,6 +165,245 @@
           }
         }
       ]
+    },
+    "deepinfra": {
+      "name": "DeepInfra",
+      "baseUrl": "https://api.deepinfra.com/v1/openai",
+      "api": "openai-completions",
+      "models": [
+        {
+          "id": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "name": "DeepSeek-V4.1-Flash (DeepInfra)",
+          "input": [
+            "text",
+            "image"
+          ],
+          "cost": {
+            "input": 0.2,
+            "output": 0.6,
+            "cacheRead": 0.006,
+            "cacheWrite": 0
+          },
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": null,
+            "minimal": null,
+            "low": null,
+            "medium": null,
+            "high": "high",
+            "xhigh": null,
+            "max": null
+          },
+          "compat": {
+            "supportsStore": false,
+            "supportsDeveloperRole": false,
+            "maxTokensField": "max_tokens",
+            "supportsStrictMode": false,
+            "requiresReasoningContentOnAssistantMessages": true,
+            "supportsReasoningEffort": false
+          }
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V4-Pro",
+          "name": "DeepSeek-V4-Pro (DeepInfra)",
+          "input": [
+            "text"
+          ],
+          "cost": {
+            "input": 1.3,
+            "output": 2.6,
+            "cacheRead": 0.1,
+            "cacheWrite": 0
+          },
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": null,
+            "minimal": null,
+            "low": null,
+            "medium": null,
+            "high": "high",
+            "xhigh": null,
+            "max": null
+          },
+          "compat": {
+            "supportsStore": false,
+            "supportsDeveloperRole": false,
+            "maxTokensField": "max_tokens",
+            "supportsStrictMode": false,
+            "requiresReasoningContentOnAssistantMessages": true,
+            "supportsReasoningEffort": false
+          }
+        },
+        {
+          "id": "moonshotai/Kimi-K3.1-Pro",
+          "name": "Kimi-K3.1-Pro (DeepInfra)",
+          "input": [
+            "text",
+            "image"
+          ],
+          "cost": {
+            "input": 2,
+            "output": 10,
+            "cacheRead": 0.2,
+            "cacheWrite": 0
+          },
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": null,
+            "minimal": null,
+            "low": null,
+            "medium": null,
+            "high": "high",
+            "xhigh": null,
+            "max": null
+          },
+          "compat": {
+            "supportsStore": false,
+            "supportsDeveloperRole": false,
+            "maxTokensField": "max_tokens",
+            "supportsStrictMode": false,
+            "requiresReasoningContentOnAssistantMessages": true,
+            "supportsReasoningEffort": false
+          }
+        },
+        {
+          "id": "zai-org/GLM-5.3",
+          "name": "GLM-5.3 (DeepInfra)",
+          "input": [
+            "text"
+          ],
+          "cost": {
+            "input": 0.9,
+            "output": 4,
+            "cacheRead": 0.2,
+            "cacheWrite": 0
+          },
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": null,
+            "minimal": null,
+            "low": null,
+            "medium": null,
+            "high": "high",
+            "xhigh": null,
+            "max": null
+          },
+          "compat": {
+            "supportsStore": false,
+            "supportsDeveloperRole": false,
+            "maxTokensField": "max_tokens",
+            "supportsStrictMode": false,
+            "requiresReasoningContentOnAssistantMessages": true,
+            "supportsReasoningEffort": false
+          }
+        },
+        {
+          "id": "Qwen/Qwen3.8-Max",
+          "name": "Qwen3.8-Max (DeepInfra)",
+          "input": [
+            "text"
+          ],
+          "cost": {
+            "input": 1.65,
+            "output": 4.951,
+            "cacheRead": 0.206,
+            "cacheWrite": 0
+          },
+          "contextWindow": 256000,
+          "maxTokens": 64000,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": "none",
+            "minimal": null,
+            "low": "low",
+            "medium": "medium",
+            "high": "high",
+            "xhigh": null,
+            "max": null
+          },
+          "compat": {
+            "supportsStore": false,
+            "supportsDeveloperRole": false,
+            "maxTokensField": "max_tokens",
+            "supportsStrictMode": false,
+            "supportsReasoningEffort": true
+          }
+        },
+        {
+          "id": "MiniMaxAI/MiniMax-M3",
+          "name": "MiniMax-M3 (DeepInfra)",
+          "input": [
+            "text",
+            "image"
+          ],
+          "cost": {
+            "input": 0.28,
+            "output": 1.1,
+            "cacheRead": 0.056,
+            "cacheWrite": 0
+          },
+          "contextWindow": 524288,
+          "maxTokens": 131072,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": null,
+            "minimal": null,
+            "low": null,
+            "medium": null,
+            "high": "high",
+            "xhigh": null,
+            "max": null
+          },
+          "compat": {
+            "supportsStore": false,
+            "supportsDeveloperRole": false,
+            "maxTokensField": "max_tokens",
+            "supportsStrictMode": false,
+            "requiresReasoningContentOnAssistantMessages": true,
+            "supportsReasoningEffort": false
+          }
+        },
+        {
+          "id": "openai/gpt-oss-120b",
+          "name": "gpt-oss-120b (DeepInfra)",
+          "input": [
+            "text"
+          ],
+          "cost": {
+            "input": 0.037,
+            "output": 0.17,
+            "cacheRead": 0.0185,
+            "cacheWrite": 0
+          },
+          "contextWindow": 131072,
+          "maxTokens": 32768,
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": "none",
+            "minimal": null,
+            "low": "low",
+            "medium": "medium",
+            "high": "high",
+            "xhigh": null,
+            "max": null
+          },
+          "compat": {
+            "supportsStore": false,
+            "supportsDeveloperRole": false,
+            "maxTokensField": "max_tokens",
+            "supportsStrictMode": false,
+            "supportsReasoningEffort": true
+          }
+        }
+      ]
     }
   }
 }

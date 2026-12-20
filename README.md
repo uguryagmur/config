@@ -71,6 +71,8 @@ the pi packages). Keep the repo at `~/Shop/config`: pi loads its package from th
 pi logins (machine-local, never in the repo): `/login` → Anthropic (your subscription, used by
 normal chats), DeepSeek and Google with their API keys, and the Anthropic **API key** for `/rpi`
 runs with `pi/scripts/set-api-key.sh anthropic-api` ([why two](docs/pi.md#anthropic-subscription-for-chats-api-key-for-rpi)).
+DeepInfra: `pi/scripts/set-api-key.sh deepinfra`; models are managed with
+`pi/scripts/deepinfra-models.mjs` ([DeepInfra](docs/pi.md#deepinfra)).
 
 With symlinks the repo **is** the config: edit a file here (or in nvim via `~/.config/nvim`) and
 it applies on the next start or reload. Changes the tools save themselves also land here: the
