@@ -8,8 +8,11 @@
 //   docs/pi.md                         a verbatim copy of the diagram, the size/budget table
 //   all skills + docs                  every mermaid diagram renders (check-mermaid.mjs)
 //
-//   skills/*/SKILL.md                  every skill: a "For humans" section with a diagram,
-//                                      listed in README.md and docs/pi.md
+//   skills/*/SKILL.md                  what the agent reads: short (size limit), a description that
+//                                      says WHEN to use it, every reference file linked
+//   skills/*/README.md                 what the owner reads (never loaded by the agent): purpose and
+//                                      a diagram (rpi-flow keeps its diagram in SKILL.md)
+//                                      every skill is listed in the root README.md and docs/pi.md
 //
 // Run from anywhere: node pi/scripts/check-sync.mjs   (exit 1 on any mismatch)
 //                    node pi/scripts/check-sync.mjs --fix   (first copies the skill's flow
@@ -87,12 +90,25 @@ check("every rpi_* tool is mentioned in the skill or the stage cards", !undocume
 
 // --- every skill is explained where humans look ------------------------------------------
 const skillNames = fs.readdirSync(path.join(pkg, "skills")).filter((d) => fs.existsSync(path.join(pkg, "skills", d, "SKILL.md")));
+// SKILL.md is loaded into the model every time the skill runs: keep it short. The human
+// explanation (what it does, why, a diagram) lives in the skill's README.md, which is not loaded.
+const SKILL_MAX_BYTES = { default: 6144, "rpi-flow": 9216 };
 for (const name of skillNames) {
 	const body = read(`skills/${name}/SKILL.md`);
 	const front = body.match(/^---\n(?:[\s\S]*?\n)?name: ([\w-]+)/);
-	const humans = body.indexOf("## For humans");
-	check(`skill ${name}: has a "## For humans" section with a diagram`, humans >= 0 && body.indexOf("```mermaid", humans) >= 0 && body.indexOf("```mermaid", humans) < (body.indexOf("\n## ", humans + 5) === -1 ? Infinity : body.indexOf("\n## ", humans + 5)));
+	const description = body.match(/^description: (.*)$/m)?.[1] ?? "";
+	const userOnly = /^disable-model-invocation: true$/m.test(body);
+	const limit = SKILL_MAX_BYTES[name] ?? SKILL_MAX_BYTES.default;
+	check(`skill ${name}: SKILL.md is at most ${limit} bytes`, Buffer.byteLength(body) <= limit, `${Buffer.byteLength(body)} bytes: cut what the model already knows, move the rest to references/`);
+	check(`skill ${name}: description is a trigger ("Use when ...", at most 300 characters)`, userOnly || (description.startsWith("Use when") && description.length <= 300), `${description.length} characters: ${description.slice(0, 80)}`);
 	check(`skill ${name}: frontmatter name matches the directory`, front?.[1] === name, `name: ${front?.[1]}`);
+	const readmeFile = path.join(pkg, "skills", name, "README.md");
+	const readmeBody = fs.existsSync(readmeFile) ? fs.readFileSync(readmeFile, "utf8") : "";
+	const diagramIn = name === "rpi-flow" ? body : readmeBody;
+	check(`skill ${name}: README.md for humans, with a diagram`, readmeBody.length > 0 && diagramIn.includes("```mermaid"), name === "rpi-flow" ? "README.md missing, or no diagram in SKILL.md" : "skills/<name>/README.md missing or without a mermaid diagram");
+	const refsDir = path.join(pkg, "skills", name, "references");
+	const unlinked = fs.existsSync(refsDir) ? fs.readdirSync(refsDir).filter((f) => f.endsWith(".md") && !body.includes(f)) : [];
+	check(`skill ${name}: every references/*.md is linked from SKILL.md`, !unlinked.length, unlinked.join(", "));
 	const docsSkills = docs.slice(docs.indexOf("## 3. Skills"), docs.indexOf("## 4."));
 	check(`skill ${name}: listed in docs/pi.md "Skills"`, docsSkills.includes(`\`${name}\``));
 	const readmeSkills = readme.slice(readme.indexOf("## pi skills, explained"));
@@ -128,7 +144,7 @@ const checker = path.join(pkg, "skills/data-flow-analysis/scripts/check-mermaid.
 const withMermaid = [
 	...fs.readdirSync(path.join(pkg, "skills")).flatMap((d) => {
 		const dir = path.join(pkg, "skills", d);
-		const files = [path.join(dir, "SKILL.md")];
+		const files = [path.join(dir, "SKILL.md"), path.join(dir, "README.md")];
 		const refs = path.join(dir, "references");
 		if (fs.existsSync(refs)) files.push(...fs.readdirSync(refs).map((f) => path.join(refs, f)));
 		return files;

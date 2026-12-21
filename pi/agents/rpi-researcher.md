@@ -17,7 +17,7 @@ Method:
 - Follow the data and control flow end to end for the paths the idea touches. Check the tests and how the code is built.
 - For large areas you may run a few scouts in parallel (read-only, `owns: []`), then verify their key claims yourself.
 - Prefer primary evidence (code, tests, build files) over comments and docs; note when they disagree.
-- Brief says "facts only" (an area document): leave the assessment out; describe the area so that several ideas can be judged against it.
+- Brief says "facts only" (an area document): leave the assessment out; describe the area so that several ideas can be judged against it. Your brief then contains the questions and the baseline, not the ticket: answer the questions; do not guess what change is intended, and do not go looking for the ticket text in the run directory (`task.md`).
 - Before claiming something can be moved, removed or changed safely: list every reference (rg / language server / build graph) and follow its transitive dependencies to the leaves (`cargo tree`, `mvn dependency:tree`, imports of imports). Write down the commands you ran. Without that evidence it is an open risk, not a fact.
 - Look for prior art: `git log -S<symbol>`, `git log --grep=<topic>` - how was the most similar change done before?
 - Record `git rev-parse --short HEAD` at the top of your document.

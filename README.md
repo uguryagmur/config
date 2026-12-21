@@ -69,10 +69,12 @@ pi itself: `curl -fsSL https://pi.dev/install.sh | sh` (before `./install.sh`, w
 the pi packages). Keep the repo at `~/Shop/config`: pi loads its package from there.
 
 pi logins (machine-local, never in the repo): `/login` → Anthropic (your subscription, used by
-normal chats), DeepSeek and Google with their API keys, and the Anthropic **API key** for `/rpi`
+normal chats and the researcher and reviewer roles), and the Anthropic **API key** for the `/rpi` orchestrator
 runs with `pi/scripts/set-api-key.sh anthropic-api` ([why two](docs/pi.md#anthropic-subscription-for-chats-api-key-for-rpi)).
-DeepInfra: `pi/scripts/set-api-key.sh deepinfra`; models are managed with
-`pi/scripts/deepinfra-models.mjs` ([DeepInfra](docs/pi.md#deepinfra)).
+Most subagents run on the **local Qwen4 model** (llama.cpp at `127.0.0.1:8080`, started with
+`~/Shop/qwen/qwen4-serve.sh`; [Local model](docs/pi.md#local-model-qwen4-llamacpp)). Optional: DeepInfra
+(`pi/scripts/set-api-key.sh deepinfra`; models are managed with `pi/scripts/deepinfra-models.mjs`,
+[DeepInfra](docs/pi.md#deepinfra)) and DeepSeek / Google with their API keys.
 
 With symlinks the repo **is** the config: edit a file here (or in nvim via `~/.config/nvim`) and
 it applies on the next start or reload. Changes the tools save themselves also land here: the
@@ -123,6 +125,8 @@ The session badge (top left) turns red after the prefix and yellow in copy mode.
 | `Space c a` | Code action | `Space c r` | Rename symbol |
 | `]d` / `[d` | Next / prev diagnostic | `Space c f` | Format |
 | `]h` / `[h` | Next / prev git change | `Space g p` | Preview change |
+| `Space g l` / `Space g m` | Review last commit / whole run | `Space g v` / `Space g V` | Diffview open / close |
+| `Space g k` / `Space g x` | Keep / reject hunk | `Space g D` | Compare vs `HEAD~1` |
 | `gcc` | Comment line | `saiw"` / `sd"` | Add / delete surround |
 | `C-h/j/k/l` | Move between splits | `Space w` / `Space q` | Save / quit |
 
@@ -183,8 +187,8 @@ Mermaid needs `npm install -g --prefix ~/.local @mermaid-js/mermaid-cli` once.
 
 A **skill** is a playbook in Markdown (`pi/skills/<name>/SKILL.md`) that pi reads when a
 task matches its description - or when you type `/skill:<name> <request>`. Each one starts
-with a "For humans" part and a diagram, so you can read what the agent will do before it
-does it. The heavy lifting happens in **subagents**: separate pi processes with a fresh
+has a `README.md` next to it (what it does, why, a diagram) so you can read what the agent will do
+before it does it; the model itself reads only the short `SKILL.md`. The heavy lifting happens in **subagents**: separate pi processes with a fresh
 context (roles in `pi/agents/`, models per role with `/orchestra`).
 
 How they fit together - `/rpi` runs the whole chain, every skill also works on its own:
@@ -208,9 +212,12 @@ flowchart TD
     P --> I["rpi-implement: phase by phase, reviewed"]
     I -.->|"many independent edits"| PO["parallel-orchestration: split into orthogonal waves"]
     I -.->|"same edit at many call sites"| LSC["large-scale-change: codemod, expand, shards, contract"]
+    I -.->|"C++ concurrency or hot path"| CV["cpp-verify: sanitizers, benchmark compare"]
     I --> D(["done"])
     D -.->|"lessons learned"| PC["project-context: short, verified AGENTS.md block for the project"]
     RL["ralph-loop: same prompt in a loop, unattended, for a backlog"]
+    HE["harness-eval: measure your own skills and settings"]
+    LM["learn-mode: you guess, explain and answer at the gates"]
 ```
 
 | Skill | In plain words | You get |
@@ -228,7 +235,10 @@ flowchart TD
 | `large-scale-change` | the same edit at hundreds of places (rename, API migration): a tool makes the edit, the old and new form coexist, the files are split into small shards that are built, tested and committed one by one (in parallel), then the old form is removed | a codemod script, one commit per shard, nothing half-migrated |
 | `data-flow-analysis` | follow one piece of data through the code: every function, branch and shape change | a report with flowchart, call-sequence and data-shape diagrams |
 | `parallel-orchestration` | split a big job into waves of independent tasks, each owning different files, and run them side by side | integrated, verified changes |
-| `ralph-loop` | run the same prompt again and again with a fresh agent, one backlog item per round, e.g. overnight | commits per item, a log |
+| `ralph-loop` | run the same prompt again and again with a fresh agent, one backlog item per round, e.g. overnight; every round uses the model you have selected (good for a small local model) | commits per item, a log |
+| `cpp-verify` | C++ changes that touch concurrency or a hot path: sanitizers in separate builds (only new findings count), repeated thread-sanitizer runs, benchmarks compared with a significance test | a verdict table: baseline, now, verdict |
+| `learn-mode` | an optional layer for human mode so **you** learn while the AI works: guess before reading the research, explain the riskiest phase before approving, answer three questions after each phase, write the hot-path work packages yourself | `learned.md` |
+| `harness-eval` | measure your own setup instead of believing it: the same small task in two variants of the skills or settings, compared on cost, time and review loops | a results table |
 
 Details: [docs/pi.md](docs/pi.md#3-skills).
 Planned improvements: [IDEAS.md](IDEAS.md).

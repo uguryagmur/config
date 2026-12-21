@@ -1,46 +1,11 @@
 ---
 name: project-context
-description: Create, refresh or audit a short, verified "project context" block in a project's AGENTS.md - build/test/lint commands that were actually run, where things live, conventions with their source, and pitfalls agents ran into - so every future agent session starts with facts instead of rediscovering (or mis-guessing) them. Use when a repository has no or stale agent instructions, after an /rpi run produced lessons, or when asked to set up AGENTS.md.
+description: Use when a repository has no or stale agent instructions, after an /rpi run produced lessons, or when asked to set up AGENTS.md: create, refresh or audit a short verified project-context block there. Produces an AGENTS.md diff of run commands, layout, conventions and pitfalls.
 ---
 
 # Project context (a verified AGENTS.md block)
 
-## For humans: what this does and why
-
-Every new agent session starts knowing nothing about your project. It guesses the test
-command, picks the wrong directory, repeats the mistake the last session already made.
-`AGENTS.md` is the open, tool-neutral place for instructions agents read first (pi, Codex,
-Amp, Cursor and others load it). The BMad method's advice for existing codebases is to keep
-it **short and verified** rather than writing prose copies of the code: the code is already
-there and agents read it well; what they lack is the knowledge that is *not* in the code -
-which command really runs the fast tests, which directory is generated, which mistake
-everyone makes once.
-
-This skill maintains one block inside `AGENTS.md`, between markers, so your own text around
-it is never touched:
-
-- **Commands** - build, test (full and targeted), lint, format, run - each one actually run,
-  with how long it took;
-- **Layout** - only what is not obvious from the tree (generated code, vendored code, where
-  the entry points are);
-- **Conventions** - each with its source (linter config, CONTRIBUTING, CI);
-- **Pitfalls** - concrete mistakes agents made here, and what to do instead.
-
-```mermaid
-flowchart TD
-    A(["repository"]) --> E{"AGENTS.md block exists?"}
-    E -->|no| C["collect: README, CONTRIBUTING, CI config, build files, existing AGENTS.md / CLAUDE.md"]
-    E -->|yes| AU["audit it: scripts/verify-context.sh (runs every command, checks every path)"]
-    C --> R["run each candidate command, time it; keep only what works"]
-    AU --> R
-    R --> P["add pitfalls: from the user, or from an /rpi run's lessons"]
-    P --> W["write the block between the markers (max ~60 lines)"]
-    W --> V["verify again: scripts/verify-context.sh"]
-    V --> H(["show the diff to the user; they decide what goes in"])
-```
-
-What you get: an `AGENTS.md` (created, or with the block updated) where every command is
-known to work at a stated commit, plus a verification report.
+Maintain a short, verified `project-context` block between markers in `AGENTS.md`.
 
 ## The block
 
@@ -69,21 +34,19 @@ known to work at a stated commit, plus a verification report.
 
 ## Steps
 
-1. **Read** what exists: `AGENTS.md`, `CLAUDE.md`, `.cursor/rules`, README, CONTRIBUTING, CI workflows, build files. Existing team instructions are kept; the block only adds verified facts.
-2. **Commands.** Derive candidates from CI and build files; run each (`scripts/verify-context.sh` can run a draft block), record the duration; drop or fix what fails. A targeted test command per main area is the most valuable line in the file.
-3. **Layout, conventions, pitfalls.** Only what an agent could not see quickly from the code, each with its source. Pitfalls come from the user, from review findings, or from an `/rpi` run's lessons (`agents-md-proposal.md`).
-4. **Write** the block between the markers (create `AGENTS.md` if missing; never edit text outside the markers). Keep it under ~60 lines: link to docs instead of copying them.
-5. **Verify** with `scripts/verify-context.sh AGENTS.md` (runs every command in the Commands table with a timeout, checks that every backticked path in the block exists) and put the commit into the heading.
-6. **Show the diff** to the user. Never commit it yourself.
+1. **Read:** existing `AGENTS.md`, `CLAUDE.md`, `.cursor/rules`, README, CONTRIBUTING, CI, build files. Keep team text; the block adds verified facts.
+2. **Commands:** candidates from CI/build files; run each, record duration, drop/fix failures. A targeted test per main area matters most; `scripts/verify-context.sh` runs a draft block.
+3. **Layout/conventions/pitfalls:** only what the code does not show quickly, each with its source. Pitfalls from the user, review findings, or an `/rpi` run's `agents-md-proposal.md`.
+4. **Write:** between the markers (create `AGENTS.md` if missing; never edit outside). Under ~60 lines: link docs, do not copy.
+5. **Verify:** `scripts/verify-context.sh AGENTS.md` (runs every Commands command with a timeout, checks every backticked path; trailing slashes fixed: missing `dir/` → `MISSING`, file used as `dir/` → `NOT A DIR`). Put the commit in the heading.
+6. **Show the diff** to the user; never commit.
 
 ## Audit mode
 
-`/skill:project-context audit`: run the verifier on the existing block, report what fails or
-no longer exists, propose the corrected block. Useful after big refactors and as the first
-step of an `/rpi` baseline.
+`/skill:project-context audit`: run the verifier, report what fails or vanished, propose the corrected block (after big refactors, first `/rpi` baseline step).
 
 ## Rules
 
-- Verified or out: a command that was not run, or a rule without a source, does not go in.
-- Short beats complete: the code is the documentation of the code.
-- The user owns the file: show diffs, do not commit, never touch text outside the markers.
+- Verified or out: unrun commands and unsourced rules do not go in.
+- Short beats complete: the code documents itself.
+- The user owns the file: show diffs, no commits, never edit outside the markers.

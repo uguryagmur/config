@@ -1,49 +1,15 @@
 ---
 name: rpi-analyze
-description: Cross-check the documents of a change against each other before implementing - every requirement and constraint traced to a phase and a test, every planned work package traced back to a requirement, no contradictions between task, research, decision and plan. Read-only; produces a traceability matrix and a findings list. Use after writing a plan, before approving it, or when asked whether a plan covers the task.
+description: Use when checking that a plan covers a task before approving it, or after writing a plan: cross-checks task, research, decision and plan, producing a traceability matrix and findings.
 ---
 
 # RPI analyze - is the plan consistent with everything else?
 
-## For humans: what this does and why
-
-By the time a plan exists there are four or five documents: the task, research, the chosen
-idea, the plan - written at different times, often by different agents. They drift: a
-requirement gets lost between research and plan, the plan quietly does more than asked, a
-constraint stated in the baseline ("no new dependencies", "keep the wire format") is
-violated by a phase, the same thing gets two names. GitHub's Spec Kit has a step for
-exactly this (`/analyze`); this skill is the same idea for our documents.
-
-It **changes nothing**. It reads the documents and produces two things:
-1. a **traceability matrix**: each requirement and constraint → the phase/work package
-   that delivers it → the test or command that proves it;
-2. a **findings list**, by severity, each with where it is and how to fix it.
-
-```mermaid
-flowchart TD
-    A(["task, baseline (constraints), research, decision, plan"]) --> R["1. extract: requirements, constraints and compatibility boundaries, plan items"]
-    R --> M["2. build the matrix: requirement -> phase / WP -> verification"]
-    M --> G1{"requirement without a phase or without a check?"}
-    M --> G2{"work package without a requirement? (scope creep)"}
-    M --> G3{"constraint violated by a phase?"}
-    M --> G4{"contradiction or drift between documents?"}
-    G1 & G2 & G3 & G4 --> F["3. findings: CRITICAL / HIGH / MEDIUM / LOW, each with location and fix"]
-    F --> V{"any CRITICAL?"}
-    V -->|yes| X(["plan is not ready: fix before approving"])
-    V -->|no| OK(["ready, with the listed risks"])
-```
-
-## When to use it
-
-- After a plan is written and before it is approved (in `/rpi`, the plan reviewer does this as part of plan review).
-- Before the final review, to check every requirement against its evidence.
-- Any time you ask "does this plan actually cover the ticket?".
+Read-only cross-check of the change's documents. Standalone version; in `/rpi` the plan reviewer runs it (`rpi_status`).
 
 ## Inputs
 
-Whatever exists: the task/ticket; the baseline's **Constraints** (project rules with evidence)
-and **compatibility boundaries** (what this task must not change); research documents;
-decision; plan. Inside an `/rpi` run they are in the run directory.
+Whatever exists: task/ticket; baseline **Constraints** and **compatibility boundaries**; research; decision; plan. Files live under `artifactsDir` (`~/.pi/agent/orchestra.json`; default `thoughts`).
 
 ## Checks
 
@@ -60,8 +26,7 @@ decision; plan. Inside an `/rpi` run they are in the run directory.
 
 ## Output
 
-Write (standalone) `thoughts/plans/<plan-name>-analysis.md`, or (in `/rpi`) the
-`## Traceability` section of the plan plus the findings in the plan review:
+Write `thoughts/plans/<plan-name>-analysis.md`:
 
 ```markdown
 ## Traceability

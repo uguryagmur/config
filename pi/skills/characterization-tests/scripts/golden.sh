@@ -7,7 +7,8 @@
 #   golden.sh list                            recorded cases
 #
 # Cases live in ${GOLDEN_DIR:-tests/golden}/<name>.golden (output) and <name>.cmd (the command,
-# shell-quoted, re-run from the directory it was recorded in). Set GOLDEN_SCRUB to a sed -E
+# shell-quoted, re-run from the directory it was recorded in - relative to the checkout's top
+# inside git, so worktrees and CI clones check their own code). Set GOLDEN_SCRUB to a sed -E
 # expression to normalize volatile output when recording, e.g.
 # GOLDEN_SCRUB='s/[0-9]{4}-[0-9]{2}-[0-9]{2}T[^ ]*/<time>/g'; it is stored with the case.
 set -euo pipefail
@@ -43,8 +44,18 @@ check_one() { # <name> -> 0 same, 1 changed, 2 malformed case file
     # a .cmd holds the directory on line 1 and the shell-quoted command on line 2
     [[ -n ${cwd:-} && -n ${cmd:-} ]] || {
         echo "golden: malformed $cmdfile - line 1 must be the directory and line 2 the command (re-record with: golden.sh record $name -- ...)" >&2
-        exit 2
+        return 2
     }
+    # "git:<dir>" is relative to the top of the checkout that runs the check, so the same case
+    # checks a worktree, a CI clone or another machine - not the checkout it was recorded in.
+    # Older cases store an absolute path; they still work, but only in that checkout.
+    if [[ $cwd == git:* ]]; then
+        local top
+        top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "golden: $name was recorded inside a git checkout; run the check inside one" >&2; return 2; }
+        cwd="$top/${cwd#git:}"
+    elif [[ $(git rev-parse --show-toplevel 2>/dev/null) != "$(cd "$cwd" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null)" ]]; then
+        echo "golden: warning: $name runs in $cwd, which is not this checkout (re-record it to make it portable)" >&2
+    fi
     local actual
     actual=$(mktemp)
     eval "run_case \"\$cwd\" $cmd" >"$actual"
@@ -63,7 +74,8 @@ case $action in
         [[ $name =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "name: letters, digits, . _ - /" >&2; exit 2; }
         mkdir -p "$(dirname -- "$dir/$name")"
         scrub=${GOLDEN_SCRUB:-}
-        { pwd; printf '%q ' "$@"; echo; printf '%s\n' "$scrub"; } >"$dir/$name.cmd"
+        if prefix=$(git rev-parse --show-prefix 2>/dev/null); then where="git:${prefix%/}"; else where=$PWD; fi
+        { printf '%s\n' "$where"; printf '%q ' "$@"; echo; printf '%s\n' "$scrub"; } >"$dir/$name.cmd"
         run_case "$PWD" "$@" >"$dir/$name.golden"
         echo "recorded $dir/$name.golden"
         ;;

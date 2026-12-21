@@ -8,13 +8,11 @@ Paths starting with `skills/` point into the pi package and are absolute when yo
 1. Read `task.md` and every file the task mentions, completely.
 2. Size the task with `rpi_config set_size` (with a reason). It sets the starting budgets and what research must produce:
 
-   | size | when | required artifacts |
-   |---|---|---|
-   | small | one area, < ~200 changed lines, no shared code | none (the baseline doc is optional) |
-   | medium | several files or areas | baseline; impact map if shared code may change |
-   | large | many areas, risky, or unfamiliar code | baseline + impact map |
-   | brownfield | public API / library with dependents, or > ~100k lines | baseline + impact map, human gates recommended |
-   | discovery | the idea itself is unknown: find a strategy / algorithm / approach, validate it by experiment, then build it (greenfield) | `discovery/frame.md`; then the `discover` and `experiment` stages |
+   - small (one area, < ~200 changed lines, no shared code): no artifact required (baseline doc optional);
+   - medium (several files or areas): baseline; impact map if shared code may change;
+   - large (many areas, risky, unfamiliar code): baseline + impact map;
+   - brownfield (public API / library with dependents, or > ~100k lines): baseline + impact map, human gates recommended;
+   - discovery (the idea itself is unknown: find a strategy / algorithm / approach, validate by experiment, then build it): `discovery/frame.md`, then the `discover` and `experiment` stages.
 
    Re-size later (`set_size` again, with a reason) when research reveals more coupling; budgets never drop below what is used.
 3. Large/brownfield: first generate the repo map (`node skills/repo-map/scripts/repo-map.mjs --max-lines 300 > research/repo-map.md`, focused on the task's directories in huge repositories) and name it in every scout and researcher brief.
@@ -54,14 +52,14 @@ Paths starting with `skills/` point into the pi package and are absolute when yo
 1. Write `research/00-questions.md`:
    - objective research questions about how the relevant system works today (describe what IS; do not leak the intended solution into the questions);
    - 2-4 genuinely different candidate ideas (where the change lives, mechanism, scope). Always include the smallest change that could work. Trivial tasks: 1 idea is fine.
-2. **Large or unfamiliar codebases: facts by area first, ideas second.** Dispatch one `rpi-researcher` per *area* (facts only, owns `research/area-<n>-<slug>.md`), then the idea researchers assess against those documents instead of each re-deriving (and contradicting) the facts. Smaller tasks: go straight to the idea researchers.
+2. **Large or unfamiliar codebases: facts by area first, ideas second.** Dispatch one `rpi-researcher` per *area* (facts only, owns `research/area-<n>-<slug>.md`). **Brief area researchers with `research/00-questions.md` and the baseline only, never `task.md`**: a researcher who sees the ticket writes opinions instead of facts. Then the idea researchers (who do get `task.md`) assess against the area documents instead of each re-deriving (and contradicting) the facts. Smaller tasks: go straight to the idea researchers.
 3. **Impact map** (required for large/brownfield - the tool refuses research_review without it; medium: when a public API, shared type, build file or module boundary may change): a researcher or scouts write `research/02-impact.md`:
    - every symbol/file the candidate ideas would touch → **all** its references: callers, implementations/overrides, tests, examples, benchmarks, bindings/FFI, macros/codegen, docs, other packages of the workspace, reflection or string-based lookups;
    - public API surface affected (exported items, headers, wire/file formats, config keys) and who outside the repo may depend on it;
    - **test coverage** of each touched behavior: covered by which test, or untested (this decides whether the plan needs a phase 0 with characterization tests);
-   - **dependency depth**: for anything that would move, split or drop a dependency, follow the transitive imports to the leaves and list what would come along. (This is how the published parquet-java attempt failed: classes "could be moved" until nested dependencies surfaced.)
-   - use the build tool's own graph where it exists (`cargo tree`, `cargo metadata`, `mvn dependency:tree`, `gradle dependencies`, `pipdeptree`, `nm`/`ldd`, compile_commands.json) and the language server or `rg` for references; record the commands so they can be re-run.
-4. **Mikado probe** (large/brownfield; for every idea that moves, splits, deletes or re-wires modules, dependencies or widely used signatures): `skills/mikado-probe/scripts/probe-worktree.sh create <idea>` → one `mikado-prober` per idea with `cwd` = the printed worktree path and `owns: ["**"]` (parallel probes are fine, one worktree each); save each report to `research/03-probe-<idea>.md`; add its surprises to the impact map; `probe-worktree.sh remove <idea>`. The probe tries the change in a throwaway copy and lets the build reveal the prerequisites - evidence that reading alone misses.
+   - **dependency depth**: for anything that would move, split or drop a dependency, follow the transitive imports to the leaves and list what would come along ("X can be moved" claims fail on nested dependencies).
+   - use the build tool's own graph where it exists (`cargo tree`, `mvn dependency:tree`, `cmake --graphviz`, `bazel query 'rdeps(...)'`, `clang -H`) and, for references, the language server over `rg`: **C++ with a `compile_commands.json`: use clangd** (a clangd MCP server if one is configured under `/mcp`, else `clangd --check` / `clang-query`); `rg` misses references through macros, templates and overloads, so use it only to cross-check. Record the commands so they can be re-run.
+4. **Mikado probe** (large/brownfield; for every idea that moves, splits, deletes or re-wires modules, dependencies or widely used signatures): `skills/mikado-probe/scripts/probe-worktree.sh create <idea>` → one `mikado-prober` per idea with `cwd` = the printed worktree path and `owns: ["**"]` (parallel probes are fine, one worktree each). Compiled projects: tell the prober to build out of tree (`probe-worktree.sh build-dir <idea>`), see `skills/mikado-probe/SKILL.md`. Save each report to `research/03-probe-<idea>.md`; add its surprises to the impact map; `probe-worktree.sh remove <idea>`.
 5. **Prior art**: how were similar changes done before? `git log -S<symbol>`, `git log --grep`, the most similar existing feature. The best template for a brownfield change is the last one that went well; note it in the impact or idea documents.
 6. Dispatch one `rpi-researcher` per idea in ONE `subagent` call. Each owns `research/idea-<n>-<slug>.md`. Brief: task.md, questions, baseline, area docs, impact map, the idea's probe report (if any), the idea, its output path, "facts first (path:line), then assessment". Data-movement questions: add a `data-flow-tracer`.
 7. Coming back from a review or human feedback: dispatch only what closes the listed gaps (update existing docs or add a new idea).
@@ -83,11 +81,13 @@ Paths starting with `skills/` point into the pi package and are absolute when yo
    After a gate decision other than approve, follow it: the tool refuses to go forward until the requested loop is made (free) or the user approves at a new `rpi_gate`.
 3. OK → `rpi_gate` gate `research` with a summary: task in one line, ideas considered, chosen idea and why, blast radius (files / public API / dependents), top risks, paths to decision.md and the research docs. Brownfield work: this is the highest-leverage review of the whole run - ask the human to read the impact map and decision.md, not only the summary.
    - Self-review first in auto mode: every requirement mapped; risks recorded; no contradiction left.
+   - `learn: on` in task.md (human mode): before showing the research, ask the user for a 3-line guess of how the system works today (`skills/learn-mode/SKILL.md`).
    - Approved → `rpi_transition` to `plan`. Revise/back → transition as asked and address the feedback.
 
 ## plan
-**Goal:** a phased plan that other agents can implement without guessing.
-1. Dispatch `rpi-planner` (owns `plan.md`) with: task.md, decision.md, research docs, baseline, impact map, probe report of the chosen idea, reviews and human feedback to address. With a probe: phases follow its graph **leaves first**. When the impact map lists touched behavior without tests: **phase 0 pins it** with characterization tests (`skills/characterization-tests`) that pass on the unchanged code. Small tasks: write `plan.md` yourself following the same template.
+**Goal:** a phased plan that other agents can implement without guessing. WPs a human must write (`owner: human`, hot path / lock-free / risk checks) are only marked in the plan when `learn: on` (see `skills/learn-mode`).
+0. **Human mode, medium and larger tasks: outline first.** Dispatch `rpi-planner` (owns `plan-outline.md`) to write a ~2-page outline: the change pattern, phases as **vertical slices** (each ends in something that runs and can be tested, not all-types-then-all-logic), one test checkpoint per phase, the existing patterns it will follow (and any outdated pattern it found and will NOT copy), open questions. Show it with `ask_parent`; apply the corrections, then continue. A wrong outline is the cheapest place to correct the plan. Auto mode and small tasks skip this step.
+1. Dispatch `rpi-planner` (owns `plan.md`) with: task.md, decision.md, research docs, baseline, impact map, probe report of the chosen idea, reviews and human feedback to address. With a probe: phases follow its graph **leaves first**. the approved outline (if any); when the impact map lists touched behavior without tests: **phase 0 pins it** with characterization tests (`skills/characterization-tests`) that pass on the unchanged code. Small tasks: write `plan.md` yourself following the same template.
    The transition into `plan` runs the stale-research check: commits not from this run that changed files the research cites are listed. If there are any, a scout re-checks the affected claims and the docs are updated before planning (`rpi_record` what changed).
 2. Read `plan.md` completely (it is the contract you will execute).
 3. `rpi_config set_phases` with the plan's phases in order: every `## Phase` of plan.md, including a Phase 0, goes in, in plan order. The flow's phase n is the n-th entry of that list (so plan Phase 0 is flow phase 1).
@@ -97,28 +97,31 @@ Paths starting with `skills/` point into the pi package and are absolute when yo
 **Goal:** catch plan errors before they become code.
 1. Dispatch `rpi-plan-reviewer` (owns `reviews/plan-review-<k>.md`).
 2. The reviewer also runs the cross-document check (`skills/rpi-analyze`): every requirement and compatibility boundary → phase/WP → verification in the plan's `## Traceability` table; work without a requirement; constraint violations; contradictions. Any CRITICAL finding = update needed.
-3. Check orthogonality yourself as well: inside each phase, are the WPs' `owns` disjoint, free of mutual dependencies and shared mutable resources? Are shared contracts in an earlier phase?
+3. Check orthogonality yourself as well (`skills/parallel-orchestration/SKILL.md`, section Orthogonality): disjoint `owns`, no mutual dependencies, no shared mutable resources inside each phase; shared contracts in an earlier phase.
    Check coverage: every reference in `research/02-impact.md` is handled by some WP (changed, or explicitly unaffected with a reason). An unhandled caller is a blocking issue.
 4. Update needed → `rpi_transition` to `plan` with the blocking issues. The plan cannot be fixed because the research is wrong → `research` (uses the plan_review budget unless the user asked for it).
 5. Pass → `rpi_gate` gate `plan` (summary: phases with goals and WP counts, success criteria, risks, what is not being done, git branch you will use).
    - Auto mode self-review first: every requirement maps to a phase; every phase verifiable; WPs orthogonal; no open questions.
+   - `learn: on` (human mode): before approving, the user explains the riskiest phase in their own words (`skills/learn-mode`).
    - Approved → apply the git policy (branch `rpi/<run-id>` if nothing outside the artifacts directory is uncommitted), then `rpi_transition` to `implement`.
 
 ## implement
 **Goal:** implement the current phase (see `rpi_status` for the phase number).
 1. Read the phase in `plan.md` (and `progress.md`, review must-fix lists if this is rework).
-2. Several WPs → one `subagent` call with one `rpi-implementer` per WP; `owns` = the WP's files exactly; brief = WP section, phase goal, the contracts it must honor, verification commands, and "report plan mismatches". One small WP → do it yourself or one implementer.
+2. Several WPs → one `subagent` call with one `rpi-implementer` per WP; `owns` = the WP's files exactly; brief = WP section, phase goal, the contracts it must honor, verification commands, "report plan mismatches", and these two lines verbatim: "Do not special-case test inputs. Do not delete, skip or loosen tests." The report must contain `Tests changed: <files, what, why>` and `Special cases: none | <list>`. One small WP → do it yourself or one implementer.
+   **Compiled project and a phase with more than one WP:** one git worktree and one out-of-tree build dir per WP (`skills/parallel-orchestration/scripts/wp-worktree.sh create <wp>`; pass its path as the task `cwd`, `owns` relative to it; compiler cache shared), merge them back in plan order (`wp-worktree.sh merge <wp>...`) and run the build once. Sharing one tree and one build directory makes parallel builds corrupt each other and lets one WP's half-finished header break another.
 3. Answer questions with `subagent_continue`. A worker reporting a plan mismatch: decide (record it) - adjust within scope, or plan a fix.
 4. Phase 0 (characterization tests): they must pass on the code as it was - run them before anything else changes; a test that fails there is recording the wrong thing. Later phases: a changed recorded output is either intended by the plan (updated, with the reason in progress.md) or a regression.
-5. Integrate: run the phase's automated success criteria once (yourself, or one `worker` if the output is verbose). Compare test results with the baseline: only failures that are NEW count against the phase; pre-existing ones are listed, not fixed (unless the plan says so). Fix small integration issues yourself.
+5. Integrate: run `skills/rpi-implement/scripts/test-integrity.sh <phase-start-commit>` and put its output in progress.md (a flagged line is explained or fixed); run the phase's automated success criteria once (yourself, or one `worker` if the output is verbose). Compare test results with the baseline: only failures that are NEW count against the phase; pre-existing ones are listed, not fixed (unless the plan says so). Fix small integration issues yourself.
 6. Update `plan.md` checkboxes and append to `progress.md`: what was done, deviations from the plan, files changed, verification results.
 **Exit:** phase implemented and its automated criteria run. → `implement_review`.
 
 ## implement_review
 **Goal:** decide whether the phase is done.
 1. Dispatch `rpi-implement-reviewer` (owns `reviews/phase-<n>-review-<k>.md`) with plan.md, the phase number, progress.md, the baseline (current test result, targeted commands), the impact map and the implementers' reports (paths in agents/).
+   The reviewer runs `skills/rpi-implement/scripts/test-integrity.sh <phase-start-commit>` and treats an unexplained flag (skipped / disabled / loosened tests) as a must-fix. Touched concurrency or hot-path code in a C++ project: the phase's criteria include `skills/cpp-verify` (sanitizers, benchmark compare).
 2. Changes required → `rpi_transition` to `implement` with verdict `changes` and the must-fix list grouped by file owner.
-3. Pass → commit the phase (git policy). More phases → `rpi_transition` to `implement` with verdict `pass`. Last phase → `rpi_transition` to `final_review` with verdict `pass`.
+3. Pass → commit the phase (git policy). `learn: on` (human mode): ask the user the 3 questions about the phase's diff before moving on (`skills/learn-mode`). More phases → `rpi_transition` to `implement` with verdict `pass`. Last phase → `rpi_transition` to `final_review` with verdict `pass`.
 4. The design itself proved wrong → `rpi_transition` to `plan` (replan, uses the plan_review budget); say what must change and what is already done.
 5. Budget used up → in human mode explain at the final gate; in auto mode `rpi_record` known issues and continue.
 
@@ -126,6 +129,7 @@ Paths starting with `skills/` point into the pi package and are absolute when yo
 **Goal:** accept the whole task.
 1. Full verification once (build, full test suite, lint/type-check) - via one `worker` if verbose. Compare with the baseline: new failures, fixed failures, unchanged pre-existing failures.
    Libraries: diff the public API against the run's start commit with the ecosystem's tool where available (`cargo semver-checks`, `cargo public-api`, japicmp, API Extractor, `abi-compliance-checker`/`abidiff`, `griffe check`), or by comparing exported symbols/headers. Every change must be intended by the plan, and breaking ones must be called out in summary.md.
+   Drift: compare complexity and size of the changed files against the start commit (`lizard` when installed, else changed lines vs the plan's estimate); a big unexplained jump is a finding.
 2. Write `reviews/final-review-<k>.md` from the plan's Traceability table: each requirement and compatibility boundary → evidence (test, command, commit, file:line) → met / not met.
 3. **Lessons for the project:** write `agents-md-proposal.md` - a proposed project-context block for the project's AGENTS.md (format: `skills/project-context`): commands verified during this run (baseline, phase checks) with durations, constraints found, and pitfalls this run hit (plan mismatches, review must-fixes, failed attempts in log.md/decisions.md). Only verified facts. Never apply it yourself; the human decides (mention it in summary.md and at the final gate).
 4. Write `summary.md`: what changed and why, files/phases, how to verify manually, decisions and assumptions (from decisions.md), known issues, branch/commits.

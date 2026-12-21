@@ -65,12 +65,21 @@ When you change any of them:
 
 ## Skills are written for two readers
 
-Every skill in `pi/skills/<name>/SKILL.md` must make sense to the agent **and** to the owner:
-- a `## For humans` section first: what it does, why it exists, a Mermaid diagram of its
-  steps, what you get out of it; then the steps and rules for the agent;
+A skill is two files, because the agent and the owner need different things:
+- `pi/skills/<name>/SKILL.md` is **only for the agent** and is loaded every time the skill runs, so it
+  stays short (check-sync: <= 6 KB, `rpi-flow` <= 9 KB; description <= 300 characters, starting
+  `Use when`). Keep repo-specific rules, script usage, non-obvious failure modes with their
+  reason, ordering/gating rules, formats the extension parses. Cut what the model already
+  knows: method history, tool catalogs, generic advice, text that another file already holds
+  (one home per rule; link to it). Prefer recipes and observable conditions over prohibition
+  lists. Do not cut checklists that cheap subagent models execute;
+- `pi/skills/<name>/README.md` is **for the owner** and is never loaded: what it does, why it
+  exists, a Mermaid diagram, what you get, background and tool tables (`rpi-flow` keeps its
+  diagram in `SKILL.md`, because check-sync copies it into `docs/pi.md`);
 - a row in the README's "pi skills, explained" table and in `docs/pi.md` "Skills"
   (check-sync enforces both); if it changes the `/rpi` flow, the flow diagram too;
-- scripts it uses live in `pi/skills/<name>/scripts/` and are tested before committing;
+- scripts it uses live in `pi/skills/<name>/scripts/` and have a bash test in `pi/tests/*.test.sh`
+  (run by `pi/tests/run.sh`); every `references/*.md` is linked from its `SKILL.md`;
 - a new subagent role gets `pi/agents/<role>.md`, a row in the roles table of `docs/pi.md`
   and an entry in `pi/orchestra.json`.
 
@@ -84,7 +93,7 @@ punctuation, keep labels short, validate with
 
 | Part | How |
 |---|---|
-| everything in the pi package | `node pi/scripts/check-sync.mjs` and `pi/tests/run.sh` |
+| everything in the pi package | `node pi/scripts/check-sync.mjs` and `pi/tests/run.sh` (the `.mts` tests of the extension and a `.test.sh` per helper script) |
 | pi extension (TypeScript) | type-check against pi's types: a scratch `tsconfig.json` with `paths` → `~/.pi/agent/install/releases/<current-version>/node_modules/*`, `moduleResolution: bundler`, `allowImportingTsExtensions` |
 | rpi tools / event handlers | `pi/tests/run.sh` - mock `ExtensionAPI` + scratch git repo, no model calls (`pi/tests/*.test.mts`; add a test for every new rail or guard) |
 | real pi behaviour | `PI_CODING_AGENT_DIR=<scratch>` with a scratch `settings.json` (`packages` pointing at the repo), `pi --no-session`, cheapest model, in an isolated tmux server; keyboard tests via a pty that answers like the target terminal |

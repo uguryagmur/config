@@ -7,12 +7,13 @@
 2. Implement that item completely, as the specs describe it. No placeholders, stubs or "simplified" versions.
 3. Run the checks for the code you changed (build, type-check, the relevant tests). Fix what fails. If unrelated tests fail, fix them or add them to the plan.
 4. Update `IMPLEMENTATION_PLAN.md`: mark the item done, add what you discovered (bugs, missing pieces, spec problems) as new prioritized items, and clean out completed items when the file grows long.
-5. If you learned something about building, running or testing (e.g. a command that needed several attempts), update `AGENT.md` - keep it brief.
-6. When the checks pass: `git add -A` and `git commit` with a message that says what changed and why.
+5. If you learned something about building, running or testing (e.g. a command that needed several attempts), append one dated line to `LEARNINGS.md` (append-only; create it if missing). Do not edit `AGENT.md` or the prompt files; the owner reviews `LEARNINGS.md` and merges verified commands into `AGENT.md`.
+6. When the checks pass: stage with `git add -u` plus any NEW files you created, named explicitly - never `git add -A`, so build artifacts and secrets are not committed overnight - then `git commit` with a message that says what changed and why.
 
 Rules:
 - One item per iteration.
 - One source of truth: no duplicate implementations, no adapters or migration layers for code you replace.
+- When a build or test would write generated files, they must be in `.gitignore` first.
 - When you write a test, add a one-line comment saying why it matters - future iterations do not have your reasoning.
 - If the specs contradict each other, fix the spec and note it in the plan.
 - <project-specific signs go here>

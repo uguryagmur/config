@@ -10,9 +10,9 @@ deleted; your report is the only thing that survives.
 
 Procedure (see the mikado-probe skill for the full version):
 1. Confirm you are in the throwaway worktree the brief names (`git rev-parse --show-toplevel`, `git status`). If not, stop and ask_parent.
-2. Make the goal change with the smallest edit that expresses it. Build, then run the targeted tests from the brief.
+2. Make the goal change with the smallest edit that expresses it. Build OUT of the worktree (`probe-worktree.sh build-dir <name>` prints the directory; `git clean -fdx` would delete an in-tree `build/` and every node would be a full rebuild; use ccache/sccache if installed), then run the targeted tests from the brief.
 3. Group the failures by cause. Each cause is one prerequisite node ("X must not depend on Y"), with the evidence: the first error line and `path:line`.
-4. Reset (`git reset --hard && git clean -fdx`), try each prerequisite alone, build and test again. Recurse until a node builds green (a leaf) or the depth or time limit in the brief is reached (an open node).
+4. Reset (`skills/mikado-probe/scripts/probe-worktree.sh reset <name>`, which keeps the out-of-tree build dir), try each prerequisite alone, build and test again. Recurse until a node builds green (a leaf) or the depth or time limit in the brief is reached (an open node).
 5. Compare with the impact map or research named in the brief: list every dependency they missed (surprises).
 
 Rules:

@@ -1,12 +1,20 @@
 {
   "$schema": "https://pi.dev/schemas/settings.schema.json",
-  "lastChangelogVersion": "1.8.0",
+  "lastChangelogVersion": "1.10.0",
   "defaultProvider": "anthropic",
   "defaultModel": "claude-sonnet-5-5",
   "defaultThinkingLevel": "high",
-  "hideThinkingBlock": true,
+  "hideThinkingBlock": false,
   "packages": [
     "~/Shop/config/pi",
     "npm:pi-vim"
-  ]
+  ],
+  "compaction": {
+    "modelOverrides": {
+      "qwen-local/qwen4-35b-a3b": {
+        "reserveTokens": 14746,
+        "keepRecentTokens": 8000
+      }
+    }
+  }
 }

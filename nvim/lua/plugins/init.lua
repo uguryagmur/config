@@ -54,6 +54,7 @@ vim.pack.add({
 
   -- Git
   gh('lewis6991/gitsigns.nvim'),
+  gh('sindrets/diffview.nvim'),
 
   -- Markdown
   gh('MeanderingProgrammer/render-markdown.nvim'),
@@ -70,5 +71,6 @@ require('plugins.lsp')
 require('plugins.completion')
 require('plugins.format')
 require('plugins.git')
+require('plugins.diffview')
 require('plugins.markdown')
 require('plugins.images')

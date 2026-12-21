@@ -2,12 +2,15 @@
 # Ralph loop outside pi - run it in its own tmux window, e.g. overnight.
 #
 #   ralph.sh [-n MAX] [-p PROMPT.md] [-m provider/model] [-t thinking] [-k MARKER] [-d LOGDIR]
+#            [--protect PATH-GLOB]...
 #
 # Each iteration runs `pi -p` with a fresh context on the prompt file (re-read
 # every time, so you can tune it while it runs). Stops on the completion marker,
-# after 3 failed iterations in a row, at MAX, or when $(dirname LOGDIR)/STOP exists.
+# after 3 failed iterations in a row, at MAX, when $(dirname LOGDIR)/STOP exists,
+# or (with --protect) after an iteration that changed a protected file.
 # Exit status: 0 stopped by the marker or STOP, 1 stopped after 3 failed iterations,
-# 3 MAX reached without the marker (the work is not done).
+# 3 MAX reached without the marker (the work is not done) or a protected file changed
+# (nothing is reset; inspect the files and decide).
 set -uo pipefail
 
 max=25
@@ -17,8 +20,22 @@ thinking=""
 marker="<promise>COMPLETE</promise>"
 logdir="thoughts/ralph/$(date +%Y%m%d-%H%M)"
 max_failures=3
+protects=()
 
-usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+# --protect is repeatable and long-only; pull it out before getopts handles the rest.
+rest=()
+while (($#)); do
+    case $1 in
+        --protect)
+            [[ $# -ge 2 ]] || { echo "ralph: --protect needs a path glob" >&2; usage 2; }
+            protects+=("$2"); shift 2 ;;
+        --protect=*) protects+=("${1#*=}"); shift ;;
+        *) rest+=("$1"); shift ;;
+    esac
+done
+set -- ${rest[@]+"${rest[@]}"}
 while getopts "n:p:m:t:k:d:h" opt; do
     case $opt in
         n) max=$OPTARG ;;
@@ -77,6 +94,23 @@ $marker"
         commits=$(git rev-list --count "$head_before..HEAD" 2>/dev/null || echo 0)
     fi
     printf -- '- %d: exit %d, %ds, +%s commits\n' "$i" "$status" "$secs" "$commits" >>"$logdir/log.md"
+
+    if ((${#protects[@]})); then
+        changed=$(
+            {
+                [[ -n $head_before ]] && git diff --name-only "$head_before" HEAD -- "${protects[@]}"
+                git diff --name-only HEAD -- "${protects[@]}" 2>/dev/null || git diff --name-only -- "${protects[@]}"
+                git ls-files --others --exclude-standard -- "${protects[@]}"
+            } 2>/dev/null | sort -u
+        )
+        if [[ -n $changed ]]; then
+            printf -- '- protected files changed: %s\n' "$(tr '\n' ' ' <<<"$changed")" >>"$logdir/log.md"
+            echo "Protected files changed - stopping (nothing was reset):"
+            sed 's/^/  /' <<<"$changed"
+            echo "logs: $logdir"
+            exit 3
+        fi
+    fi
 
     if grep -qF -- "$marker" "$log"; then
         echo "Completion marker found - done after $i iteration(s)."

@@ -9,6 +9,8 @@ import { loadConfig, type ModelChoice, projectConfigPath, setChoice, updateConfi
 import { THINKING_LEVELS } from "./shared.ts";
 
 const INHERIT = "(inherit)";
+/** Ralph iterations always run on the model and thinking level of the current session (ralph.ts). */
+const FOLLOWS_SESSION = "ralph";
 
 function fmt(choice: ModelChoice | undefined, fallback = "inherit"): string {
 	if (!choice?.model && !choice?.thinking) return fallback;
@@ -47,7 +49,9 @@ export function registerCommands(pi: ExtensionAPI) {
 				const lines = [
 					`orchestrator: ${fmt(config.orchestrator, "session model")}`,
 					`defaults: ${fmt(config.defaults)}`,
-					...[...agents.values()].map((a) => `${a.name}: ${fmt(config.roles[a.name], a.model ? `${a.model} (agent file)` : "inherit")}`),
+					...[...agents.values()].map((a) =>
+						a.name === FOLLOWS_SESSION ? `${a.name}: the current session model (/model)` : `${a.name}: ${fmt(config.roles[a.name], a.model ? `${a.model} (agent file)` : "inherit")}`,
+					),
 					`mode for new flows: ${config.defaultMode} · concurrency ${config.maxConcurrency} · depth ${config.maxDepth} · artifacts ${config.artifactsDir}/`,
 				];
 				ctx.ui.notify(lines.join("\n"), "info");
@@ -80,8 +84,12 @@ export function registerCommands(pi: ExtensionAPI) {
 						},
 					},
 					...agents.map((a) => ({
-						label: `${a.name}: ${fmt(config.roles[a.name], a.model ? `${a.model} (agent file)` : "inherit")}`,
+						label: a.name === FOLLOWS_SESSION ? `${a.name}: the current session model (/model)` : `${a.name}: ${fmt(config.roles[a.name], a.model ? `${a.model} (agent file)` : "inherit")}`,
 						run: async () => {
+							if (a.name === FOLLOWS_SESSION) {
+								ctx.ui.notify("Ralph iterations run on the current session model and thinking level. Pick them with /model before starting the loop, or tell the agent which model to use.", "info");
+								return;
+							}
 							const c = await pickChoice(ctx, a.name, config.roles[a.name]);
 							if (c) setChoice(file, { role: a.name }, c);
 						},

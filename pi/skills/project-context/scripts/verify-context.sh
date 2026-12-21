@@ -88,8 +88,13 @@ if [[ -z $paths ]]; then
 else
     while IFS= read -r p; do
         [[ -n $p ]] || continue
+        # compgen -G echoes a pattern with a trailing slash back even when nothing matches, so a
+        # missing `dir/` passed; check `dir` and require a directory when the slash was there
+        want_dir=false
+        if [[ $p == */ ]]; then want_dir=true; p=${p%/}; fi
+        if $want_dir && [[ -e $root/$p && ! -d $root/$p ]]; then echo "   NOT A DIR  $p/"; fail=1; continue; fi
         # a bare word (`tmux`, `cargo`) is only a path when it exists here
-        [[ $p == */* || -e $root/$p || -n $(compgen -G "$root/$p") ]] || continue
+        $want_dir || [[ $p == */* || -e $root/$p || -n $(compgen -G "$root/$p") ]] || continue
         if [[ -e $root/$p ]] || compgen -G "$root/$p" >/dev/null; then
             echo "   ok    $p"
         else

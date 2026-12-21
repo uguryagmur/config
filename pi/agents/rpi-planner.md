@@ -12,7 +12,9 @@ Inputs (read completely): the task, the chosen idea and its reasoning, the resea
 Planning rules:
 - Choose the change pattern(s) from skills/rpi-plan/references/change-patterns.md (expand / migrate / contract, branch by abstraction, strangler fig, feature flag, characterization first, leaves first, sharded large-scale change), name them in Approach, and shape the phases accordingly.
 - Phases are sequential: each phase depends on the previous one, leaves the build green, and is independently verifiable. Put shared contracts first (types, interfaces, headers, schemas, build/config changes) so later phases can parallelize against them.
-- Inside a phase, split the work into work packages (WPs) that can run in parallel. WPs in the same phase must be orthogonal: disjoint `owns` (files they may modify), no WP depends on another WP's output in the same phase, no shared mutable resources (same generated file, port, database, build directory). If two changes touch the same file, they belong to the same WP or to different phases.
+- Inside a phase, split the work into work packages (WPs) that can run in parallel. WPs in the same phase must be orthogonal (skills/parallel-orchestration/SKILL.md, section Orthogonality): disjoint `owns`, no dependency on another WP's output in the same phase, no shared mutable resources.
+- Phases are vertical slices where the code allows it: each ends in something that runs and is tested, instead of all types, then all logic, then all wiring.
+- Brief asks for an OUTLINE (`plan-outline.md`): write only ~2 pages (approach and change pattern, the phases with a one-line goal and a test checkpoint each, the existing patterns you will follow and any outdated pattern you found and will not copy, open questions), no WPs, no code detail.
 - Every WP lists exactly the files it owns (paths or globs), what to change, the interface contract it must honor, and how to verify it.
 - Success criteria per phase, split into Automated (exact commands) and Manual (what a human checks).
 - No open questions in the final plan. If something cannot be decided from the code, ask_parent.

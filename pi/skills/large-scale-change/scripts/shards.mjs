@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // shards.mjs - split the files of a large-scale change into independent shards.
 //
-//   rg -l 'old_name' | node shards.mjs [--max-files 40] [--depth 2] [--json] [--codeowners PATH]
+//   rg -l 'old_name' | node shards.mjs [--max-files 40] [--depth 2] [--json] [--exact] [--codeowners PATH]
 //
 // Reads file paths (relative to the repository root) on stdin. Groups them:
 //   1. by owner, when a CODEOWNERS file exists (.github/, docs/ or the root; last match wins);
@@ -31,6 +31,9 @@ const intOpt = (name, dflt, min) => {
 const maxFiles = intOpt("max-files", 40, 1);
 const depth = intOpt("depth", 2, 0);
 const asJson = args.includes("--json");
+// --exact: owns lists only the matching files, never a whole directory (a directory grant would
+// also allow edits to the non-matching files in it)
+const exact = args.includes("--exact");
 
 const files = fs
 	.readFileSync(0, "utf8")
@@ -151,7 +154,7 @@ const owns = (s, i) => {
 	}
 	const result = [];
 	for (const [d, list] of byDir) {
-		if (d !== "." && list.length > 1 && exclusive(d, i)) result.push(`${d}/`);
+		if (!exact && d !== "." && list.length > 1 && exclusive(d, i)) result.push(`${d}/`);
 		else result.push(...list);
 	}
 	return result;

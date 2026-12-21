@@ -24,4 +24,4 @@ ctest --test-dir build -R <name> --output-on-failure # one unit
 - formatting: `clang-format --dry-run -Werror $(git diff --name-only -- '*.cpp' '*.h')`
 
 ## Learnings
-- (add short notes when a command needed several attempts, or something non-obvious about the project)
+- Commands in this file are verified by the owner. Ralph iterations append their notes to `LEARNINGS.md` (append-only, one dated line each); the owner reviews it and merges verified facts here.

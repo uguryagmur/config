@@ -29,4 +29,9 @@ for t in "$here"/*.test.mts; do
     cp "$t" "$rt/"
     (cd "$rt" && RT_DIR=$rt HOME=$rt/home node --experimental-transform-types --no-warnings "${t##*/}") || status=1
 done
+# helper scripts of the skills (golden.sh, repo-map.mjs, ralph.sh, wp-worktree.sh, ...): plain bash tests
+for t in "$here"/*.test.sh; do
+    echo "== ${t##*/}"
+    bash "$t" || status=1
+done
 exit $status

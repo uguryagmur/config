@@ -493,6 +493,18 @@ res = sub.resolveModel(ctx, cfgApi, defOf("planner"), {}, false);
 ok("outside /rpi: unavailable model -> fallback chain, swapped too", res.model === "anthropic/claude-opus-5-5" && JSON.stringify(res.fallbacks) === JSON.stringify(["deepseek/deepseek-flash"]), JSON.stringify(res));
 res = sub.resolveModel(ctx, cfgApi, defOf("planner"), {}, true);
 ok("inside /rpi: fallback chain on the API-key provider", res.model === "anthropic-api/claude-opus-5-5", JSON.stringify(res));
+// what the user asks for in the chat wins over orchestra.json; without a request the file decides
+res = sub.resolveModel(ctx, cfgApi, defOf("reviewer"), { model: "deepseek/deepseek-flash", thinking: "low" }, true);
+ok("chat request: the task's model and thinking win over the role entry in orchestra.json", res.model === "deepseek/deepseek-flash" && res.thinking === "low", JSON.stringify(res));
+res = sub.resolveModel(ctx, cfgApi, defOf("reviewer"), { thinking: "low" }, true);
+ok("chat request for the thinking level only: model stays the role's", res.model === "anthropic-api/claude-sonnet-5-5" && res.thinking === "low", JSON.stringify(res));
+res = sub.resolveModel(ctx, cfgApi, defOf("reviewer"), { model: "anthropic-api/claude-fable-5-2" }, true);
+ok("chat request for an unavailable model: its fallback chain is used", res.model === "anthropic-api/claude-opus-5-5", JSON.stringify(res));
+// ralph: always the model and thinking level of the current session
+res = sub.resolveModel(ctx, { ...cfgApi, roles: { ...cfgApi.roles, ralph: { model: "anthropic-api/claude-opus-5-5", thinking: "max" } }, defaults: { model: "anthropic-api/claude-opus-5-5" } }, defOf("ralph"), {}, false, { inherit: true });
+ok("ralph: current session model and thinking, whatever orchestra.json says", res.model === "deepseek/deepseek-flash" && res.thinking === "high", JSON.stringify(res));
+res = sub.resolveModel(ctx, cfgApi, defOf("ralph"), { model: "anthropic-api/claude-sonnet-5-5", thinking: "low" }, true, { inherit: true });
+ok("ralph: only a request from the chat changes the model", res.model === "anthropic-api/claude-sonnet-5-5" && res.thinking === "low", JSON.stringify(res));
 const rs = rpiMod.createRun(proj, config, "Restore test", "auto");
 await attach(rs);
 const rst = rpiMod.loadState(rs.runDir)!;

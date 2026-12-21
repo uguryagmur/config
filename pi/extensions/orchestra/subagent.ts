@@ -89,18 +89,30 @@ export function outsideRpiModel(config: OrchestraConfig, model: string | undefin
 	return to ? `${to}/${model.slice(slash + 1)}` : model;
 }
 
-/** user role config > orchestrator's per-task choice > agent file > user defaults > inherit. */
+/**
+ * What the user asked for in the chat (the orchestrator passes it as `model` / `thinking`) >
+ * the user's role entry in orchestra.json > agent file > user defaults > inherit.
+ *
+ * `inherit`: the task follows the model and thinking level of the current session (Ralph
+ * loops: a small local model must stay the same in every iteration); only an explicit
+ * request from the chat changes that, orchestra.json roles and defaults are not consulted.
+ */
 export function resolveModel(
 	ctx: ExtensionContext,
 	config: OrchestraConfig,
 	def: AgentDef,
 	override: { model?: string; thinking?: string },
 	inRpi = false,
+	opts: { inherit?: boolean } = {},
 ): Resolved {
-	const role = config.roles[def.name] ?? {};
-	let model = outsideRpiModel(config, role.model ?? override.model ?? def.model ?? config.defaults.model, inRpi);
+	const role = opts.inherit ? {} : (config.roles[def.name] ?? {});
+	const requested = override.model?.trim() || undefined;
+	const configured = requested ?? role.model ?? (opts.inherit ? undefined : (def.model ?? config.defaults.model));
+	let model = outsideRpiModel(config, configured, inRpi);
 	const thinking =
-		role.thinking ?? (isThinkingLevel(override.thinking) ? override.thinking : undefined) ?? def.thinking ?? config.defaults.thinking ?? ctx.thinkingLevel;
+		(isThinkingLevel(override.thinking) ? override.thinking : undefined) ??
+		role.thinking ??
+		(opts.inherit ? ctx.thinkingLevel : (def.thinking ?? config.defaults.thinking ?? ctx.thinkingLevel));
 	let note: string | undefined;
 	const isAvailable = (m: string) => {
 		const slash = m.indexOf("/");
@@ -108,7 +120,6 @@ export function resolveModel(
 		return !!found && ctx.modelRegistry.getAvailable().some((a) => a.provider === found.provider && a.id === found.id);
 	};
 	// The chain is configured with in-run model names; look it up before the outside-run swap.
-	const configured = role.model ?? override.model ?? def.model ?? config.defaults.model;
 	const chain = [...new Set(fallbackChain(config, configured).map((m) => outsideRpiModel(config, m, inRpi)!))].filter((m) => m !== model && isAvailable(m));
 	if (model && !isAvailable(model)) {
 		const wanted = model;
@@ -487,8 +498,8 @@ const TaskSchema = Type.Object({
 				"Paths/globs (relative to cwd) this task may modify. Required for every file-editing task when several tasks run in parallel, and they must not overlap. [] = read-only.",
 		}),
 	),
-	model: Type.Optional(Type.String({ description: "provider/model-id for this task (a role configured by the user in orchestra.json wins)" })),
-	thinking: Type.Optional(StringEnum(THINKING_LEVELS as [string, ...string[]], { description: "Thinking level for this task" })),
+	model: Type.Optional(Type.String({ description: "provider/model-id. Set ONLY when the user asked for a specific model in the chat (it then wins over orchestra.json). Otherwise omit: orchestra.json decides" })),
+	thinking: Type.Optional(StringEnum(THINKING_LEVELS as [string, ...string[]], { description: "Thinking level. Set ONLY when the user asked for it in the chat (it then wins over orchestra.json); otherwise omit" })),
 	cwd: Type.Optional(Type.String({ description: "Working directory (default: current)" })),
 });
 

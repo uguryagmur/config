@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // repo-map.mjs - a compact, ranked map of a repository's definitions (after Aider's repo map).
 //
-//   node repo-map.mjs [--max-lines 300] [--per-file 8] [--json] [path ...]
+//   node repo-map.mjs [--max-lines 300] [--per-file 8] [--json] [--count-scope]
+//                     [--exclude GLOB]... [--no-default-excludes] [path ...]
 //
 // Lists tracked files (git ls-files from the repository root, whatever directory you are in;
 // optional path filters relative to the current directory), finds definitions with
@@ -28,6 +29,20 @@ const intOpt = (name, dflt) => {
 };
 const maxLines = intOpt("max-lines", 300);
 const perFile = intOpt("per-file", 8);
+// --exclude <glob> (repeatable) drops files from the map and the counts. Vendored code is
+// dropped by default (a vendored boost otherwise fills the whole map); --no-default-excludes
+// keeps it.
+const excludes = [];
+for (let i = args.indexOf("--exclude"); i >= 0; i = args.indexOf("--exclude")) {
+	if (args[i + 1] === undefined) {
+		console.error("repo-map: --exclude needs a glob, e.g. --exclude 'generated/**'");
+		process.exit(2);
+	}
+	excludes.push(args[i + 1]);
+	args.splice(i, 2);
+}
+const DEFAULT_EXCLUDES = ["**/third_party/**", "**/thirdparty/**", "**/3rdparty/**", "**/vendor/**", "**/vendored/**", "**/boost/**"];
+if (!args.includes("--no-default-excludes")) excludes.push(...DEFAULT_EXCLUDES);
 const asJson = args.includes("--json");
 const filters = args.filter((a) => !a.startsWith("--"));
 
@@ -35,7 +50,13 @@ const filters = args.filter((a) => !a.startsWith("--"));
 const L = {
 	rust: [/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+|const\s+|unsafe\s+|extern\s+"[^"]*"\s+)*fn\s+([A-Za-z_]\w*)/, /^\s*(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum|trait|union|type|mod)\s+([A-Za-z_]\w*)/, /^\s*macro_rules!\s*([A-Za-z_]\w*)/, /^\s*(?:pub(?:\([^)]*\))?\s+)?(?:const|static)\s+([A-Z_][A-Z0-9_]*)\s*:/],
 	python: [/^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)/, /^\s*class\s+([A-Za-z_]\w*)/, /^([A-Z][A-Z0-9_]+)\s*(?::[^=]*)?=/],
-	c: [/^\s*(?:typedef\s+)?(?:struct|enum|union|class|namespace)\s+([A-Za-z_]\w*)\s*[:{]?/, /^\s*#\s*define\s+([A-Za-z_]\w*)/, /^(?!\s*(?:if|for|while|switch|return|else)\b)[A-Za-z_][\w:<>,\s*&]*?[\s*&]([A-Za-z_][\w:~]*)\s*\([^;]*$/, /^\s*using\s+([A-Za-z_]\w*)\s*=/],
+	// C/C++: "enum class X" names X (not "class"); ALL-CAPS export/attribute macros between the
+	// keyword and the name (class FOO_API Book, class FOO_DEPRECATED("x") Old) are skipped;
+	// forward declarations (class X;) and namespaces are not definitions worth a map slot.
+	c: [/^\s*(?:typedef\s+)?(?:template\s*<.*>\s*)?(?:struct|enum(?:\s+(?:class|struct))?|union|class)\s+(?:alignas\([^)]*\)\s+)?(?:[A-Z][A-Z0-9_]*(?:\([^)]*\))?\s+)*([A-Za-z_]\w*)(?![^{]*;\s*$)/, /^\s*#\s*define\s+([A-Za-z_]\w*)/, /^(?!\s*(?:if|for|while|switch|return|else|case|delete|throw|co_return)\b)\s*[A-Za-z_][\w:<>,\s*&]*?[\s*&]([A-Za-z_][\w:~]*)\s*\([^;]*$/, /^\s*using\s+([A-Za-z_]\w*)\s*=/],
+	// C/C++ headers only: single-line declarations ("double mid(const Book&);", "void add(int) const;").
+	// They are the public API of a header; in .cc/.cpp files the definitions are found instead.
+	cheader: [/^(?!\s*(?:if|for|while|switch|return|else|case|delete|throw|co_return|using|typedef|friend)\b)\s*(?:(?:[A-Z][A-Z0-9_]*(?:\([^)]*\))?|static|inline|virtual|explicit|constexpr|extern|\[\[[^\]]*\]\])\s+)*[A-Za-z_][\w:<>,\s*&]*?[\s*&]([A-Za-z_][\w:~]*)\s*\([^;{]*\)[^;{]*;\s*$/],
 	js: [/^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)/, /^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)/, /^\s*(?:export\s+)?(?:declare\s+)?(?:interface|enum|const\s+enum)\s+([A-Za-z_$][\w$]*)/, /^\s*(?:export\s+)?(?:declare\s+)?type\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*=/, /^\s*(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/],
 	go: [/^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)/, /^type\s+([A-Za-z_]\w*)/],
 	java: [/^\s*(?:(?:public|private|protected|static|final|abstract|sealed|data|open|internal)\s+)*(?:class|interface|enum|record|object)\s+([A-Za-z_]\w*)/, /^\s*(?:(?:public|private|protected|static|final|abstract|synchronized|override|suspend)\s+)+[\w<>\[\],\s?]+\s+([a-z]\w*)\s*\(/, /^\s*(?:override\s+)?fun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?([A-Za-z_]\w*)\s*\(/],
@@ -45,10 +66,13 @@ const L = {
 };
 // Deepest indentation (columns) at which a definition counts: top level, plus members of
 // impl/class bodies where the language puts them one level deep. Deeper = local helper.
-const MAX_INDENT = { rust: 4, python: 4, c: 0, js: 0, go: 0, java: 4, lua: 0, shell: 0, ruby: 2 };
+// C/C++ headers: class members sit 2-4 columns deep (one class level, or an indented namespace
+// body), so headers allow 4; in source files indented lines are mostly function bodies.
+const MAX_INDENT = { rust: 4, python: 4, c: 0, cheader: 4, js: 0, go: 0, java: 4, lua: 0, shell: 0, ruby: 2 };
+const HEADER = new Set(["h", "hh", "hpp", "hxx", "h++", "inl", "ipp", "tpp"]);
 
 const LANG = {
-	rs: "rust", py: "python", pyi: "python", c: "c", h: "c", cc: "c", cpp: "c", cxx: "c", hpp: "c", hh: "c", hxx: "c",
+	rs: "rust", py: "python", pyi: "python", c: "c", h: "c", cc: "c", cpp: "c", cxx: "c", hpp: "c", hh: "c", hxx: "c", "h++": "c", inl: "c", ipp: "c", tpp: "c",
 	js: "js", mjs: "js", cjs: "js", jsx: "js", ts: "js", mts: "js", cts: "js", tsx: "js", go: "go",
 	java: "java", kt: "java", kts: "java", scala: "java", lua: "lua", sh: "shell", bash: "shell", rb: "ruby",
 };
@@ -73,17 +97,27 @@ const scope = filters.map((f) => {
 	}
 	return rel;
 });
+// Definitions come from the scope; references are counted in the whole repository (a caller
+// outside the focused directories is still a caller). --count-scope limits the counting to the
+// scope too, for repositories too big to read in one go.
+const countScope = args.includes("--count-scope");
+const lsFiles = (paths) => execFileSync("git", ["ls-files", "-z", "--", ...(paths.length ? paths : ["."]), ...excludes.map((g) => `:(exclude,glob)${g}`)], { cwd: top, encoding: "utf8", maxBuffer: 256 << 20 }).split("\0").filter(Boolean);
+let countFiles;
 try {
-	files = execFileSync("git", ["ls-files", "-z", "--", ...scope], { cwd: top, encoding: "utf8", maxBuffer: 256 << 20 }).split("\0").filter(Boolean);
+	files = lsFiles(scope);
+	countFiles = scope.length && !countScope ? lsFiles([]) : files;
 } catch {
 	console.error("repo-map: git ls-files failed");
 	process.exit(2);
 }
+const inScope = new Set(files);
 
 const defs = []; // { file, line, name, text }
 const texts = new Map(); // file -> content (for reference counting)
-for (const f of files) {
-	const lang = LANG[path.extname(f).slice(1).toLowerCase()] ?? (path.basename(f).match(/^(bashrc|\.bashrc|profile)$/) ? "shell" : undefined);
+for (const f of countFiles) {
+	const ext = path.extname(f).slice(1).toLowerCase();
+	let lang = LANG[ext] ?? (path.basename(f).match(/^(bashrc|\.bashrc|profile)$/) ? "shell" : undefined);
+	if (!inScope.has(f)) lang = undefined; // read for counting only
 	let content;
 	try {
 		const full = path.join(top, f);
@@ -96,13 +130,16 @@ for (const f of files) {
 	if (content.includes("\0")) continue;
 	texts.set(f, content);
 	if (!lang) continue;
+	const header = lang === "c" && HEADER.has(ext);
+	const patterns = header ? [...L.c, ...L.cheader] : L[lang];
+	const maxIndent = MAX_INDENT[header ? "cheader" : lang];
 	const lines = content.split("\n");
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i];
 		if (line.length > 400) continue;
 		const indent = line.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length;
-		if (indent > MAX_INDENT[lang]) continue;
-		for (const re of L[lang]) {
+		if (indent > maxIndent) continue;
+		for (const re of patterns) {
 			const m = line.match(re);
 			if (!m) continue;
 			const name = m[1].split(/[.:]/).pop();
@@ -126,8 +163,18 @@ for (const d of defs) {
 	d.refs = users ? users.size - (users.has(d.file) ? 1 : 0) : 0;
 	d.weight = commonWord(d.name) ? d.refs * 0.25 : d.refs;
 }
+// One entry per name and file: overloads (six RunSpecifiedBenchmarks) would otherwise fill
+// every slot of the file. The first one is shown, with the number of further overloads.
 const byFile = new Map();
+const seen = new Map(); // "file\0name" -> first def
 for (const d of defs) {
+	const key = `${d.file}\0${d.name}`;
+	const first = seen.get(key);
+	if (first) {
+		first.overloads = (first.overloads ?? 0) + 1;
+		continue;
+	}
+	seen.set(key, d);
 	if (!byFile.has(d.file)) byFile.set(d.file, []);
 	byFile.get(d.file).push(d);
 }
@@ -140,7 +187,9 @@ const ranked = [...byFile]
 	.sort((a, b) => b.score - a.score);
 
 if (asJson) {
-	console.log(JSON.stringify(ranked.map((r) => ({ file: r.file, score: Number(r.score.toFixed(2)), symbols: r.defs.map(({ name, line, refs, text }) => ({ name, line, refs, text })) })), null, 2));
+	// writeSync, not console.log + process.exit: on a pipe, process.exit drops whatever is still
+	// buffered, which cut the JSON at 64 KB (`repo-map.mjs --json | jq` saw invalid JSON)
+	fs.writeSync(1, `${JSON.stringify(ranked.map((r) => ({ file: r.file, score: Number(r.score.toFixed(2)), symbols: r.defs.map(({ name, line, refs, text, overloads }) => ({ name, line, refs, text, overloads: overloads ?? 0 })) })), null, 2)}\n`);
 	process.exit(0);
 }
 
@@ -152,7 +201,7 @@ const out = [
 	"",
 ];
 for (const r of ranked) {
-	const block = [`${r.file}${r.total > r.defs.length ? `  (${r.defs.length} of ${r.total} definitions)` : ""}`, ...r.defs.map((d) => `  ${String(d.line).padStart(5)}: ${d.text}${d.refs ? `  [${d.refs}]` : ""}`)];
+	const block = [`${r.file}${r.total > r.defs.length ? `  (${r.defs.length} of ${r.total} definitions)` : ""}`, ...r.defs.map((d) => `  ${String(d.line).padStart(5)}: ${d.text}${d.overloads ? `  (+${d.overloads} more with this name)` : ""}${d.refs ? `  [${d.refs}]` : ""}`)];
 	if (out.length + block.length > maxLines) {
 		out.push("", `... ${ranked.length - ranked.indexOf(r)} more files (raise --max-lines or pass paths to focus)`);
 		break;

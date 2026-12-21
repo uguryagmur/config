@@ -4,8 +4,8 @@ Config: [`pi/`](../pi). Installed by [`install.sh`](../install.sh):
 
 | Repo | Installed as | What |
 |---|---|---|
-| `pi/settings.json` | `~/.pi/agent/settings.json` (symlink) | new sessions: `anthropic/claude-sonnet-5-5` (subscription), thinking `high`; `packages`: this repo's `pi/` + `npm:pi-vim` |
-| `pi/models.json` | `~/.pi/agent/models.json` (symlink) | extra providers: `anthropic-api` (Anthropic billed to an API key, for `/rpi`) and `deepinfra` (see below) |
+| `pi/settings.json` | `~/.pi/agent/settings.json` (symlink) | new sessions: `anthropic/claude-sonnet-5-5` (subscription), thinking `high`; `packages`: this repo's `pi/` + `npm:pi-vim`; `compaction.modelOverrides`: smaller compaction reserves for the local Qwen model (see [Local model](#local-model-qwen4-llamacpp)) |
+| `pi/models.json` | `~/.pi/agent/models.json` (symlink) | extra providers: `anthropic-api` (Anthropic billed to an API key, for `/rpi`), `qwen-local` (the local llama.cpp server) and `deepinfra` (see below) |
 | `pi/` (a pi package) | listed in settings as `~/Shop/config/pi`, loaded in place (not copied) | the **orchestra**, **terminal-keys** and **tps** extensions + the skills in `skills/` |
 | `pi/keybindings.json` | `~/.pi/agent/keybindings.json` (symlink) | Ctrl+h/j/k/l movement and friends |
 | `pi/orchestra.json` | `~/.pi/agent/orchestra.json` (symlink) | model + thinking level per agent role |
@@ -26,13 +26,24 @@ Two Anthropic credentials side by side, as two providers:
 |---|---|---|
 | `anthropic` (built in) | your subscription: `/login` → Anthropic (OAuth) | every new session and normal prompts (`settings.json`: Sonnet 5.5, thinking high), and subagents you start outside `/rpi` |
 | `anthropic-api` (`pi/models.json`) | an API key in `~/.pi/agent/auth.json` | the `/rpi` orchestrator and every Anthropic role inside a run (`pi/orchestra.json`) |
-| `deepseek`, `google` | their API keys (as before) | always |
+| `deepseek`, `google` | their API keys (as before) | only when a role or you pick one of their models (no role does by default) |
 
 - **Add the key:** `~/Shop/config/pi/scripts/set-api-key.sh anthropic-api` (hidden input; checked with a free request to Anthropic; saved with mode 600 next to your OAuth login). `/login` does not list custom providers, hence the script. Remove it: `set-api-key.sh --remove anthropic-api`.
 - **Starting `/rpi`** switches the session to `anthropic-api/claude-sonnet-5-5` (medium); when the run ends (done, stopped at a gate, `/rpi abort`, `/rpi detach`) it **switches back** to the model and thinking level you had, so later prompts go to the subscription again.
-- **Subagents outside a run** (you ask for a subagent in a normal chat, Ralph loops): `providerOutsideRpi` in `orchestra.json` maps `anthropic-api` to `anthropic`, so they use the subscription too.
+- **Roles inside a run use the provider written in `orchestra.json`.** `anthropic-api/...` is billed to the API key, `anthropic/...` to the subscription (OAuth). Shipped: the orchestrator is on the API key; the researcher and the three reviewers are on the subscription (`anthropic/claude-sonnet-5-5`); everything else is the local Qwen model.
+- **Subagents outside a run** (you ask for a subagent in a normal chat): `providerOutsideRpi` in `orchestra.json` maps `anthropic-api` to `anthropic`, so they use the subscription too.
 - **Before the key exists**, `anthropic-api` models count as unavailable: `/rpi` warns and keeps the current model, and Anthropic roles start on their `fallbacks` (the batch result says so). Add the key before a real run.
 - `anthropic-api`'s models are copies of pi's catalog entries (prices, limits, thinking levels); after a pi update that changes them, refresh `pi/models.json` from `pi-ai`'s `providers/data/anthropic.json`.
+
+### Local model: Qwen4 (llama.cpp)
+
+Most subagents run on a model on this PC: `qwen-local/qwen4-35b-a3b`, served by llama.cpp at `http://127.0.0.1:8080/v1` (provider `qwen-local` in `pi/models.json`; cost 0, no API key). The server and its scripts live next to this repo in `~/Shop/qwen/` (`qwen4-serve.sh`, `qwen4-lan.sh` for the home network; see its `LAN.md`), not in it.
+
+- **Start it first:** `~/Shop/qwen/qwen4-serve.sh` (Ctrl-C stops it). If it is not running, local roles fail with a connection error. Then `fallbacks` do **not** reliably switch (they react to missing credentials and provider errors such as 401/429/5xx, not to a refused connection): start the server, or ask in the chat for another model (see Models and thinking).
+- **Limits that shape the flow:** 2 parallel requests (`SLOTS`, the script's default), 49 152 tokens of context per request (`contextWindow` in `models.json`), max 8 192 output tokens, no reasoning (`thinking: off` in `orchestra.json`). With `maxConcurrency: 4` more than two local subagents at once simply queue in the server. Briefs, skills and stage cards are kept short for this reason; a role that needs a large context (a researcher reading a big codebase) is on Sonnet.
+- **Compaction:** `pi/settings.json` has `compaction.modelOverrides` for this model (`reserveTokens` 14 746, `keepRecentTokens` 8 000), so pi compacts the session before the small window overflows. `contextCompactPercent` / `contextCompactTokens` in `orchestra.json` are only for the `/rpi` orchestrator (Sonnet).
+- **Ralph:** a Ralph loop uses the model you selected with `/model`, so `/model` → `qwen-local/qwen4-35b-a3b`, then start it ([Ralph loop](#5-ralph-loop)).
+- **Use it elsewhere:** `/model` → search "qwen", or `pi --model qwen-local/qwen4-35b-a3b`; in `orchestra.json` a role takes the same name.
 
 ### DeepInfra
 
@@ -56,7 +67,7 @@ DeepInfra is not built into pi; `pi/models.json` adds it as the provider `deepin
 - **Thinking:** models DeepInfra tags `reasoning_effort` get pi's off/low/medium/high (`"none"` = off). The other reasoning models think on every request, so pi offers only `high` for them. DeepSeek, Kimi, GLM and MiniMax send their earlier reasoning back with tool calls, as their own APIs need.
 - **Not checked live yet:** the thinking settings follow DeepInfra's model tags and pi's catalog for the same models on other hosts. Routing and the key were tested (pi lists the models and sends the key to DeepInfra). If a model rejects a request (an error about `reasoning_effort` or `reasoning_content`), edit its `compat` in `pi/models.json`.
 
-> **Cost:** with Anthropic subscription auth, pi (a third-party harness) is billed per token. Every subagent is a full model session. Parallel research, reviews and overnight flows multiply that. That is why the bulk roles (scouting, implementing) are on a cheap model (DeepSeek V4.1 Flash, $0.30 / $1.20 per million tokens in/out) and the strongest models are kept for planning and review. The live choice per role is in `pi/orchestra.json`; `/orchestra` shows it and changes it.
+> **Cost:** with Anthropic subscription auth, pi (a third-party harness) is billed per token. Every subagent is a full model session, and parallel research, reviews and overnight flows multiply that. That is why the bulk roles (scouting, implementing, planning, discovery) run on the free local Qwen model, and Sonnet is used where a mistake is expensive and the context is large: the `/rpi` orchestrator, the main researcher and the reviewers. The live choice per role is in `pi/orchestra.json`; `/orchestra` shows it and changes it; a model you name in the chat wins (below).
 
 ---
 
@@ -187,7 +198,7 @@ The **tps** extension (`pi/extensions/tps.ts`) adds the generation speed to the 
 every reply:
 
 ```text
-395 tok/s · first token 0.5s · deepseek-flash avg 395
+27 tok/s · first token 1.2s · qwen4-35b-a3b avg 27
 ```
 
 - **tok/s**: output tokens divided by the time from the first streamed token to the end of
@@ -227,7 +238,7 @@ pi has no built-in subagents; `pi/extensions/orchestra` adds them. Each subagent
 | `worker` | general implementer | yes |
 | `reviewer` | read-only code review | no |
 | `data-flow-tracer` | traces one data path, hop table | its hop-table file |
-| `ralph` | one Ralph iteration (may delegate) | yes |
+| `ralph` | one Ralph iteration (may delegate); runs on the session model | yes |
 | `rpi-researcher` | researches ONE idea, writes a research doc (may delegate to scouts) | its doc |
 | `rpi-research-reviewer` | verifies research, compares ideas | its review |
 | `rpi-planner` | phased plan with parallel work packages (may delegate) | plan.md |
@@ -243,11 +254,11 @@ pi has no built-in subagents; `pi/extensions/orchestra` adds them. Each subagent
 | `red-team` | idea discovery: attacks a finalist (why the edge exists, costs, limits, capacity) | its report |
 | any other role (your own) | | |
 
-Model tiers: strong models where mistakes are most expensive and the inputs are short - planning, review, the strategist and the red team; cheap DeepSeek Flash for volume - scouting, researching, implementing, experiments; a second family (Gemini) for independent review. The live choice per role is in `pi/orchestra.json`; `/orchestra` shows it and changes it. `deepseek-flash` supports the thinking levels off, low, high and max (pi rounds others up); `/orchestra` only offers the levels of the model you picked.
+Model tiers (shipped `pi/orchestra.json`): **Sonnet 5.5 through your subscription** (`anthropic/claude-sonnet-5-5`, thinking high) for `rpi-researcher`, `reviewer`, `rpi-research-reviewer`, `rpi-plan-reviewer` and `rpi-implement-reviewer`; the **orchestrator** on Sonnet with the API key (`anthropic-api/...`, medium); **every other role on the local Qwen4 model** (`qwen-local/qwen4-35b-a3b`, thinking off, also the `defaults` for roles without an entry). In the implement phase the implementer (local Qwen) and its reviewer (Sonnet) are different model families, which is the point: a model tends to favor its own output. Role names such as `ideator-deepseek` are historical: the model is whatever `orchestra.json` says. `/orchestra` shows and changes the live choice and only offers the thinking levels of the model you picked (the local model has none).
 
-Idea discovery is designed for cost: the strongest models (Fable $8/$40 per M tokens in/out; Opus $4/$20) only think on short dossiers and never run tool loops; a second model family (Gemini Neon, $3/$15) is designed for ideas and audits; DeepSeek Flash ($0.30/$1.20) reads, fetches, screens and runs experiments. The orchestrator is in the loop the whole run, so it is the biggest token bucket; the hard decisions are separate strategist calls (`orchestrator` in `orchestra.json`; see the live models with `/orchestra show`). 
+Idea discovery is designed for cost: the strongest models (Fable, Opus) should only think on short dossiers and never run tool loops, a second family (Gemini) is meant for ideas and audits, and a cheap model reads, fetches, screens and runs experiments; the orchestrator is in the loop the whole run, so it is the biggest token bucket, and the hard decisions are separate strategist calls. Today all of those roles are on the local Qwen model (`/orchestra show` lists the live models); to use the designed tiers again, set `strategist`, `red-team`, `ideator-gemini` and `experiment-auditor` in `orchestra.json` or name the models in the chat.
 
-**Model fallbacks.** `fallbacks` in `orchestra.json` maps a model to the one to use instead (followed as a chain, at most 3 steps). A role whose model has no credentials starts on its fallback (the batch report says so). A subagent whose provider fails before it did any work (credits depleted, quota, auth, overload: HTTP 401/402/403/429/5xx) is restarted once per step on the next model in the chain; the report notes the switch. Shipped chain: Gemini → Sonnet; Fable → Opus → Sonnet → DeepSeek Flash; DeepSeek Flash → Sonnet. A failed task is listed at the top of the batch result and in the run's `log.md`, so an overnight run does not continue silently without it.
+**Model fallbacks.** `fallbacks` in `orchestra.json` maps a model to the one to use instead (followed as a chain, at most 3 steps). A role whose model has no credentials starts on its fallback (the batch report says so). A subagent whose provider fails before it did any work (credits depleted, quota, auth, overload: HTTP 401/402/403/429/5xx) is restarted once per step on the next model in the chain; the report notes the switch. Shipped chain: Gemini → Sonnet (API key); Fable → Opus → Sonnet (API key) → local Qwen; local Qwen → Sonnet (subscription). A failed task is listed at the top of the batch result and in the run's `log.md`, so an overnight run does not continue silently without it.
 
 Add or override a role: create `~/.pi/agent/agents/<name>.md` (same format; same name replaces the built-in), or `.pi/agents/<name>.md` in a trusted project.
 
@@ -287,7 +298,10 @@ Other subagents keep working while one waits. If no answer comes (20 min in auto
 
 ### Models and thinking
 
-Precedence: your role entry in `orchestra.json` > the orchestrator's choice for a task > the agent file > your `defaults` > inherited from the parent.
+Precedence: **what you ask for in the chat** > your role entry in `orchestra.json` > the agent file > your `defaults` > inherited from the parent.
+
+- `orchestra.json` is the default. Say in the chat "use Opus for the reviewers" or "run the scouts on the local qwen model": the orchestrator passes `model` / `thinking` on those `subagent` calls and it wins over the file. Inside `/rpi` it also records your instruction (`rpi_record`) so it survives compaction. Without such a request the parameters stay empty and the file decides.
+- **Ralph is the exception**: every iteration runs on the **current session model and thinking level** (`/model`), whatever `orchestra.json` says for `ralph` or `defaults`; only a model you name in the chat overrides it. Made for small local models: pick the model, start the loop.
 
 - `/orchestra` - menu: pick any role, then a model and a thinking level (saved to `~/.pi/agent/orchestra.json`, which is this repo's file).
 - `/orchestra show` - current table.
@@ -307,7 +321,7 @@ A model that is not available falls back to the parent's model (noted in the res
 
 ## 3. Skills
 
-Skills load when the task matches; force one with `/skill:<name> <request>`.
+Skills load when the task matches; force one with `/skill:<name> <request>`. Each skill folder has two documents: `SKILL.md` (short, what the agent reads, limits enforced by check-sync) and `README.md` (for you: what it does, why, a diagram; never loaded by the agent).
 
 | Skill | Use it for | Output |
 |---|---|---|
@@ -324,7 +338,10 @@ Skills load when the task matches; force one with `/skill:<name> <request>`.
 | `project-context` | create / refresh / audit a short verified block in a project's AGENTS.md (commands run and timed, layout, conventions with sources, pitfalls); `/rpi` proposes one at the end ([how](../pi/skills/project-context/SKILL.md)) | AGENTS.md block (shown as a diff, never committed by the agent) |
 | `repo-map` | ranked map of the most-used definitions per file (Aider-style, regex-based, no dependencies); the starting point for scouts in big repos ([how](../pi/skills/repo-map/SKILL.md)) | stdout, or `research/repo-map.md` in `/rpi` |
 | `idea-discovery` | greenfield / cutting-edge: find and validate the idea first - frame (metric, test protocol, kill criteria), cheap breadth across model families, Fable depth, screening, locked preregistrations (`prereg.sh`), experiments, cross-family audit, red team, go/no-go; cost-aware model routing ([how](../pi/skills/idea-discovery/SKILL.md)); in `/rpi`: size `discovery` | `thoughts/discovery/<date>-<slug>/` or `<run>/discovery/` |
-| `mikado-probe` | before a risky move/cut/API change: try it in a throwaway git worktree, let the build reveal the prerequisites, recurse, report the graph ([how](../pi/skills/mikado-probe/SKILL.md)) | `research/03-probe-<idea>.md` or `thoughts/research/<date>-probe-<slug>.md` |
+| `mikado-probe` | before a risky move/cut/API change: try it in a throwaway git worktree, let the build reveal the prerequisites, recurse, report the graph; compiled projects build out of tree ([how](../pi/skills/mikado-probe/SKILL.md)) | `research/03-probe-<idea>.md` or `thoughts/research/<date>-probe-<slug>.md` |
+| `cpp-verify` | C++ changes on concurrent or hot-path code: sanitizer matrix in out-of-tree builds (`sanitize.sh`), only NEW findings count (`new-findings.sh`), repeated TSan runs, `rr`, benchmark baseline and significance test (`bench-compare.sh`) ([how](../pi/skills/cpp-verify/SKILL.md)) | a verdict table; logs in the build dir |
+| `learn-mode` | optional layer for human mode (`learn: on` in task.md): you guess before reading the research, explain the riskiest phase before approving, answer 3 questions after each phase, write the hot-path WPs yourself; `learned.md` ([how](../pi/skills/learn-mode/SKILL.md)) | `learned.md` |
+| `harness-eval` | measure your own setup: run the same small task in two variants (skills before/after, compaction 45 % vs 60 %), compare cost, time, review loops (`harness-eval.mjs`) ([how](../pi/skills/harness-eval/SKILL.md)) | `thoughts/harness-eval/<date>-<slug>.md` |
 
 `thoughts/` is the `artifactsDir` in `orchestra.json`. Commit it if you want the research and plans as team documentation; otherwise add it to the project's `.gitignore`.
 
@@ -370,7 +387,7 @@ flowchart TD
     G -->|idea update needed| F
     G -.->|"new direction (gate)"| B
     G -->|"gate: research (human reads impact map + decision)"| ST1["stale-research check"]
-    ST1 --> H["plan: change pattern, phase 0 pins untested behavior"]
+    ST1 --> H["plan: outline first (human mode), change pattern, phase 0 pins untested behavior"]
     H --> I{"plan review: every caller handled, every requirement traced?"}
     I -->|update needed| H
     I -.->|"research proved wrong"| B
@@ -508,7 +525,10 @@ And the rules that follow from it:
 
 - **Research questions + candidate ideas** written before researching; facts kept apart from opinions, and every claim cited `path:line`.
 - **Replan edge** (implement review → plan) when implementation proves the plan wrong; otherwise that was only reachable after all phases passed.
-- **Orthogonality is enforced**, not just requested: disjoint `owns`, blocked edits, a git check after every parallel batch.
+- **Orthogonality is enforced**, not just requested: disjoint `owns`, blocked edits, a git check after every parallel batch. Compiled projects: one worktree and one out-of-tree build dir per parallel work package (`wp-worktree.sh`).
+- **Test integrity**: implementers must not skip, loosen or special-case tests and report `Tests changed` / `Special cases`; `test-integrity.sh` flags skipped/disabled tests and removed assertions for the reviewer.
+- **Fact researchers never see the ticket**, only the questions; in human mode the planner writes a 2-page **outline** (vertical slices, test checkpoints) for you before the full plan.
+- **Drift check** at the final review (complexity and size of the changed files against the start commit).
 - **Budgets with a ceiling**; human-requested loops are free.
 - **Durable state** (`state.json`, artifacts) so flows survive compaction, crashes and restarts (`/rpi resume`), plus a state summary injected into every prompt.
 - **Auditability for auto mode**: `decisions.md`, `log.md`, full subagent reports and session files, per-phase commits on a branch.
@@ -523,11 +543,13 @@ Same prompt, fresh context, one item per iteration, until done ([details](../pi/
 
 | Run it | How |
 |---|---|
-| inside pi | the agent calls `ralph_loop` (progress shows live; Esc stops) |
-| in tmux, overnight | `~/Shop/config/pi/skills/ralph-loop/scripts/ralph.sh -n 40` from the project root |
+| inside pi | the agent calls `ralph_loop` (progress shows live; Esc stops); every iteration uses the current session model and thinking level (`/model`) |
+| in tmux, overnight | `~/Shop/config/pi/skills/ralph-loop/scripts/ralph.sh -n 40` from the project root (`--model`, `--thinking`; `--protect 'tests/**'` stops with exit 3 when an iteration changes protected files) |
 | stop after the current iteration | `touch thoughts/ralph/STOP` |
 
-Logs: `thoughts/ralph/<run>/iter-NNN.md`, `log.md`. Ralph commits every iteration, so run it on a branch.
+Logs: `thoughts/ralph/<run>/iter-NNN.md`, `log.md`. Ralph commits every iteration, so run it on a branch. It stages with `git add -u` plus named new files (never `-A`), and writes what it learns to `LEARNINGS.md` (you review it) instead of editing its own `AGENT.md`. The default prompt is for greenfield code; on brownfield code use `/rpi`.
+
+Small context (local model): keep `PROMPT.md` and `AGENT.md` to a few hundred tokens, one small single-file item per iteration, specs split per topic.
 
 ---
 
@@ -549,10 +571,10 @@ node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the br
 |---|---|---|
 | `orchestrator` | `{model: anthropic-api/claude-sonnet-5-5, thinking: medium}` | model/thinking of the main session during `/rpi` (falls back to the current model if unavailable); the previous model is restored when the run ends |
 | `providerOutsideRpi` | `{}` (shipped: `{"anthropic-api": "anthropic"}`) | provider swaps for subagents started outside an `/rpi` run |
-| `defaults` | `{}` | fallback for roles without an entry |
+| `defaults` | `{}` (shipped: the local Qwen model, thinking off) | fallback for roles without an entry |
 | `roles.<name>` | see `pi/orchestra.json` or `/orchestra show` | `{model: "provider/id", thinking: "off…max"}` per role |
 | `defaultMode` | `human` | mode preselected by `/rpi <task>` |
-| `maxConcurrency` | 4 | subagents running at once (per pi process) |
+| `maxConcurrency` | 4 | subagents running at once (per pi process); the local Qwen server serves 2 at a time, the rest queue |
 | `maxParallelTasks` | 8 | tasks per `subagent` call |
 | `maxDepth` | 2 | main → subagent → sub-subagent |
 | `questionTimeoutMinutes` | `{auto: 20, human: 240}` | how long a subagent waits for an answer |
@@ -573,7 +595,8 @@ node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the br
 | Problem | Fix |
 |---|---|
 | Changed a skill, agent, keybinding or the extension | `/reload` |
-| A provider's budget is used up for a while (e.g. Gemini's monthly cap) | move its roles to other models and park the old choices under `"$paused"` in `orchestra.json` (ignored by the extension; currently: `ideator-gemini` and `experiment-auditor` on Sonnet until Gemini resets). Copy them back to `roles` to restore. Unplanned outages are covered by `fallbacks` |
+| A provider's budget is used up for a while (e.g. Gemini's monthly cap) | move its roles to other models and park the old choices under `"$paused"` in `orchestra.json` (ignored by the extension; currently: `ideator-gemini` and `experiment-auditor` on the local Qwen model until Gemini resets). Copy them back to `roles` to restore. Unplanned outages are covered by `fallbacks` |
+| Local subagents fail at once with a connection error | the Qwen server is not running: `~/Shop/qwen/qwen4-serve.sh` (see [Local model](#local-model-qwen4-llamacpp)) |
 | A subagent "model not available" | the role's model has no credentials: `/orchestra` → pick another, or `/login` |
 | `Shift+Enter` sends the prompt | Ptyxis/GNOME Terminal can't send it (see [Terminals](#terminals-kitty-vs-the-fedora-terminal-ptyxis)): use `\`+`Enter` or kitty. In kitty + tmux: restart the tmux server once (`tmux kill-server`) |
 | `Ctrl+H` deletes / `Ctrl+J` sends or breaks the line | the terminal-keys extension is not loaded: `/reload`, check `pi list` |
@@ -581,3 +604,26 @@ node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the br
 | A batch seems stuck | a subagent is waiting for an answer: the model must call `subagent_continue`; or ask pi to cancel the batch |
 | Disk use | delete `~/.pi/agent/orchestra/sessions/*` and old `thoughts/` runs |
 | Check what is loaded | `pi list`, `/hotkeys`, startup listing (`pi --verbose`) |
+
+---
+
+## 9. Maintaining the package (checks and tests)
+
+Run both after changing anything in `pi/`; neither calls a model or needs the network.
+
+| Command | What it checks |
+|---|---|
+| `node pi/scripts/check-sync.mjs` | the `/rpi` flow agrees everywhere (`rpi.ts`, stage cards, the flow diagram and budget table in `rpi-flow/SKILL.md` and this file); every skill has a short `SKILL.md` (size limit, `Use when ...` description, linked references), a `README.md` with a diagram and a row here and in the root README; every role has a prompt; every Mermaid diagram renders. `--fix` copies the flow diagram into this file |
+| `pi/tests/run.sh` | the extension's rails with a mock `ExtensionAPI` (`rpi.test.mts`: transitions, gates, budgets, model resolution including "the chat wins" and Ralph's session model; `tps.test.mts`) and one bash test per helper script |
+
+| Bash test | Script it covers |
+|---|---|
+| `scripts.test.sh` | `golden.sh` (a case recorded elsewhere must fail in a changed checkout), `verify-context.sh`, `repo-map.mjs` (JSON through a pipe, C++ headers, excludes), `shards.mjs --exact` |
+| `test-integrity.test.sh` | `rpi-implement/scripts/test-integrity.sh` (skipped, disabled, removed tests) |
+| `probe-worktree.test.sh` | `mikado-probe/scripts/probe-worktree.sh` (worktree, out-of-tree build dir) |
+| `wp-worktree.test.sh` | `parallel-orchestration/scripts/wp-worktree.sh` (a worktree per work package, ordered merge, conflicts) |
+| `ralph-sh.test.sh` | `ralph-loop/scripts/ralph.sh` with a stub `pi` (marker, limit, STOP, `--protect`) |
+| `cpp-verify.test.sh` | `cpp-verify/scripts/*` (the sanitizer builds are skipped when `cmake` is missing) |
+| `harness-eval.test.sh` | `harness-eval/scripts/harness-eval.mjs` |
+
+Rules for changing skills (what goes into `SKILL.md`, what into `README.md`) are in [`AGENTS.md`](../AGENTS.md).

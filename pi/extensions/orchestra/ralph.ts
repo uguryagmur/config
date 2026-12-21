@@ -66,8 +66,8 @@ export function registerRalph(pi: ExtensionAPI) {
 			max_iterations: Type.Optional(Type.Number({ description: "Iteration limit (default from orchestra.json, 25)" })),
 			completion_marker: Type.Optional(Type.String({ description: "Text that ends the loop (default <promise>COMPLETE</promise>)" })),
 			agent: Type.Optional(Type.String({ description: "Agent role for iterations (default ralph)" })),
-			model: Type.Optional(Type.String({ description: "provider/model-id (a role configured in orchestra.json wins)" })),
-			thinking: Type.Optional(StringEnum(THINKING_LEVELS as [string, ...string[]])),
+			model: Type.Optional(Type.String({ description: "provider/model-id. Omit: every iteration runs on the current session model (the one the user chose with /model). Set only when the user asked for another one in the chat" })),
+			thinking: Type.Optional(StringEnum(THINKING_LEVELS as [string, ...string[]], { description: "Omit: the current thinking level. Set only when the user asked for another one in the chat" })),
 		}),
 		renderCall(args, theme) {
 			return new Text(
@@ -116,7 +116,7 @@ export function registerRalph(pi: ExtensionAPI) {
 			fs.mkdirSync(runDir, { recursive: true });
 			const stopFile = path.join(root, "STOP");
 			const sessionDir = config.persistSubagentSessions ? path.join(getAgentDir(), "orchestra", "sessions", `ralph-${path.basename(runDir)}`) : undefined;
-			const resolved = resolveModel(ctx, config, def, { model: params.model, thinking: params.thinking as string | undefined });
+			const resolved = resolveModel(ctx, config, def, { model: params.model, thinking: params.thinking as string | undefined }, false, { inherit: true });
 			const delegate = def.delegate && identity.depth + 2 <= config.maxDepth;
 			const tools = def.tools ? [...new Set([...def.tools, "ask_parent", ...(delegate ? ["subagent", "subagent_continue"] : [])])] : undefined;
 
