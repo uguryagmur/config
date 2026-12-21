@@ -1,6 +1,6 @@
 # pi (pi.dev)
 
-Config: [`pi/`](../pi). Installed by [`install.sh`](../install.sh):
+Config: [`pi/`](../pi). Installed by [`install.sh --links`](../install.sh) (part of `./install.sh`):
 
 | Repo | Installed as | What |
 |---|---|---|
@@ -37,9 +37,9 @@ Two Anthropic credentials side by side, as two providers:
 
 ### Local model: Qwen4 (llama.cpp)
 
-Most subagents run on a model on this PC: `qwen-local/qwen4-35b-a3b`, served by llama.cpp at `http://127.0.0.1:8080/v1` (provider `qwen-local` in `pi/models.json`; cost 0, no API key). The server and its scripts live next to this repo in `~/Shop/qwen/` (`qwen4-serve.sh`, `qwen4-lan.sh` for the home network; see its `LAN.md`), not in it.
+Most subagents run on a model on this PC: `qwen-local/qwen4-35b-a3b`, served by llama.cpp at `http://127.0.0.1:8080/v1` (provider `qwen-local` in `pi/models.json`; cost 0, no API key). The server's scripts are in this repo ([`qwen/`](../qwen), commands `qwen4-serve`, `qwen4-lan`, `qwen4-models`); the weights and TLS keys live outside it in `~/Shop/qwen/`. Everything about it (first-run download of llama and the weights, quantizations, settings, sharing on the home Wi-Fi) is in [qwen.md](qwen.md).
 
-- **Start it first:** `~/Shop/qwen/qwen4-serve.sh` (Ctrl-C stops it). If it is not running, local roles fail with a connection error. Then `fallbacks` do **not** reliably switch (they react to missing credentials and provider errors such as 401/429/5xx, not to a refused connection): start the server, or ask in the chat for another model (see Models and thinking).
+- **Start it first:** `qwen4-serve` (Ctrl-C stops it; on a new machine the first run downloads llama and about 32 GB of weights). If it is not running, local roles fail with a connection error. Then `fallbacks` do **not** reliably switch (they react to missing credentials and provider errors such as 401/429/5xx, not to a refused connection): start the server, or ask in the chat for another model (see Models and thinking).
 - **Limits that shape the flow:** 2 parallel requests (`SLOTS`, the script's default), 49 152 tokens of context per request (`contextWindow` in `models.json`), max 8 192 output tokens, no reasoning (`thinking: off` in `orchestra.json`). With `maxConcurrency: 4` more than two local subagents at once simply queue in the server. Briefs, skills and stage cards are kept short for this reason; a role that needs a large context (a researcher reading a big codebase) is on Sonnet.
 - **Compaction:** `pi/settings.json` has `compaction.modelOverrides` for this model (`reserveTokens` 14 746, `keepRecentTokens` 8 000), so pi compacts the session before the small window overflows. `contextCompactPercent` / `contextCompactTokens` in `orchestra.json` are only for the `/rpi` orchestrator (Sonnet).
 - **Ralph:** a Ralph loop uses the model you selected with `/model`, so `/model` → `qwen-local/qwen4-35b-a3b`, then start it ([Ralph loop](#5-ralph-loop)).
@@ -596,7 +596,7 @@ node $S/mermaid-html.mjs report.md --open    # zoomable dark HTML page in the br
 |---|---|
 | Changed a skill, agent, keybinding or the extension | `/reload` |
 | A provider's budget is used up for a while (e.g. Gemini's monthly cap) | move its roles to other models and park the old choices under `"$paused"` in `orchestra.json` (ignored by the extension; currently: `ideator-gemini` and `experiment-auditor` on the local Qwen model until Gemini resets). Copy them back to `roles` to restore. Unplanned outages are covered by `fallbacks` |
-| Local subagents fail at once with a connection error | the Qwen server is not running: `~/Shop/qwen/qwen4-serve.sh` (see [Local model](#local-model-qwen4-llamacpp)) |
+| Local subagents fail at once with a connection error | the Qwen server is not running: `qwen4-serve` (see [Local model](#local-model-qwen4-llamacpp)) |
 | A subagent "model not available" | the role's model has no credentials: `/orchestra` → pick another, or `/login` |
 | `Shift+Enter` sends the prompt | Ptyxis/GNOME Terminal can't send it (see [Terminals](#terminals-kitty-vs-the-fedora-terminal-ptyxis)): use `\`+`Enter` or kitty. In kitty + tmux: restart the tmux server once (`tmux kill-server`) |
 | `Ctrl+H` deletes / `Ctrl+J` sends or breaks the line | the terminal-keys extension is not loaded: `/reload`, check `pi list` |
@@ -625,5 +625,6 @@ Run both after changing anything in `pi/`; neither calls a model or needs the ne
 | `ralph-sh.test.sh` | `ralph-loop/scripts/ralph.sh` with a stub `pi` (marker, limit, STOP, `--protect`) |
 | `cpp-verify.test.sh` | `cpp-verify/scripts/*` (the sanitizer builds are skipped when `cmake` is missing) |
 | `harness-eval.test.sh` | `harness-eval/scripts/harness-eval.mjs` |
+| `qwen.test.sh` | `qwen/` (not a skill): the model downloader against a fake Hugging Face, the first-run download in `qwen4-serve.sh`, `install-llama.sh` |
 
 Rules for changing skills (what goes into `SKILL.md`, what into `README.md`) are in [`AGENTS.md`](../AGENTS.md).

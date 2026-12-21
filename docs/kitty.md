@@ -5,7 +5,7 @@ Config: [`kitty/`](../kitty), installed as `~/.config/kitty`. Reload after editi
 
 ```bash
 sudo dnf install kitty
-./install.sh          # links kitty/kitty.conf and kitty/themes/
+./install.sh --links   # links kitty/ (or ./install.sh: everything, incl. the Nerd Font)
 ```
 
 ## Look: the same as the Fedora terminal

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fresh Fedora -> my whole setup, in one go.
+# Fresh Fedora -> my whole setup, in one go. Normally started as ./install.sh (same options).
 #
 #   ./bootstrap.sh              ask, then install everything
 #   ./bootstrap.sh -y           no questions (unattended)
@@ -7,17 +7,21 @@
 #   ./bootstrap.sh --no-packages   only (re)apply the configs
 #   ./bootstrap.sh --copy       copy the configs instead of symlinking them
 #   ./bootstrap.sh --with-mermaid  also install mermaid-cli (~1.1 GB, images/Mermaid in nvim)
+#   ./bootstrap.sh --download-model [QUANT]  also fetch the Qwen weights now (default QUANT unsloth,
+#                               ~32 GB); without it qwen4-serve downloads them on its first run
 #
 # What it does, in order:
 #   1. checks it is Fedora and finds sudo
-#   2. installs the packages (dnf): nvim, tmux, kitty, compilers, clangd, perf,
-#      rustup, node, tree-sitter, ripgrep, fd, fzf, wl-clipboard, ImageMagick, ...
+#   2. installs the packages (dnf): nvim, tmux, kitty, gcc, clang, llvm, lld, lldb, gdb, rr, cmake,
+#      ninja, ccache, perf, rustup, node, tree-sitter, ripgrep, fd, fzf, wl-clipboard, ImageMagick,
+#      Vulkan drivers and bubblewrap (for llama), ...
 #   3. installs a Rust toolchain via rustup (no PATH changes: the bashrc does it)
 #   4. installs pi (https://pi.dev) when missing
 #   5. clones this repo to ~/Shop/config if needed
-#   6. runs install.sh -> symlinks bashrc, tmux.conf, nvim, kitty, pi, scripts
-#   7. optional extras: a Nerd Font for kitty (JetBrainsMono, ~7 MB), pylatexenc (LaTeX
-#      fallback converter), mermaid-cli
+#   6. runs install.sh --links -> symlinks bashrc, tmux.conf, nvim, kitty, pi, qwen scripts
+#   7. extras: a Nerd Font for kitty (JetBrainsMono, ~7 MB), llama (llama.cpp, prebuilt binary
+#      from llama.app, ~60 MB), pylatexenc (LaTeX fallback converter), mermaid-cli (--with-mermaid)
+#      (the Qwen weights are fetched by qwen4-serve on its first run, or now with --download-model)
 #   8. prints what was installed and what to do next
 #
 # Everything is idempotent: running it again only fixes what is missing.
@@ -26,12 +30,16 @@ set -euo pipefail
 repo_url=${REPO_URL:-git@github.com:uguryagmur/config.git}
 repo_url_https=${REPO_URL_HTTPS:-https://github.com/uguryagmur/config.git}
 canonical_repo=$HOME/Shop/config
+# tools installed for this user (llama, pi, qwen4-serve) live here; the bashrc puts it on PATH
+export PATH="$HOME/.local/bin:$PATH"
 
 assume_yes=false
 dry_run=false
 do_packages=true
 do_extras=true
 with_mermaid=false
+download_model=false
+model_quant=unsloth
 copy_mode=false
 force=false
 
@@ -48,6 +56,8 @@ while (($#)); do
         --no-packages)     do_packages=false ;;
         --no-extras)       do_extras=false ;;
         --with-mermaid)    with_mermaid=true ;;
+        --download-model)  download_model=true
+                           if [[ ${2:-} && ${2:-} != -* ]]; then model_quant=$2; shift; fi ;;
         --copy)            copy_mode=true ;;
         --force)           force=true ;;   # continue on a non-Fedora system
         --repo)            repo_url=${2:?--repo needs a URL}; shift ;;
@@ -102,12 +112,17 @@ packages=(
     git curl tar xz tmux kitty fzf wl-clipboard tree
     # editor (nvim 0.12 in Fedora 45), plugin/parser builds
     neovim tree-sitter-cli nodejs make gcc gcc-c++ cmake unzip ripgrep fd-find
-    # compilers and diagnostics
+    # compilers, debuggers and diagnostics
     clang clang-tools-extra      # clang, clangd, clang-format, ...
+    llvm llvm-devel lld lldb     # LLVM tools and libraries, linker, debugger
+    gdb rr valgrind             # debugging: gdb, record/replay (rr), valgrind
+    ninja-build ccache          # fast builds (cmake -G Ninja, compiler cache)
     perf                         # perf record/report (kernel PMU tooling)
     rustup                       # rustup-init; the toolchain itself comes next
     # assorted runtime needs of the configs
-    python3 ImageMagick
+    python3 python3-pip ImageMagick fontconfig zstd openssl
+    # local LLM (qwen/): Vulkan GPU drivers + tools, sandbox, LAN sharing (firewalld, NetworkManager)
+    mesa-vulkan-drivers vulkan-loader vulkan-tools bubblewrap firewalld NetworkManager
 )
 
 if $do_packages; then
@@ -206,9 +221,9 @@ fi
 step "Configurations (install.sh)"
 if [[ -f $repo_dir/install.sh ]]; then
     if $copy_mode; then
-        run "$repo_dir/install.sh" --copy
+        run "$repo_dir/install.sh" --links --copy
     else
-        run "$repo_dir/install.sh"
+        run "$repo_dir/install.sh" --links
     fi
 else
     die "install.sh not found in $repo_dir"
@@ -224,6 +239,18 @@ if $do_extras; then
         info "Nerd Font (JetBrainsMono): already installed"
     elif have curl && ask "Install the JetBrainsMono Nerd Font for kitty (~7 MB)?"; then
         run "$repo_dir/kitty/scripts/install-nerd-font.sh" || warn "font install failed; retry: kitty/scripts/install-nerd-font.sh"
+    fi
+    # llama (llama.cpp): `llama serve` for the local Qwen model (qwen/, docs/qwen.md)
+    if [[ -x $HOME/.local/bin/llama ]]; then
+        info "llama: already installed"
+    elif have curl && ask "Install llama (llama.cpp prebuilt binary, ~60 MB, from llama.app)?"; then
+        run "$repo_dir/qwen/install-llama.sh" || warn "llama install failed; retry: qwen/install-llama.sh"
+    fi
+    if $download_model; then
+        info "fetching the Qwen weights (QUANT=$model_quant)"
+        run env QWEN_HOME="${QWEN_HOME:-$HOME/Shop/qwen}" "$repo_dir/qwen/qwen4-models.sh" download "$model_quant" || warn "weights download failed; qwen4-serve retries on its first run"
+    else
+        info "Qwen weights: not downloaded now; the first qwen4-serve run fetches them (~32 GB, or: ./install.sh --download-model)"
     fi
     # pylatexenc: fallback LaTeX converter for nvim (pi-latex uses pi itself first)
     if have latex2text; then
@@ -260,7 +287,7 @@ version_of() {
         printf '    %-8s \033[1;31mmissing\033[0m\n' "$cmd"
     fi
 }
-for cmd in nvim tmux kitty gcc g++ clang clangd perf rustc cargo node npm pi; do
+for cmd in nvim tmux kitty gcc g++ clang clangd lld gdb cmake ninja perf rustc cargo node npm pi llama; do
     version_of "$cmd"
 done
 
@@ -268,7 +295,8 @@ step "Configuration links"
 for f in "$HOME/.bashrc" "$HOME/.tmux.conf" "$HOME/.config/nvim" \
          "$HOME/.config/kitty" "$HOME/.pi/agent/settings.json" \
          "$HOME/.pi/agent/keybindings.json" "$HOME/.pi/agent/orchestra.json" \
-         "$HOME/.local/bin/pi-latex"; do
+         "$HOME/.pi/agent/models.json" \
+         "$HOME/.local/bin/pi-latex" "$HOME/.local/bin/qwen4-serve"; do
     if [[ -L $f ]]; then
         printf '    %-34s -> %s\n' "${f/#$HOME/~}" "$(readlink -- "$f")"
     elif [[ -e $f ]]; then
@@ -285,6 +313,7 @@ Next:
   1. open a new terminal (bash, tmux and kitty pick up the new configs)
   2. nvim: plugins, treesitter parsers and LSP servers install on first start
   3. pi: run it once, log in (/login), then /orchestra to check the subagent models
-  4. perf for your own user needs a lower paranoid setting (optional):
+  4. local model: qwen4-serve  (first run downloads the weights, ~32 GB; pi uses http://127.0.0.1:8080)
+  5. perf for your own user needs a lower paranoid setting (optional):
        sudo sysctl kernel.perf_event_paranoid=1
 EOF

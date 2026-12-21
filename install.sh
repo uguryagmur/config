@@ -1,19 +1,29 @@
 #!/usr/bin/env bash
-# Install the configs from this repo into $HOME.
+# Set up this machine from the repo.
 #
-#   ./install.sh          symlink: the repo becomes the live config
-#                         (edit files here, changes apply immediately)
-#   ./install.sh --copy   copy the files instead of linking them
+#   ./install.sh            EVERYTHING on a fresh Fedora (asks first; -y = no questions):
+#                           dnf packages (nvim, gcc, clang, llvm, ...), Rust, pi, Nerd Font, llama,
+#                           then the config links below. Same as ./bootstrap.sh.
+#   ./install.sh -n         dry run: print what it would do, change nothing
+#   ./install.sh --links    only the config links (bashrc, tmux, nvim, kitty, pi, qwen scripts):
+#                           the repo becomes the live config (edit files here, changes apply
+#                           immediately). Add --copy to copy instead of linking.
+#   other options           (-y, --no-packages, --no-extras, --with-mermaid, --download-model [QUANT],
+#                           --copy, --force) go to bootstrap.sh: see ./bootstrap.sh --help
 #
-# Anything already in place is moved to ~/.config-backup/<date-time>/ first.
+# Anything already in place is moved to ~/.config-backup/<date-time>/ first. Re-running is safe.
 set -euo pipefail
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+if [[ ${1:-} != --links ]]; then
+    exec "$repo/bootstrap.sh" "$@"
+fi
+shift
 mode=link
 case ${1:-} in
     --copy) mode=copy ;;
     '') ;;
-    *) echo "usage: $0 [--copy]" >&2; exit 1 ;;
+    *) echo "usage: $0 --links [--copy]" >&2; exit 1 ;;
 esac
 backup="$HOME/.config-backup/$(date +%Y%m%d-%H%M%S)"
 
@@ -74,9 +84,22 @@ if [[ -L $HOME/.local/bin/pi-latex ]]; then
     echo "link    $HOME/.local/bin/pi-latex-display"
 fi
 
+# Local Qwen model (qwen/, docs/qwen.md): commands on PATH, and the scripts and tools in the data
+# folder (models/ and tls/ stay there, outside the repo; the weights are far too big for git)
+qwen_home=${QWEN_HOME:-$HOME/Shop/qwen}
+install_one qwen/qwen4-serve.sh  "$HOME/.local/bin/qwen4-serve"
+install_one qwen/qwen4-lan.sh    "$HOME/.local/bin/qwen4-lan"
+install_one qwen/qwen4-models.sh "$HOME/.local/bin/qwen4-models"
+install_one qwen/install-llama.sh "$HOME/.local/bin/install-llama"
+if [[ -d $qwen_home ]]; then
+    for f in qwen4-serve.sh qwen4-lan.sh qwen4-models.sh install-llama.sh tools; do
+        install_one "qwen/$f" "$qwen_home/$f"
+    done
+fi
+
 # Optional extras (not required; the docs say what they add)
-for c in mmdc magick latex2text; do
-    command -v $c >/dev/null 2>&1 || echo "optional $c not installed (see docs/kitty.md, docs/nvim.md)"
+for c in mmdc magick latex2text llama; do
+    command -v $c >/dev/null 2>&1 || echo "optional $c not installed (see docs/kitty.md, docs/nvim.md, docs/qwen.md; ./install.sh installs llama)"
 done
 
 cat <<'EOF'

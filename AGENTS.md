@@ -35,8 +35,9 @@ asked, in its own commit, then mark it done there with what it became. New ideas
 | `kitty/` | looks like Ptyxis; Nerd Font (`scripts/install-nerd-font.sh` fetches it, the files are not in the repo); Shift+Enter mapping | `~/.config/kitty` |
 | `pi/` | pi package: `extensions/` (orchestra, terminal-keys, tps), `skills/`, `agents/`, `scripts/` | listed in `pi/settings.json` |
 | `pi/{settings,keybindings,orchestra,models}.json` | pi configuration (`models.json`: the `anthropic-api` and `deepinfra` providers, the latter managed by `pi/scripts/deepinfra-models.mjs`; keys live only in `~/.pi/agent/auth.json`) | `~/.pi/agent/` |
-| `install.sh` | symlinks (or `--copy`), backups to `~/.config-backup/<ts>/`, idempotent | - |
-| `bootstrap.sh` | fresh Fedora: dnf packages, Rust, pi, then `install.sh` | - |
+| `qwen/` | local Qwen on llama.cpp: `qwen4-serve.sh` (downloads llama and the weights on the first run), `qwen4-models.sh` (catalogue + downloader), `qwen4-lan.sh`, `install-llama.sh`, `tools/`; data (weights, TLS keys) lives outside the repo in `~/Shop/qwen` (`QWEN_HOME`) | commands in `~/.local/bin` |
+| `install.sh` | everything on a fresh Fedora (hands over to `bootstrap.sh`); `--links` = only the symlinks (or `--copy`), backups to `~/.config-backup/<ts>/`, idempotent | - |
+| `bootstrap.sh` | fresh Fedora: dnf packages, Rust, pi, font, llama, then `install.sh --links` | - |
 | `docs/` | one document per tool; `README.md` has the cheat sheet | - |
 
 ## The RPI flow: keep its descriptions in sync

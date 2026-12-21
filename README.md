@@ -9,8 +9,9 @@ My Linux (Fedora) setup for coding in the terminal: **bash + tmux + Neovim + [pi
 | [`nvim/`](nvim) | `~/.config/nvim` | [docs/nvim.md](docs/nvim.md): every keymap, plugins, LSP, maintenance |
 | [`kitty/`](kitty) | `~/.config/kitty` | [docs/kitty.md](docs/kitty.md): look of the Fedora terminal, images, Mermaid in nvim |
 | [`pi/`](pi) | `~/.pi/agent/{settings,keybindings,orchestra}.json`; the package loads from the repo | [docs/pi.md](docs/pi.md): vim keys, subagents, skills, `/rpi` flow, Ralph |
-| [`install.sh`](install.sh) | | Puts the files above in place (symlinks, with backups) |
-| [`bootstrap.sh`](bootstrap.sh) | | Fresh Fedora: packages + Rust + pi + the configs, in one command |
+| [`qwen/`](qwen) | commands `qwen4-serve`, `qwen4-lan`, `qwen4-models` in `~/.local/bin` | [docs/qwen.md](docs/qwen.md): the local Qwen model on llama.cpp: automatic weights download, quantizations, LAN sharing |
+| [`install.sh`](install.sh) | | **Everything** on a fresh Fedora (packages, Rust, pi, font, llama, the links); `--links` = only the links (symlinks, with backups) |
+| [`bootstrap.sh`](bootstrap.sh) | | The engine behind `install.sh` (also works before the repo is cloned) |
 
 bash, tmux and nvim share the same **kanagawa-dragon** colors; kitty ships two themes:
 the Ptyxis palette (default, looks like the Fedora terminal) and kanagawa-dragon.
@@ -26,53 +27,63 @@ the Ptyxis palette (default, looks like the Fedora terminal) and kanagawa-dragon
 ```bash
 sudo dnf install -y git                                   # the only thing it cannot install itself
 git clone git@github.com:uguryagmur/config.git ~/Shop/config
-~/Shop/config/bootstrap.sh
+~/Shop/config/install.sh                                  # asks once per part; -y = no questions
 ```
 
-[`bootstrap.sh`](bootstrap.sh) then does the rest, in this order:
+`install.sh` installs everything this setup needs (it hands over to [`bootstrap.sh`](bootstrap.sh);
+the two take the same options), in this order:
 
 1. checks Fedora and finds `sudo`
-2. **packages** (dnf): `neovim` (0.12), `tmux`, `kitty`, `gcc`/`g++`, `clang` +
-   `clang-tools-extra` (clangd, clang-format), `perf`, `rustup`, `nodejs`,
-   `tree-sitter-cli`, `cmake`, `make`, `ripgrep`, `fd-find`, `fzf`, `tree`,
-   `wl-clipboard`, `ImageMagick`, `python3`, `git`, `curl`
+2. **packages** (dnf): `neovim` (0.12), `tmux`, `kitty`, **`gcc`/`g++`**, **`clang`** +
+   `clang-tools-extra` (clangd, clang-format), **`llvm`** (+ `llvm-devel`, `lld`, `lldb`), `gdb`,
+   `rr`, `valgrind`, `cmake`, `ninja-build`, `ccache`, `make`, `perf`, `rustup`, `nodejs`,
+   `tree-sitter-cli`, `ripgrep`, `fd-find`, `fzf`, `tree`, `wl-clipboard`, `ImageMagick`,
+   `python3`, `git`, `curl`; for the local model: Vulkan drivers and tools, `bubblewrap`,
+   `firewalld`, `NetworkManager`
 3. **Rust toolchain** via `rustup-init` (`--no-modify-path`: the bashrc already
    sources `~/.cargo/env`), plus `rust-analyzer`, `clippy`, `rustfmt`
 4. **pi** from <https://pi.dev> when it is missing
 5. **the repo**, cloned to `~/Shop/config` when it is not there yet
-6. **`install.sh`** - everything becomes a symlink into the repo (bash, tmux, nvim,
-   kitty, pi settings, `pi-latex`)
-7. optional extras, then a verification table
+6. **the config links** (`install.sh --links`): bash, tmux, nvim, kitty, pi settings, `pi-latex`,
+   and the Qwen commands `qwen4-serve`, `qwen4-lan`, `qwen4-models`, `install-llama` (existing
+   files go to `~/.config-backup/<date-time>/`)
+7. extras: the **Nerd Font** for kitty (JetBrainsMono), **llama** (llama.cpp, prebuilt binary
+   from <https://llama.app>), `pylatexenc`; then a verification table
+
+The **Qwen weights are not downloaded by the installer** (about 32 GB): `qwen4-serve` fetches
+them on its first run if they are missing (`./install.sh --download-model` does it up front).
+Details: [docs/qwen.md](docs/qwen.md).
 
 | Flag | Effect |
 |---|---|
 | `-y` | no questions (unattended) |
 | `-n` | dry run: print the commands, change nothing |
-| `--no-packages` | skip dnf + rustup, only re-apply the configs |
-| `--copy` | copy the configs instead of symlinking (passes `--copy` to `install.sh`) |
+| `--no-packages` | skip dnf + rustup, only re-apply the rest |
+| `--no-extras` | skip the font, llama and the other extras |
+| `--copy` | copy the configs instead of symlinking |
 | `--with-mermaid` | also install mermaid-cli (~1.1 GB; Mermaid pictures in nvim) |
+| `--download-model [QUANT]` | also download the Qwen weights now (default `unsloth`) |
 | `--repo URL` | clone from another URL |
 | `--force` | try on a non-Fedora system |
+| `--links` | (only for `install.sh`) just the config links, nothing else |
 
-It is idempotent: a second run only fills in what is missing. Everything it does
-by hand is below.
+It is idempotent: a second run only fills in what is missing.
 
-## Manual install
+## Only the config links
 
 ```bash
-git clone git@github.com:uguryagmur/config.git ~/Shop/config && cd ~/Shop/config
-./install.sh          # symlinks: edit files in the repo, changes apply immediately
-./install.sh --copy   # or: copy the files instead
+./install.sh --links          # symlinks: edit files in the repo, changes apply immediately
+./install.sh --links --copy   # or: copy the files instead
 ```
 
-pi itself: `curl -fsSL https://pi.dev/install.sh | sh` (before `./install.sh`, which then installs
-the pi packages). Keep the repo at `~/Shop/config`: pi loads its package from there.
+`./install.sh` also installs pi itself (<https://pi.dev>); with only `--links`, install pi first:
+`curl -fsSL https://pi.dev/install.sh | sh`. Keep the repo at `~/Shop/config`: pi loads its package from there.
 
 pi logins (machine-local, never in the repo): `/login` → Anthropic (your subscription, used by
 normal chats and the researcher and reviewer roles), and the Anthropic **API key** for the `/rpi` orchestrator
 runs with `pi/scripts/set-api-key.sh anthropic-api` ([why two](docs/pi.md#anthropic-subscription-for-chats-api-key-for-rpi)).
 Most subagents run on the **local Qwen4 model** (llama.cpp at `127.0.0.1:8080`, started with
-`~/Shop/qwen/qwen4-serve.sh`; [Local model](docs/pi.md#local-model-qwen4-llamacpp)). Optional: DeepInfra
+`qwen4-serve`, which downloads llama and the weights on its first run; [docs/qwen.md](docs/qwen.md), [Local model](docs/pi.md#local-model-qwen4-llamacpp)). Optional: DeepInfra
 (`pi/scripts/set-api-key.sh deepinfra`; models are managed with `pi/scripts/deepinfra-models.mjs`,
 [DeepInfra](docs/pi.md#deepinfra)) and DeepSeek / Google with their API keys.
 

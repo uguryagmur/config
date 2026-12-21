@@ -1,0 +1,13 @@
+# Machine-local data and secrets (normally outside the repo: QWEN_HOME=~/Shop/qwen, ~/.pi/agent/auth.json)
+qwen/models/
+qwen/tls/
+qwen/lan.conf
+*.gguf
+*.key
+*.pem
+auth.json
+.env
+.env.*
+# pi run artifacts (research, plans, logs of a project) and Python caches
+thoughts/
+__pycache__/
