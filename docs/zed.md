@@ -19,7 +19,7 @@ install-zed             # only Zed (after ./install.sh --links); --update = late
 
 | Repo file | Installed as | What |
 |---|---|---|
-| [`zed/settings.json`](../zed/settings.json) | `~/.config/zed/settings.json` | theme **Kanagawa Dragon** (extension auto-installed), the kitty Nerd Font, Vim mode, relative line numbers, clangd with the nvim flags, no C/C++ format-on-save, telemetry off, the local Qwen model, agent profiles, tool permissions, sandbox hosts, the pi agent |
+| [`zed/settings.json`](../zed/settings.json) | `~/.config/zed/settings.json` | theme **Kanagawa Dragon** (extension auto-installed), the kitty Nerd Font, Vim mode with which-key hints, relative line numbers, language servers (clangd with the nvim flags; Python: basedpyright + ruff; Rust; Lua), format on save for Python (ruff) and Rust but not C/C++, telemetry off, the local Qwen model for threads, profiles and subagents, agent profiles, tool permissions, sandbox hosts, the pi agent |
 | [`zed/keymap.json`](../zed/keymap.json) | `~/.config/zed/keymap.json` | Space-leader keys like nvim, `Ctrl+h/j/k/l` between panes |
 | [`zed/AGENTS.md`](../zed/AGENTS.md) | `~/.config/zed/AGENTS.md` | personal instructions for the Zed Agent (always on): how pi concepts map to Zed, working rules |
 | [`pi/skills/<name>/`](../pi/skills) | `~/.agents/skills/<name>` | the **same skills as pi**, one link per skill (Zed's skills folder is flat) |
@@ -57,11 +57,12 @@ pi (inside Zed or in kitty) for the long flows: `/rpi`, discovery, Ralph.
 | `AGENTS.md` of a project | read by Zed too (first match of `.rules`, `.cursorrules`, ..., `AGENTS.md`, `CLAUDE.md`) |
 | (pi has no personal file) | `~/.config/zed/AGENTS.md` = [`zed/AGENTS.md`](../zed/AGENTS.md) |
 | roles `pi/agents/*.md` (tools per role) | **profiles** in `settings.json` (`Space a p` to switch / edit): `scout`, `researcher`, `implementer`, `thinker`; the table below maps the roles |
-| model per role (`pi/orchestra.json`) | the model selector of the thread; profiles can carry a `default_model`; `agent.subagent_model` for `spawn_agent` |
+| model per role (`pi/orchestra.json`) | every profile has the local Qwen as `default_model`, `agent.subagent_model` is the local Qwen for `spawn_agent`; other models: the model selector of the thread (Zed has one subagent model, not one per role) |
 | the local model `qwen-local` | provider `llama.cpp` (`language_models`, URL `http://127.0.0.1:8080`, context 49 152) |
 | `subagent` with `owns` | `spawn_agent` (no `owns`: the brief must say which files a subagent may change) |
 | `rpi_*` tools, `/rpi`, `ralph_loop`, `/orchestra` | pi only (use the pi agent in Zed); in the Zed Agent use `rpi-research` → `rpi-plan` → `rpi-implement` |
 | compaction (`contextCompactPercent`, `compaction.modelOverrides`) | `agent.auto_compact` (threshold 70 % for the 49k window); `/compact` |
+| nvim which-key (`<leader>` hints) | `which_key` setting: after `Space` the possible keys show up |
 | nvim `:RpiReview`, `<leader>gk` / `gx` (keep / reject hunk) | `agent: review branch diff` (`Space a r`), `agent: keep all` / `reject all` (`Space a k` / `Space a x`), per-hunk buttons in the review |
 | MCP servers (none configured) | `context_servers` in `settings.json`; see Zed's MCP docs |
 
@@ -73,6 +74,10 @@ Which pi role is which profile:
 | `researcher` | + write documents | `rpi-researcher`, `rpi-planner`, `rpi-*-reviewer`, `data-flow-tracer`, `gatherer`, `experiment-auditor` |
 | `implementer` | + edit, move, delete | `rpi-implementer`, `worker`, `mikado-prober`, `ralph`, `experimenter` |
 | `thinker` | read + write documents, no shell | `strategist`, `red-team`, `ideator-*`, `screener` |
+
+## Languages
+
+Same servers as in nvim: **C/C++** clangd (same flags; never formatted on save, format with `Space c f`), **Python** basedpyright for types and ruff for lint, formatting and import sorting (format on save), **Rust** rust-analyzer with rustfmt on save, **Lua** the `lua` extension (lua-language-server). Zed downloads the servers itself. Not copied: nvim's markdown rendering of formulas and Mermaid images (use `Space m p` for Zed's preview).
 
 ## Skills
 
@@ -92,6 +97,7 @@ Project-local skills (`<project>/.agents/skills/`) load only in trusted worktree
 - **Local Qwen:** start `qwen4-serve` (see [qwen.md](qwen.md)), open a new thread and pick the llama.cpp model
   once; Zed saves it as `agent.default_model`. Zed finds the model on its own; `context_window` is set to
   one slot (49 152 tokens) because the server reports the total of both slots.
+- **Subagents and profiles:** `agent.subagent_model` and the `default_model` of the four profiles name the provider `llama.cpp` and the model `qwen4-35b-a3b` (the server's alias). Zed's own id for the provider is not documented; if it differs, subagents fall back to the thread's model, and picking the model once in the panel always works. Pi's roles on Sonnet (reviewers) are not copied.
 - **Anthropic / others:** add an API key in Agent Settings (`agent: open settings`, kept in the system
   keychain, not in `settings.json`). The subscription (OAuth) route of pi is not available to the Zed
   Agent; use the Claude agent from the ACP registry (`zed: acp registry`) for it. Pi's reviewer roles on
@@ -116,6 +122,8 @@ Project-local skills (`<project>/.agents/skills/`) load only in trusted worktree
 | `Space e` / `Space t` / `Space g t` | project panel / terminal panel / git panel |
 | `Space g d` | git diff |
 | `Space w` | save |
+| `Space m p` | markdown preview to the side |
+| `Space r r` / `Space r l` | run a task / run the last task again |
 | `Space c a` / `Space c r` / `Space c f` | code action / rename / format |
 | `] h` / `[ h` | next / previous changed hunk |
 | `Space a a` / `Space a n` | focus the Agent Panel / new thread |

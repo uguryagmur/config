@@ -8,7 +8,7 @@
   "buffer_font_size": 13,
   "ui_font_size": 15,
   "terminal": { "font_family": "JetBrainsMono Nerd Font Mono", "font_size": 13 },
-  "auto_install_extensions": { "kanagawa-wave-blur-theme": true, "toml": true, "make": true, "dockerfile": true },
+  "auto_install_extensions": { "kanagawa-wave-blur-theme": true, "toml": true, "make": true, "dockerfile": true, "lua": true },
 
   // --- Editing: like the nvim config ------------------------------------------------------------
   "vim_mode": true,
@@ -18,6 +18,8 @@
   "show_whitespaces": "trailing",
   "vertical_scroll_margin": 8,
   "telemetry": { "diagnostics": false, "metrics": false },
+  // like which-key in nvim: show the keys that can follow a pending one (e.g. after Space)
+  "which_key": { "enabled": true, "delay_ms": 400 },
 
   // --- Languages (same servers and flags as nvim/lua/plugins/lsp.lua) ---------------------------
   "lsp": {
@@ -28,8 +30,16 @@
       }
     }
   },
+  // Python: basedpyright (types) + ruff (lint) are Zed's defaults, as in nvim; ruff also formats and sorts imports.
+  // Rust: rust-analyzer, formatted with rustfmt on save. Lua: the lua extension (lua-language-server).
   // C/C++ is never reformatted on save (format by hand), so existing code bases are not touched by surprise.
   "languages": {
+    "Python": {
+      "format_on_save": "on",
+      "formatter": { "language_server": { "name": "ruff" } },
+      "code_actions_on_format": { "source.organizeImports.ruff": true }
+    },
+    "Rust": { "format_on_save": "on" },
     "C": { "format_on_save": "off" },
     "C++": { "format_on_save": "off" }
   },
@@ -46,6 +56,10 @@
 
   "agent": {
     "default_profile": "write",
+    // Subagents (spawn_agent) run on the local Qwen, like pi's cheap roles. If Zed does not know this
+    // provider/model id it falls back to the parent thread's model. Roles on Sonnet (reviewers) are
+    // not copied: pick Sonnet for the thread when you want it (needs an Anthropic API key in Zed).
+    "subagent_model": { "provider": "llama.cpp", "model": "qwen4-35b-a3b" },
     "dock": "right",
     // the local model has 49k tokens of context per request: compact earlier than the default 90%
     "auto_compact": { "enabled": true, "threshold": "70%" },
@@ -59,25 +73,29 @@
         "name": "Scout (read + shell)",
         "tools": { "read_file": true, "grep": true, "find_path": true, "list_directory": true, "diagnostics": true, "terminal": true, "skill": true, "spawn_agent": true },
         "enable_all_context_servers": false,
-        "context_servers": {}
+        "context_servers": {},
+        "default_model": { "provider": "llama.cpp", "model": "qwen4-35b-a3b" }
       },
       "researcher": {
         "name": "Researcher (read + shell + write documents)",
         "tools": { "read_file": true, "grep": true, "find_path": true, "list_directory": true, "diagnostics": true, "terminal": true, "write_file": true, "create_directory": true, "skill": true, "spawn_agent": true },
         "enable_all_context_servers": false,
-        "context_servers": {}
+        "context_servers": {},
+        "default_model": { "provider": "llama.cpp", "model": "qwen4-35b-a3b" }
       },
       "implementer": {
         "name": "Implementer (everything)",
         "tools": { "read_file": true, "grep": true, "find_path": true, "list_directory": true, "diagnostics": true, "terminal": true, "edit_file": true, "write_file": true, "create_directory": true, "move_path": true, "copy_path": true, "delete_path": true, "skill": true, "spawn_agent": true },
         "enable_all_context_servers": false,
-        "context_servers": {}
+        "context_servers": {},
+        "default_model": { "provider": "llama.cpp", "model": "qwen4-35b-a3b" }
       },
       "thinker": {
         "name": "Thinker (read + write documents, no shell)",
         "tools": { "read_file": true, "list_directory": true, "find_path": true, "grep": true, "write_file": true, "create_directory": true, "skill": true },
         "enable_all_context_servers": false,
-        "context_servers": {}
+        "context_servers": {},
+        "default_model": { "provider": "llama.cpp", "model": "qwen4-35b-a3b" }
       }
     },
 

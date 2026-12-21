@@ -46,6 +46,18 @@ PY
 ok "settings: the pi agent is available in the Agent Panel (pi-acp)" $([[ $(q agent_servers) == *pi-acp* ]] && echo 0 || echo 1)
 ok "settings: the local llama.cpp server is the model provider" $([[ $(q language_models) == *127.0.0.1:8080* ]] && echo 0 || echo 1)
 ok "settings: the Nerd Font of kitty is the editor font" $([[ $(q buffer_font_family) == "JetBrainsMono Nerd Font Mono" ]] && echo 0 || echo 1)
+ok "settings: which-key is on (like nvim)" $([[ $(q which_key.enabled) == True ]] && echo 0 || echo 1)
+ok "settings: Python is formatted and import-sorted by ruff on save" $([[ $(q languages.Python.formatter) == *ruff* && $(q languages.Python.code_actions_on_format) == *organizeImports.ruff* && $(q languages.Python.format_on_save) == on ]] && echo 0 || echo 1)
+ok "settings: Rust formats on save, C and C++ do not" $([[ $(q languages.Rust.format_on_save) == on && $(q languages.C.format_on_save) == off && $(q languages.C++.format_on_save) == off ]] && echo 0 || echo 1)
+ok "settings: the Lua extension is installed" $([[ $(q auto_install_extensions.lua) == True ]] && echo 0 || echo 1)
+ok "settings: subagents run on the local Qwen model" $([[ $(q agent.subagent_model) == *qwen4-35b-a3b* && $(q agent.subagent_model) == *llama.cpp* ]] && echo 0 || echo 1)
+nomodel=$(python3 - "$tmp/settings.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+print(" ".join(n for n, p in d["agent"]["profiles"].items() if "qwen4-35b-a3b" not in json.dumps(p.get("default_model", {}))))
+PY
+)
+ok "settings: every profile has a default model (the local Qwen)" $([[ -z $nomodel ]] && echo 0 || echo 1) "without: $nomodel"
 known="read_file grep find_path list_directory diagnostics terminal edit_file write_file create_directory move_path copy_path delete_path delete_path skill spawn_agent fetch search_web"
 bad=$(python3 - "$tmp/settings.json" "$known" <<'PY'
 import json, sys
