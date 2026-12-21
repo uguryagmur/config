@@ -75,12 +75,24 @@ agrees with the paths in `qwen4-serve.sh`.
 | `MODEL` | (from QUANT) | a GGUF path of your own |
 | `SANDBOX` | 1 | `0` turns the bwrap sandbox off (needed only to pass host paths to llama) |
 | `QWEN_NO_DOWNLOAD` | 0 | `1`: never install or download anything |
+| `CORS_ORIGINS` | `localhost` | origins the server accepts from browsers (`qwen4-lan` adds its own) |
 | `QWEN_REV` | pinned per QUANT | Hugging Face revision to download (`main` = newest; see below) |
 
 The memory check at the start warns when RAM is short. Defaults were measured on a Ryzen AI 7 PRO 350
 with a Radeon 860M iGPU and 27 GiB of shared RAM: all layers on the iGPU, the n-gram table lazily
 on SSD (`--lazy-mode on`; loading it into RAM gets the process OOM-killed). On other hardware adjust
 `SLOTS` / `CTX_PER_SLOT` first. More notes at the end of `qwen/qwen4-serve.sh`.
+
+Settings of the other commands:
+
+| Variable | Command | Meaning |
+|---|---|---|
+| `QWEN_DRY_RUN=1` | `qwen4-models` | only say what would be downloaded |
+| `QWEN_FREE_GB_MARGIN` | `qwen4-models` | free space required on top of the download (default 5 GB) |
+| `HF_ENDPOINT`, `HF_TOKEN` | `qwen4-models` | another Hugging Face mirror (default `https://huggingface.co`); an access token for private repos |
+| `LAN_PORT` (8443), `PORT` (8080) | `qwen4-lan` | the HTTPS port on the Wi-Fi and the loopback llama port behind it |
+| `HOME_CONN` | `qwen4-lan`, `lan-firewall-setup.sh` | the home Wi-Fi connection (see above) |
+| `FORCE_UPDATE=1`, `LLAMA_VERSION` | `install-llama` | reinstall / pin a llama release (`--update` sets the first) |
 
 ## With pi
 

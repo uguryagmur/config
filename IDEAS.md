@@ -34,6 +34,7 @@ the table (who, models, tasks with failures, cost, share), and the `done` transi
 **Why:** `edit`/`write` outside a task's `owns` are blocked, but `bash` is not; a write
 through the shell outside its paths is only found by the git check afterwards - and not at
 all in gitignored directories such as `thoughts/`.
+**Note:** Zed's own agent already has an OS sandbox for its terminal and fetch tools (docs/zed.md); this idea is the same for pi.
 **How:** run a child's bash tool through `bwrap` (bubblewrap, in Fedora): the project
 read-only, the owned paths and `/tmp` writable, network as configured per role (on for
 gatherers and experimenters, off otherwise). Needs a pi bash-tool wrapper in the orchestra

@@ -226,7 +226,7 @@ pi has no built-in subagents; `pi/extensions/orchestra` adds them. Each subagent
 | `subagent` | Run one or more tasks (several = parallel). Returns all reports when every task is done, or **early** when a subagent asks a question. |
 | `subagent_continue` | Answer pending questions (by id, e.g. `b2.q1`) and keep waiting; also re-attach to or cancel a batch. |
 | `ask_parent` | Ask the agent one level up. At the top level it asks **you** (human mode) or tells the agent to decide and record it (auto mode). |
-| `rpi_*` | The RPI flow rails (only active while a flow runs; see below). |
+| `rpi_*` | The RPI flow rails (only active while a flow runs; see below): `rpi_status` (stage, budgets, the stage card), `rpi_transition` (the only way to move; refuses what the diagram or the size forbids), `rpi_gate` (the human review dialog, or the auto-mode self-review), `rpi_config` (size, budgets, phases, locked preregistrations), `rpi_record` (decisions into `decisions.md`), `rpi_compact` (intentional compaction with handoff notes). |
 | `ralph_loop` | Run a Ralph loop (see below). |
 
 ### Roles (`pi/agents/*.md`)
@@ -625,6 +625,7 @@ Run both after changing anything in `pi/`; neither calls a model or needs the ne
 | `ralph-sh.test.sh` | `ralph-loop/scripts/ralph.sh` with a stub `pi` (marker, limit, STOP, `--protect`) |
 | `cpp-verify.test.sh` | `cpp-verify/scripts/*` (the sanitizer builds are skipped when `cmake` is missing) |
 | `harness-eval.test.sh` | `harness-eval/scripts/harness-eval.mjs` |
+| `zed.test.sh` | `zed/` (not a skill): settings and keymap parse, keymap actions exist in the installed Zed, skills valid for Zed and linked, `install-zed.sh` |
 | `qwen.test.sh` | `qwen/` (not a skill): the model downloader against a fake Hugging Face, the first-run download in `qwen4-serve.sh`, `install-llama.sh` |
 
 Rules for changing skills (what goes into `SKILL.md`, what into `README.md`) are in [`AGENTS.md`](../AGENTS.md).

@@ -21,7 +21,9 @@ the Ptyxis palette (default, looks like the Fedora terminal) and kanagawa-dragon
 - **orchestra** extension: parallel subagents with their own model and thinking level, questions that climb up to you, enforced file ownership for parallel work, the `/rpi` research → plan → implement flow (human-reviewed or fully automated overnight), and Ralph loops;
 - **skills**: the playbooks in `pi/skills/` - the `/rpi` steps, idea discovery, and the helpers for research, planning and implementation (table below);
 - vim-style prompt editing ([pi-vim](https://github.com/lajarre/pi-vim)) plus Ctrl+h/j/k/l cursor movement (the **terminal-keys** extension makes Ctrl+H/J work in the Fedora terminal too);
-- subagent roles with a model and thinking level each, set with `/orchestra` (strong models where a mistake is expensive: planning and review; a cheap model for the bulk work: scouting and implementing).
+- subagent roles with a model and thinking level each, set with `/orchestra` (shipped: the local Qwen model for the bulk work, Sonnet for the researcher and the reviewers; a model you name in the chat wins).
+
+The same skills also work in the **Zed** editor ([docs/zed.md](docs/zed.md)), and pi runs inside Zed too.
 
 ## Fresh Fedora (or after a reinstall)
 
@@ -106,6 +108,7 @@ dev        # tmux session "myapp": nvim on the left, pi on the right
 
 - `Ctrl+/` then `h` / `l` moves between nvim and pi. `Ctrl+/` then `z` zooms a pane.
 - pi edits files; nvim reloads them when you come back to it.
+- Zed instead of nvim + pi: `zed .` (same skills, profiles and the local Qwen model; [docs/zed.md](docs/zed.md)).
 - `Ctrl+/` then `d` detaches. Everything keeps running, and `dev` (or `t`) in that
   folder brings it back.
 

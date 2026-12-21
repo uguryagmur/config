@@ -97,6 +97,8 @@ punctuation, keep labels short, validate with
 | Part | How |
 |---|---|
 | everything in the pi package | `node pi/scripts/check-sync.mjs` and `pi/tests/run.sh` (the `.mts` tests of the extension and a `.test.sh` per helper script) |
+| `qwen/` | `pi/tests/qwen.test.sh` (fake Hugging Face on localhost: downloader, first-run download, installer); never download real weights in tests |
+| `zed/` | `pi/tests/zed.test.sh` (settings/keymap parse, keymap actions via `~/.local/zed.app/libexec/zed-editor --dump-all-actions`, skills, installer). Do not open Zed windows on the owner's desktop |
 | pi extension (TypeScript) | type-check against pi's types: a scratch `tsconfig.json` with `paths` → `~/.pi/agent/install/releases/<current-version>/node_modules/*`, `moduleResolution: bundler`, `allowImportingTsExtensions` |
 | rpi tools / event handlers | `pi/tests/run.sh` - mock `ExtensionAPI` + scratch git repo, no model calls (`pi/tests/*.test.mts`; add a test for every new rail or guard) |
 | real pi behaviour | `PI_CODING_AGENT_DIR=<scratch>` with a scratch `settings.json` (`packages` pointing at the repo), `pi --no-session`, cheapest model, in an isolated tmux server; keyboard tests via a pty that answers like the target terminal |
