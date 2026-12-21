@@ -1,0 +1,39 @@
+// Zed keymap (JSON with comments). Installed as ~/.config/zed/keymap.json (a link into this repo).
+// Leader = Space in Vim normal mode, like nvim (docs/nvim.md). Docs: docs/zed.md
+[
+  {
+    "context": "VimControl && !menu && vim_mode != operator",
+    "bindings": {
+      "space f f": "file_finder::Toggle",
+      "space f s": "project_symbols::Toggle",
+      "space e": "project_panel::ToggleFocus",
+      "space w": "workspace::Save",
+      "space c a": "editor::ToggleCodeActions",
+      "space c r": "editor::Rename",
+      "space c f": "editor::Format",
+      "space g t": "git_panel::ToggleFocus",
+      "space g d": "git::Diff",
+      "space t": "terminal_panel::ToggleFocus",
+      // pi-style agent keys: space a ...
+      "space a a": "agent::ToggleFocus",
+      "space a n": "agent::NewThread",
+      "space a s": "agent::ManageSkills",
+      "space a p": "agent::ManageProfiles",
+      "space a r": "agent::ReviewBranchDiff",
+      "space a k": "agent::KeepAll",
+      "space a x": "agent::RejectAll",
+      "] h": "editor::GoToHunk",
+      "[ h": "editor::GoToPreviousHunk"
+    }
+  },
+  {
+    // like the Ctrl+h/j/k/l split movement in nvim
+    "context": "Workspace",
+    "bindings": {
+      "ctrl-h": "workspace::ActivatePaneLeft",
+      "ctrl-l": "workspace::ActivatePaneRight",
+      "ctrl-k": "workspace::ActivatePaneUp",
+      "ctrl-j": "workspace::ActivatePaneDown"
+    }
+  }
+]

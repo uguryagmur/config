@@ -12,7 +12,8 @@
 //                                      says WHEN to use it, every reference file linked
 //   skills/*/README.md                 what the owner reads (never loaded by the agent): purpose and
 //                                      a diagram (rpi-flow keeps its diagram in SKILL.md)
-//                                      every skill is listed in the root README.md and docs/pi.md
+//                                      every skill is listed in the root README.md, docs/pi.md and docs/zed.md
+//   zed/pi-only-skills                 the skills the Zed Agent does not get (they need pi's own tools)
 //
 // Run from anywhere: node pi/scripts/check-sync.mjs   (exit 1 on any mismatch)
 //                    node pi/scripts/check-sync.mjs --fix   (first copies the skill's flow
@@ -114,6 +115,13 @@ for (const name of skillNames) {
 	const readmeSkills = readme.slice(readme.indexOf("## pi skills, explained"));
 	check(`skill ${name}: listed in README.md "pi skills, explained"`, readme.includes("## pi skills, explained") && readmeSkills.includes(`\`${name}\``));
 }
+
+// --- Zed shares the skills (~/.agents/skills): the list of pi-only skills is real, every skill is documented there --------
+const zedDoc = fs.readFileSync(path.join(repo, "docs/zed.md"), "utf8");
+const piOnly = fs.readFileSync(path.join(repo, "zed/pi-only-skills"), "utf8").split("\n").filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.trim());
+const unknownPiOnly = piOnly.filter((n) => !skillNames.includes(n));
+check("zed/pi-only-skills names only existing skills", !unknownPiOnly.length, unknownPiOnly.join(", "));
+for (const name of skillNames) check(`skill ${name}: mentioned in docs/zed.md`, zedDoc.includes(`\`${name}\``));
 
 // --- package paths that resolve from any project ------------------------------------------
 // Skills are read with their own directory as base: another skill is ../<name>/..., never

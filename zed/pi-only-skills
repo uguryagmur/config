@@ -1,0 +1,7 @@
+# Skills that need pi's own tools (rpi_*, ralph_loop, the subagent roles, /rpi run directories):
+# install.sh does NOT link them into ~/.agents/skills for the Zed Agent. They are available inside
+# Zed through the pi agent (pi-acp), see docs/zed.md. One skill name per line.
+rpi-flow
+ralph-loop
+idea-discovery
+harness-eval

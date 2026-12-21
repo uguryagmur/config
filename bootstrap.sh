@@ -18,9 +18,10 @@
 #   3. installs a Rust toolchain via rustup (no PATH changes: the bashrc does it)
 #   4. installs pi (https://pi.dev) when missing
 #   5. clones this repo to ~/Shop/config if needed
-#   6. runs install.sh --links -> symlinks bashrc, tmux.conf, nvim, kitty, pi, qwen scripts
+#   6. runs install.sh --links -> symlinks bashrc, tmux.conf, nvim, kitty, pi, zed (+ the shared skills
+#      in ~/.agents/skills), qwen scripts
 #   7. extras: a Nerd Font for kitty (JetBrainsMono, ~7 MB), llama (llama.cpp, prebuilt binary
-#      from llama.app, ~60 MB), pylatexenc (LaTeX fallback converter), mermaid-cli (--with-mermaid)
+#      from llama.app, ~60 MB), the Zed editor (`curl -f https://zed.dev/install.sh | sh`, ~95 MB), pylatexenc (LaTeX fallback converter), mermaid-cli (--with-mermaid)
 #      (the Qwen weights are fetched by qwen4-serve on its first run, or now with --download-model)
 #   8. prints what was installed and what to do next
 #
@@ -246,6 +247,12 @@ if $do_extras; then
     elif have curl && ask "Install llama (llama.cpp prebuilt binary, ~60 MB, from llama.app)?"; then
         run "$repo_dir/qwen/install-llama.sh" || warn "llama install failed; retry: qwen/install-llama.sh"
     fi
+    # Zed editor (docs/zed.md): same skills and the pi agent inside the editor
+    if [[ -x $HOME/.local/bin/zed ]]; then
+        info "zed: already installed"
+    elif have curl && ask "Install the Zed editor (~95 MB, from zed.dev)?"; then
+        run "$repo_dir/zed/install-zed.sh" || warn "Zed install failed; retry: zed/install-zed.sh"
+    fi
     if $download_model; then
         info "fetching the Qwen weights (QUANT=$model_quant)"
         run env QWEN_HOME="${QWEN_HOME:-$HOME/Shop/qwen}" "$repo_dir/qwen/qwen4-models.sh" download "$model_quant" || warn "weights download failed; qwen4-serve retries on its first run"
@@ -287,7 +294,7 @@ version_of() {
         printf '    %-8s \033[1;31mmissing\033[0m\n' "$cmd"
     fi
 }
-for cmd in nvim tmux kitty gcc g++ clang clangd lld gdb cmake ninja perf rustc cargo node npm pi llama; do
+for cmd in nvim tmux kitty gcc g++ clang clangd lld gdb cmake ninja perf rustc cargo node npm pi llama zed; do
     version_of "$cmd"
 done
 
@@ -295,7 +302,7 @@ step "Configuration links"
 for f in "$HOME/.bashrc" "$HOME/.tmux.conf" "$HOME/.config/nvim" \
          "$HOME/.config/kitty" "$HOME/.pi/agent/settings.json" \
          "$HOME/.pi/agent/keybindings.json" "$HOME/.pi/agent/orchestra.json" \
-         "$HOME/.pi/agent/models.json" \
+         "$HOME/.pi/agent/models.json" "$HOME/.config/zed/settings.json" "$HOME/.agents/skills/rpi-plan" \
          "$HOME/.local/bin/pi-latex" "$HOME/.local/bin/qwen4-serve"; do
     if [[ -L $f ]]; then
         printf '    %-34s -> %s\n' "${f/#$HOME/~}" "$(readlink -- "$f")"
@@ -313,7 +320,8 @@ Next:
   1. open a new terminal (bash, tmux and kitty pick up the new configs)
   2. nvim: plugins, treesitter parsers and LSP servers install on first start
   3. pi: run it once, log in (/login), then /orchestra to check the subagent models
-  4. local model: qwen4-serve  (first run downloads the weights, ~32 GB; pi uses http://127.0.0.1:8080)
-  5. perf for your own user needs a lower paranoid setting (optional):
+  4. Zed: open `zed`, then the Agent Panel: pick the llama.cpp model once, or the pi-acp agent for pi inside Zed
+  5. local model: qwen4-serve  (first run downloads the weights, ~32 GB; pi uses http://127.0.0.1:8080)
+  6. perf for your own user needs a lower paranoid setting (optional):
        sudo sysctl kernel.perf_event_paranoid=1
 EOF

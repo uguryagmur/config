@@ -1,0 +1,122 @@
+// Zed settings (JSON with comments). Installed as ~/.config/zed/settings.json (a link into this repo).
+// Docs: ~/Shop/config/docs/zed.md. Zed edits this file when you change settings in its UI: `git diff` shows it.
+{
+  // --- Look: the same colors and font as nvim, tmux and kitty --------------------------------
+  "theme": "Kanagawa Dragon",
+  "icon_theme": "Zed (Default)",
+  "buffer_font_family": "JetBrainsMono Nerd Font Mono",
+  "buffer_font_size": 13,
+  "ui_font_size": 15,
+  "terminal": { "font_family": "JetBrainsMono Nerd Font Mono", "font_size": 13 },
+  "auto_install_extensions": { "kanagawa-wave-blur-theme": true, "toml": true, "make": true, "dockerfile": true },
+
+  // --- Editing: like the nvim config ------------------------------------------------------------
+  "vim_mode": true,
+  "relative_line_numbers": "enabled",
+  "tab_size": 4,
+  "cursor_blink": false,
+  "show_whitespaces": "trailing",
+  "vertical_scroll_margin": 8,
+  "telemetry": { "diagnostics": false, "metrics": false },
+
+  // --- Languages (same servers and flags as nvim/lua/plugins/lsp.lua) ---------------------------
+  "lsp": {
+    "clangd": {
+      "binary": {
+        "path": "clangd",
+        "arguments": ["--background-index", "--clang-tidy", "--header-insertion=iwyu", "--completion-style=detailed", "--function-arg-placeholders", "--fallback-style=llvm"]
+      }
+    }
+  },
+  // C/C++ is never reformatted on save (format by hand), so existing code bases are not touched by surprise.
+  "languages": {
+    "C": { "format_on_save": "off" },
+    "C++": { "format_on_save": "off" }
+  },
+
+  // --- Models: the local Qwen server (qwen4-serve, see docs/qwen.md) -------------------------------
+  // Start it first. Zed finds the model by itself; the context is one slot's worth (see docs/qwen.md).
+  // Pick the model once in the Agent Panel: Zed saves it as agent.default_model.
+  "language_models": {
+    "llama.cpp": {
+      "api_url": "http://127.0.0.1:8080",
+      "context_window": 49152
+    }
+  },
+
+  "agent": {
+    "default_profile": "write",
+    "dock": "right",
+    // the local model has 49k tokens of context per request: compact earlier than the default 90%
+    "auto_compact": { "enabled": true, "threshold": "70%" },
+
+    // --- Profiles = the pi roles (pi/agents/*.md), by the tools they have ---------------------------
+    // pi roles -> profile: scout, reviewer = scout; rpi-researcher, rpi-planner, *-reviewers, data-flow-tracer,
+    // gatherer = researcher; rpi-implementer, worker, mikado-prober, ralph, experimenter = implementer;
+    // strategist, red-team, ideator-*, screener = thinker (no shell). Models are not fixed here: pick them in the panel.
+    "profiles": {
+      "scout": {
+        "name": "Scout (read + shell)",
+        "tools": { "read_file": true, "grep": true, "find_path": true, "list_directory": true, "diagnostics": true, "terminal": true, "skill": true, "spawn_agent": true },
+        "enable_all_context_servers": false,
+        "context_servers": {}
+      },
+      "researcher": {
+        "name": "Researcher (read + shell + write documents)",
+        "tools": { "read_file": true, "grep": true, "find_path": true, "list_directory": true, "diagnostics": true, "terminal": true, "write_file": true, "create_directory": true, "skill": true, "spawn_agent": true },
+        "enable_all_context_servers": false,
+        "context_servers": {}
+      },
+      "implementer": {
+        "name": "Implementer (everything)",
+        "tools": { "read_file": true, "grep": true, "find_path": true, "list_directory": true, "diagnostics": true, "terminal": true, "edit_file": true, "write_file": true, "create_directory": true, "move_path": true, "copy_path": true, "delete_path": true, "skill": true, "spawn_agent": true },
+        "enable_all_context_servers": false,
+        "context_servers": {}
+      },
+      "thinker": {
+        "name": "Thinker (read + write documents, no shell)",
+        "tools": { "read_file": true, "list_directory": true, "find_path": true, "grep": true, "write_file": true, "create_directory": true, "skill": true },
+        "enable_all_context_servers": false,
+        "context_servers": {}
+      }
+    },
+
+    // --- Permissions: read-only commands run without asking; commits and pushes always ask -------------
+    "tool_permissions": {
+      "default": "confirm",
+      "tools": {
+        "terminal": {
+          "default": "confirm",
+          "always_allow": [
+            { "pattern": "^git\\s+(status|diff|log|show|branch|rev-parse|ls-files|blame)\\b" },
+            { "pattern": "^(ls|pwd|cat|head|tail|wc|rg|fd|grep|find|tree|stat|file|which|diff)\\b" },
+            { "pattern": "^(node|bash|sh)\\s+\\S*(check-sync\\.mjs|tests/run\\.sh|check-mermaid\\.mjs|repo-map\\.mjs)" },
+            { "pattern": "^(cmake|ctest|ninja|make)\\b" },
+            { "pattern": "^cargo\\s+(build|check|test|clippy|fmt)\\b" }
+          ],
+          "always_confirm": [
+            { "pattern": "\\bgit\\s+(commit|push|reset|clean|checkout|rebase|merge|stash)\\b" },
+            { "pattern": "\\bsudo\\b" }
+          ],
+          "always_deny": [
+            { "pattern": "\\brm\\s+-[a-z]*r[a-z]*f?\\s+(/|~|\\$HOME)(\\s|$)" },
+            { "pattern": "curl[^|]*\\|\\s*(sudo\\s+)?(ba)?sh" }
+          ]
+        },
+        "fetch": { "default": "confirm" }
+      }
+    },
+    // Agent terminal commands run in Zed's OS sandbox (bubblewrap): project writes only, no network
+    // unless you approve a host. Pre-approved hosts for package and source fetching:
+    "sandbox_permissions": {
+      "network_hosts": ["github.com", "*.githubusercontent.com", "crates.io", "*.crates.io", "static.crates.io"]
+    }
+  },
+
+  // --- Other agents in the Agent Panel --------------------------------------------------------------------
+  // pi itself, through the ACP adapter (https://github.com/svkozak/pi-acp): all pi skills, the orchestra
+  // tools, /rpi, /orchestra and the models of pi/orchestra.json are available inside Zed. Needs node 22+ and `pi`.
+  "agent_servers": {
+    "pi-acp": { "type": "registry" }
+  }
+}

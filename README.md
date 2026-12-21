@@ -9,6 +9,7 @@ My Linux (Fedora) setup for coding in the terminal: **bash + tmux + Neovim + [pi
 | [`nvim/`](nvim) | `~/.config/nvim` | [docs/nvim.md](docs/nvim.md): every keymap, plugins, LSP, maintenance |
 | [`kitty/`](kitty) | `~/.config/kitty` | [docs/kitty.md](docs/kitty.md): look of the Fedora terminal, images, Mermaid in nvim |
 | [`pi/`](pi) | `~/.pi/agent/{settings,keybindings,orchestra}.json`; the package loads from the repo | [docs/pi.md](docs/pi.md): vim keys, subagents, skills, `/rpi` flow, Ralph |
+| [`zed/`](zed) | `~/.config/zed/{settings,keymap}.json`, `AGENTS.md`; the pi skills linked into `~/.agents/skills/` | [docs/zed.md](docs/zed.md): Zed with the same skills, roles as profiles, the local Qwen model, and pi inside Zed |
 | [`qwen/`](qwen) | commands `qwen4-serve`, `qwen4-lan`, `qwen4-models` in `~/.local/bin` | [docs/qwen.md](docs/qwen.md): the local Qwen model on llama.cpp: automatic weights download, quantizations, LAN sharing |
 | [`install.sh`](install.sh) | | **Everything** on a fresh Fedora (packages, Rust, pi, font, llama, the links); `--links` = only the links (symlinks, with backups) |
 | [`bootstrap.sh`](bootstrap.sh) | | The engine behind `install.sh` (also works before the repo is cloned) |
@@ -196,7 +197,7 @@ Mermaid needs `npm install -g --prefix ~/.local @mermaid-js/mermaid-cli` once.
 
 ## pi skills, explained
 
-A **skill** is a playbook in Markdown (`pi/skills/<name>/SKILL.md`) that pi reads when a
+A **skill** is a playbook in Markdown (`pi/skills/<name>/SKILL.md`; the Zed editor loads the same files, [docs/zed.md](docs/zed.md)) that pi reads when a
 task matches its description - or when you type `/skill:<name> <request>`. Each one starts
 has a `README.md` next to it (what it does, why, a diagram) so you can read what the agent will do
 before it does it; the model itself reads only the short `SKILL.md`. The heavy lifting happens in **subagents**: separate pi processes with a fresh

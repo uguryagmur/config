@@ -2,10 +2,10 @@
 # Set up this machine from the repo.
 #
 #   ./install.sh            EVERYTHING on a fresh Fedora (asks first; -y = no questions):
-#                           dnf packages (nvim, gcc, clang, llvm, ...), Rust, pi, Nerd Font, llama,
+#                           dnf packages (nvim, gcc, clang, llvm, ...), Rust, pi, Nerd Font, llama, Zed,
 #                           then the config links below. Same as ./bootstrap.sh.
 #   ./install.sh -n         dry run: print what it would do, change nothing
-#   ./install.sh --links    only the config links (bashrc, tmux, nvim, kitty, pi, qwen scripts):
+#   ./install.sh --links    only the config links (bashrc, tmux, nvim, kitty, pi, zed, qwen scripts):
 #                           the repo becomes the live config (edit files here, changes apply
 #                           immediately). Add --copy to copy instead of linking.
 #   other options           (-y, --no-packages, --no-extras, --with-mermaid, --download-model [QUANT],
@@ -97,9 +97,25 @@ if [[ -d $qwen_home ]]; then
     done
 fi
 
+# Zed (docs/zed.md): settings, keymap and personal instructions are links into the repo; the skills
+# are the SAME SKILL.md folders as pi's, linked one by one into ~/.agents/skills (Zed's flat skills
+# folder). Skills that need pi's own tools (zed/pi-only-skills) are not linked: pi runs them inside
+# Zed through the pi-acp agent.
+zed_dir=${XDG_CONFIG_HOME:-$HOME/.config}/zed
+install_one zed/settings.json "$zed_dir/settings.json"
+install_one zed/keymap.json   "$zed_dir/keymap.json"
+install_one zed/AGENTS.md     "$zed_dir/AGENTS.md"
+install_one zed/install-zed.sh "$HOME/.local/bin/install-zed"
+for skill in "$repo"/pi/skills/*/; do
+    name=$(basename -- "$skill")
+    [[ -f $skill/SKILL.md ]] || continue
+    grep -qx -- "$name" "$repo/zed/pi-only-skills" && continue
+    install_one "pi/skills/$name" "$HOME/.agents/skills/$name"
+done
+
 # Optional extras (not required; the docs say what they add)
-for c in mmdc magick latex2text llama; do
-    command -v $c >/dev/null 2>&1 || echo "optional $c not installed (see docs/kitty.md, docs/nvim.md, docs/qwen.md; ./install.sh installs llama)"
+for c in mmdc magick latex2text llama zed; do
+    command -v $c >/dev/null 2>&1 || echo "optional $c not installed (see docs/kitty.md, docs/nvim.md, docs/qwen.md, docs/zed.md; ./install.sh installs llama and zed)"
 done
 
 cat <<'EOF'

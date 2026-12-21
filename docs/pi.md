@@ -321,7 +321,7 @@ A model that is not available falls back to the parent's model (noted in the res
 
 ## 3. Skills
 
-Skills load when the task matches; force one with `/skill:<name> <request>`. Each skill folder has two documents: `SKILL.md` (short, what the agent reads, limits enforced by check-sync) and `README.md` (for you: what it does, why, a diagram; never loaded by the agent).
+Skills load when the task matches; force one with `/skill:<name> <request>`. The same skills also serve the Zed editor ([zed.md](zed.md)): `install.sh` links them into `~/.agents/skills/`. Each skill folder has two documents: `SKILL.md` (short, what the agent reads, limits enforced by check-sync) and `README.md` (for you: what it does, why, a diagram; never loaded by the agent).
 
 | Skill | Use it for | Output |
 |---|---|---|

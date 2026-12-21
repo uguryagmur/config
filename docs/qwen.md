@@ -89,6 +89,10 @@ on SSD (`--lazy-mode on`; loading it into RAM gets the process OOM-killed). On o
 ([Local model](pi.md#local-model-qwen4-llamacpp) in the pi doc). Start `qwen4-serve` before `/rpi`.
 Ralph loops use the model you select with `/model`.
 
+## With Zed
+
+`zed/settings.json` has the provider `llama.cpp` pointing at `http://127.0.0.1:8080` with a 49 152-token context; start `qwen4-serve`, then pick the model once in Zed's Agent Panel ([zed.md](zed.md#models)).
+
 ## Security
 
 `qwen4-serve` listens on loopback only and runs llama in a **bwrap sandbox**: no access to `$HOME`
