@@ -81,8 +81,8 @@ it applies on the next start or reload. Changes the tools save themselves also l
 nvim plugin lockfile, pi's default model, `/orchestra` choices. `git status` shows them.
 
 Existing files are moved to `~/.config-backup/<date-time>/` first. Icons need a
-[Nerd Font](https://www.nerdfonts.com/) (the *Symbols Nerd Font* is enough; kitty has it
-built in). On the first start, nvim installs its plugins, treesitter parsers and language
+[Nerd Font](https://www.nerdfonts.com/): kitty uses *JetBrainsMono Nerd Font Mono*, installed
+by `bootstrap.sh` or `kitty/scripts/install-nerd-font.sh` ([docs/kitty.md](docs/kitty.md#nerd-font)). On the first start, nvim installs its plugins, treesitter parsers and language
 servers by itself, and pi installs `pi-vim`.
 
 ## Daily workflow

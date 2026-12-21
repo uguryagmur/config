@@ -16,7 +16,8 @@
 #   4. installs pi (https://pi.dev) when missing
 #   5. clones this repo to ~/Shop/config if needed
 #   6. runs install.sh -> symlinks bashrc, tmux.conf, nvim, kitty, pi, scripts
-#   7. optional extras: pylatexenc (LaTeX fallback converter), mermaid-cli
+#   7. optional extras: a Nerd Font for kitty (JetBrainsMono, ~7 MB), pylatexenc (LaTeX
+#      fallback converter), mermaid-cli
 #   8. prints what was installed and what to do next
 #
 # Everything is idempotent: running it again only fixes what is missing.
@@ -216,6 +217,14 @@ fi
 # ---- 6. optional extras -------------------------------------------------------
 if $do_extras; then
     step "Optional extras"
+    # Nerd Font: kitty.conf uses "JetBrainsMono Nerd Font Mono" (icons for nvim, pi, tmux)
+    # (captured first: with pipefail, grep -q closing the pipe early would make the test fail)
+    fonts=$(fc-list : family 2>/dev/null || true)
+    if grep -qi 'JetBrainsMono Nerd Font Mono' <<<"$fonts"; then
+        info "Nerd Font (JetBrainsMono): already installed"
+    elif have curl && ask "Install the JetBrainsMono Nerd Font for kitty (~7 MB)?"; then
+        run "$repo_dir/kitty/scripts/install-nerd-font.sh" || warn "font install failed; retry: kitty/scripts/install-nerd-font.sh"
+    fi
     # pylatexenc: fallback LaTeX converter for nvim (pi-latex uses pi itself first)
     if have latex2text; then
         info "latex2text: already installed"

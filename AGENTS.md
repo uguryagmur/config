@@ -32,7 +32,7 @@ asked, in its own commit, then mark it done there with what it became. New ideas
 | `tmux.conf` | prefix `Ctrl+/`, extended keys for pi, passthrough for images | `~/.tmux.conf` |
 | `nvim/` | Neovim 0.12, plugins via `vim.pack` (lockfile `nvim-pack-lock.json`) | `~/.config/nvim` |
 | `nvim/scripts/` | helper commands (`pi-latex`) | `~/.local/bin/` |
-| `kitty/` | looks like Ptyxis; Shift+Enter mapping | `~/.config/kitty` |
+| `kitty/` | looks like Ptyxis; Nerd Font (`scripts/install-nerd-font.sh` fetches it, the files are not in the repo); Shift+Enter mapping | `~/.config/kitty` |
 | `pi/` | pi package: `extensions/` (orchestra, terminal-keys, tps), `skills/`, `agents/`, `scripts/` | listed in `pi/settings.json` |
 | `pi/{settings,keybindings,orchestra,models}.json` | pi configuration (`models.json`: the `anthropic-api` and `deepinfra` providers, the latter managed by `pi/scripts/deepinfra-models.mjs`; keys live only in `~/.pi/agent/auth.json`) | `~/.pi/agent/` |
 | `install.sh` | symlinks (or `--copy`), backups to `~/.config-backup/<ts>/`, idempotent | - |

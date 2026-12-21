@@ -11,19 +11,40 @@ sudo dnf install kitty
 ## Look: the same as the Fedora terminal
 
 Ptyxis is set to **Symbols Nerd Font Mono 10**. That font only contains icons, so
-Ptyxis takes the letters from the next font in line, **Noto Sans Mono**. kitty has
-the Nerd Font icons built in (`/usr/lib64/kitty/fonts/`), so:
+Ptyxis takes the letters from the next font in line, **Noto Sans Mono**. kitty uses a
+real **Nerd Font** instead (see "Nerd Font" below), with kitty's built-in Symbols Nerd
+Font (`/usr/lib64/kitty/fonts/`) as the fallback:
 
 | | Ptyxis | kitty |
 |---|---|---|
-| Letters | Noto Sans Mono 10 | `font_family "Noto Sans Mono"`, `font_size 10.0` |
-| Icons | Symbols Nerd Font (fallback) | built in |
+| Letters | Noto Sans Mono 10 | `font_family "JetBrainsMono Nerd Font Mono"`, `font_size 10.0` |
+| Icons | Symbols Nerd Font (fallback) | in the same font, built-in Symbols Nerd Font as fallback |
 | Text / background | `#cfcfcf` on `#000000` (High Contrast, dark) | `themes/ptyxis-high-contrast.conf` |
 | 16 colors | gnome-high-contrast palette | same values |
 | Selection | GNOME accent color (yours: red) | `#e62d42` |
 | Window | 158×69 characters | `initial_window_width/height 158c/69c` |
 | Cursor | block, not blinking | `cursor_shape block`, `cursor_blink_interval -1` |
 | Window titlebar | `#303030` | `wayland_titlebar_color #303030` |
+
+### Nerd Font
+
+A Nerd Font is a normal coding font with thousands of icons (file types, git, powerline
+separators) patched in. nvim-tree, the statusline, tmux and pi draw those icons, so the terminal
+font must have them. kitty uses **JetBrainsMono Nerd Font Mono**: the *Mono* family keeps every
+icon exactly one cell wide, so nothing overlaps.
+
+| Task | How |
+|---|---|
+| Install the font (once per machine) | `~/Shop/config/kitty/scripts/install-nerd-font.sh` (also offered by `bootstrap.sh`). Downloads the release from github.com/ryanoasis/nerd-fonts to `~/.local/share/fonts/NerdFonts/JetBrainsMono/` and runs `fc-cache`; safe to repeat |
+| Use another font | `install-nerd-font.sh FiraCode` (also `Hack`, `CascadiaCode`, `Meslo`, `Iosevka`, `SourceCodePro`, ...), then change `font_family` in `kitty/kitty.conf` to its family name (`fc-list : family | grep -i "nerd font mono"`) and press `Ctrl+Shift+F5` |
+| Pick interactively | `kitten choose-fonts` (run inside kitty): shows previews and writes the result into your config |
+| Check which file kitty uses | `kitty +runpy 'from kitty.fonts.common import get_font_files; from kitty.config import load_config; print(get_font_files(load_config("$HOME/.config/kitty/kitty.conf"))["medium"]["path"])'` |
+| Icons show as boxes | the font is not installed (kitty then falls back to its built-in Symbols font for icons only); install it and reload. In nvim `vim.g.have_nerd_font` must be `true` (it is) |
+| Ligatures (`->` `=>` `!=` drawn as one glyph) bother you | `disable_ligatures always` in `kitty.conf` (or `cursor`: plain text on the cursor line) |
+
+The font files are not in this repo (about 7 MB, licensed SIL OFL; machine-local like the other
+fonts in `~/.local/share/fonts/`). The script fetches them, so a fresh machine only needs
+`bootstrap.sh`.
 
 Tweaks:
 - **Font size**: `Ctrl+=` / `Ctrl+-` / `Ctrl+0` (also in the config), or `font_size`
