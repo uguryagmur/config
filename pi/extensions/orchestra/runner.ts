@@ -9,11 +9,13 @@
  */
 import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
+import { randomUUID } from "node:crypto";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
-import type { Message } from "@earendil-works/pi-ai";
+import type { Message, Usage } from "@earendil-works/pi-ai";
 import type { AgentDef } from "./agents.ts";
+import { parseNote, SUBAGENT_KIND, UsageLedger } from "./costs.ts";
 import { isDelta, SpeedMeter } from "./speed.ts";
 import { ASK_MARKER, ENV, emptyUsage, type Mode, oneLine, type UsageStats } from "./shared.ts";
 
@@ -134,6 +136,10 @@ export class ChildAgent {
 	notes: string[] = [];
 	/** Generation speed of this child's model (tokens/s while streaming, time to first token). */
 	readonly speed = new SpeedMeter();
+	/** Unique across processes: counts tasks in the cost report. */
+	readonly id = randomUUID().slice(0, 8);
+	/** Spending per role and model (this task and its own subagents), drained into the parent session. */
+	readonly ledger = new UsageLedger();
 	readonly done: Promise<void>;
 
 	private proc?: ChildProcess;
@@ -356,11 +362,7 @@ export class ChildAgent {
 					this.resumeIfAnswered();
 					const u = msg.usage;
 					this.usage.turns++;
-					this.usage.input += u?.input ?? 0;
-					this.usage.output += u?.output ?? 0;
-					this.usage.cacheRead += u?.cacheRead ?? 0;
-					this.usage.cacheWrite += u?.cacheWrite ?? 0;
-					this.usage.cost += u?.cost?.total ?? 0;
+					this.spend(u, { provider: msg.provider, model: msg.responseModel ?? msg.model }, 1);
 					this.usage.contextTokens = u?.totalTokens ?? this.usage.contextTokens;
 					this.speed.end(u?.output ?? 0);
 					this.model = msg.model ? `${msg.provider}/${msg.model}` : this.model;
@@ -369,19 +371,21 @@ export class ChildAgent {
 					const text = this.finalText();
 					if (text) this.activity = oneLine(text.split("\n").find((l) => l.trim()) ?? "", 90);
 				} else if (msg.role === "toolResult") {
-					// Nested usage (e.g. this child's own subagents) is reported on its tool results.
-					const u = (msg as { usage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; cost?: { total?: number } } }).usage;
-					if (u) {
-						this.usage.input += u.input ?? 0;
-						this.usage.output += u.output ?? 0;
-						this.usage.cacheRead += u.cacheRead ?? 0;
-						this.usage.cacheWrite += u.cacheWrite ?? 0;
-						this.usage.cost += u.cost?.total ?? 0;
-					}
+					this.spend((msg as { usage?: Usage }).usage); // tools that call a model themselves
 				}
 				this.changed();
 				break;
 			}
+			case "entry_appended": {
+				// Usage outside the child's own messages: its subagents (recordUsage) and cache warming.
+				const e = rec.entry;
+				if (e?.type !== "usage") break;
+				this.spend(e.usage, { provider: e.provider, model: e.model, ...(e.kind === SUBAGENT_KIND ? parseNote(e.note) : {}) });
+				break;
+			}
+			case "compaction_end":
+				this.spend(rec.result?.usage);
+				break;
 			case "turn_start":
 				this.speed.request();
 				break;
@@ -406,6 +410,19 @@ export class ChildAgent {
 				this.handleUiRequest(rec);
 				break;
 		}
+	}
+
+	/** Counts usage in this task's total and in the ledger (role and model default to this task's own). */
+	private spend(u: Usage | undefined, by: { provider?: string; model?: string; role?: string; task?: string; turns?: number } = {}, turns = by.turns ?? 0) {
+		if (!u) return;
+		this.usage.input += u.input ?? 0;
+		this.usage.output += u.output ?? 0;
+		this.usage.cacheRead += u.cacheRead ?? 0;
+		this.usage.cacheWrite += u.cacheWrite ?? 0;
+		this.usage.cost += u.cost?.total ?? 0;
+		const own = this.model ?? this.opts.model ?? "unknown/unknown";
+		const slash = own.indexOf("/");
+		this.ledger.add(by.role ?? this.opts.role.name, by.task ?? this.id, by.provider ?? own.slice(0, slash), by.model ?? own.slice(slash + 1), u, turns);
 	}
 
 	private handleUiRequest(rec: any) {

@@ -17,7 +17,8 @@ The implementer (Qwen) and its reviewer (Sonnet) are different model families on
 tends to like its own output.
 
 > **Cost:** with a subscription login, Anthropic still bills pi per token, because pi is a third-party
-> tool. Every subagent is a full session. `/rpi cost` shows what a run cost per role.
+> tool. Every subagent is a full session. Each request ends with a [cost report](pi.md#what-a-request-cost);
+> `/cost` shows the session and `/rpi cost` a whole run.
 
 ## Change a model
 

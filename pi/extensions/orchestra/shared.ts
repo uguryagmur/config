@@ -135,30 +135,6 @@ export function addUsage(total: UsageStats, add: UsageStats): UsageStats {
 	};
 }
 
-export function subUsage(a: UsageStats, b: UsageStats): UsageStats {
-	return {
-		input: a.input - b.input,
-		output: a.output - b.output,
-		cacheRead: a.cacheRead - b.cacheRead,
-		cacheWrite: a.cacheWrite - b.cacheWrite,
-		cost: a.cost - b.cost,
-		turns: a.turns - b.turns,
-		contextTokens: a.contextTokens,
-	};
-}
-
-/** Converts our stats into pi's Usage shape so nested costs count in session totals. */
-export function toPiUsage(u: UsageStats) {
-	return {
-		input: u.input,
-		output: u.output,
-		cacheRead: u.cacheRead,
-		cacheWrite: u.cacheWrite,
-		totalTokens: u.input + u.output + u.cacheRead + u.cacheWrite,
-		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: u.cost },
-	};
-}
-
 export function formatTokens(count: number): string {
 	if (count < 1000) return `${count}`;
 	if (count < 10_000) return `${(count / 1000).toFixed(1)}k`;

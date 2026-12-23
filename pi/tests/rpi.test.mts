@@ -37,6 +37,8 @@ const pi: any = {
 	registerTool: (t: any) => tools.set(t.name, t),
 	registerCommand: () => {},
 	registerShortcut: () => {},
+	registerEntryRenderer: () => {},
+	appendUsage: () => {},
 	setModel: async (m: any) => {
 		modelSwitches.push(`${m.provider}/${m.id}`);
 		return true;

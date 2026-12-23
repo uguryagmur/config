@@ -16,6 +16,7 @@ import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { discoverAgents } from "./agents.ts";
 import { loadConfig } from "./config.ts";
+import { recordUsage } from "./costs.ts";
 import { ChildAgent, setConcurrencyLimit } from "./runner.ts";
 import {
 	addUsage,
@@ -26,7 +27,6 @@ import {
 	readIdentity,
 	THINKING_LEVELS,
 	timestampId,
-	toPiUsage,
 	type UsageStats,
 } from "./shared.ts";
 import { childPrompt, resolveModel } from "./subagent.ts";
@@ -167,10 +167,15 @@ export function registerRalph(pi: ExtensionAPI) {
 				});
 				const onAbort = () => child.abort("ralph loop aborted");
 				signal?.addEventListener("abort", onAbort, { once: true });
-				const tick = setInterval(update, 2000);
+				let ticks = 0;
+				const tick = setInterval(() => {
+					update();
+					if (++ticks % 3 === 0) recordUsage(pi, child.ledger); // keeps the footer's total live
+				}, 2000);
 				await child.start(signal);
 				await child.done;
 				clearInterval(tick);
+				recordUsage(pi, child.ledger);
 				signal?.removeEventListener("abort", onAbort);
 
 				const output = child.finalText();
@@ -231,7 +236,6 @@ export function registerRalph(pi: ExtensionAPI) {
 					},
 				],
 				details,
-				usage: toPiUsage(details.usage),
 			};
 		},
 	});

@@ -8,6 +8,7 @@
  *   intentional compaction         orchestrator context at N% -> handoff.md       index.ts
  *   ralph_loop                     fresh-context loop over PROMPT.md              ralph.ts
  *   /orchestra                     models & thinking per role                     commands.ts
+ *   /cost + report per request     who spent what, subagents included             costs.ts
  *
  * Docs: ~/Shop/config/docs/pi.md (daily use), rpi.md (the flow), pi-models.md (orchestra.json)
  */
@@ -15,12 +16,13 @@ import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { registerCommands } from "./commands.ts";
 import { contextPressure, loadConfig } from "./config.ts";
+import { registerCosts } from "./costs.ts";
 import { registerChildSide } from "./parent.ts";
 import { registerRalph } from "./ralph.ts";
 import { registerReports } from "./reports.ts";
 import { loadState, RPI_TOOLS, type RpiState, registerRpi, renderWidget, saveState, summary } from "./rpi.ts";
 import { readIdentity } from "./shared.ts";
-import { abortAllBatches, type Host, openBatches, registerSubagentTools } from "./subagent.ts";
+import { abortAllBatches, collectUsage, type Host, openBatches, registerSubagentTools } from "./subagent.ts";
 
 export default function orchestra(pi: ExtensionAPI) {
 	const identity = readIdentity();
@@ -63,6 +65,7 @@ export default function orchestra(pi: ExtensionAPI) {
 		});
 		registerRalph(pi);
 		registerCommands(pi);
+		registerCosts(pi, () => collectUsage(pi));
 		registerReports(pi, () => (rpi ? rpi.runDir : undefined));
 
 		// Restore the flow this session was working on (resume, reload, fork).
@@ -204,6 +207,7 @@ export default function orchestra(pi: ExtensionAPI) {
 	}
 
 	pi.on("session_shutdown", async () => {
+		collectUsage(pi);
 		abortAllBatches("parent session ended");
 	});
 }

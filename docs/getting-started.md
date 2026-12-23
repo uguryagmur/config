@@ -64,8 +64,8 @@ good request looks like:
   gets edits.
 - **Name the limits and the reason:** *"Keep the JSON format, the mobile app reads it."*
 - **Point to the start** if you know it: type `@` to pick a file.
-- **Choose the depth with the thinking level**, not with "think hard": `Shift+Tab` cycles it. `medium` is
-  the default; go to `high` for hard bugs and design, `low` for quick edits.
+- **Choose the depth with the thinking level**, not with "think hard": `Shift+Tab` cycles it. `high` is
+  the default; `medium` or `low` is faster and cheaper for quick edits.
 - **Start a new topic with `/new`.** Old context costs money and distracts.
 - **Say who does the work when you ask how long something takes.** Otherwise the estimate assumes the model does it.
 

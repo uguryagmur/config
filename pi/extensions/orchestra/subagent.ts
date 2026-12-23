@@ -27,6 +27,7 @@ import {
 	rebasePatterns,
 	relativeInside,
 } from "./ownership.ts";
+import { recordUsage } from "./costs.ts";
 import { ChildAgent, type ChildStatus, setConcurrencyLimit } from "./runner.ts";
 import { fmtSeconds, fmtTps } from "./speed.ts";
 import {
@@ -40,10 +41,8 @@ import {
 	childExtensionArgs,
 	oneLine,
 	readIdentity,
-	subUsage,
 	THINKING_LEVELS,
 	timestampId,
-	toPiUsage,
 	type UsageStats,
 } from "./shared.ts";
 
@@ -184,7 +183,6 @@ interface Batch {
 	qidByReq: Map<string, string>; // child RPC request id -> question id ("b2.q1")
 	taskByQid: Map<string, number>; // question id -> task index
 	delivered: Set<string>; // question ids already shown to the model
-	reported: UsageStats; // usage already included in a tool result
 	snapshot?: Map<string, string>;
 	snapshotCwds?: string[];
 	outputsDir?: string;
@@ -271,6 +269,11 @@ export function openBatches(): { id: string; running: number; waiting: number }[
 		running: b.tasks.filter((t) => !t.child.finished).length,
 		waiting: b.tasks.filter((t) => t.child.status === "waiting").length,
 	}));
+}
+
+/** Adds what the running subagents have spent since the last call to this session's totals. */
+export function collectUsage(pi: Pick<ExtensionAPI, "appendUsage">) {
+	for (const batch of batches.values()) for (const t of batch.tasks) recordUsage(pi, t.child.ledger);
 }
 
 export function abortAllBatches(reason: string) {
@@ -528,10 +531,7 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 	};
 
 	const finishCall = async (batch: Batch, outcome: "done" | "question" | "aborted", ctx: ExtensionContext) => {
-		const usage = batchUsage(batch);
-		const delta = subUsage(usage, batch.reported);
-		batch.reported = usage;
-		const piUsage = toPiUsage(delta);
+		collectUsage(pi);
 		logCosts(batch);
 		if (outcome === "aborted") {
 			for (const t of batch.tasks) t.child.abort("parent tool call was aborted");
@@ -542,7 +542,6 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 			return {
 				content: [{ type: "text" as const, text: `Batch ${batch.id} aborted. All of its subagents were stopped.\n${statusLine(batch)}` }],
 				details: { batch: batch.id, state: "aborted", tasks: views } as BatchDetails,
-				usage: piUsage,
 			};
 		}
 		if (outcome === "question") {
@@ -550,7 +549,6 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 			return {
 				content: [{ type: "text" as const, text: q.text }],
 				details: { batch: batch.id, state: "question", tasks: batch.tasks.map((t) => view(t, false)), questions: q.list } as BatchDetails,
-				usage: piUsage,
 			};
 		}
 		batches.delete(batch.id);
@@ -560,18 +558,23 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 		return {
 			content: [{ type: "text" as const, text: final.text }],
 			details: { batch: batch.id, state: "done", tasks: final.views, ownership: final.ownership } as BatchDetails,
-			usage: piUsage,
 			isError: failed,
 		};
 	};
 
 	const run = async (batch: Batch, signal: AbortSignal | undefined, onUpdate: any, ctx: ExtensionContext) => {
-		const outcome = await waitForBatch(batch, signal, () =>
+		let collectedAt = Date.now();
+		const outcome = await waitForBatch(batch, signal, () => {
+			// Keeps the footer's total live; every few seconds, because each call writes session entries.
+			if (Date.now() - collectedAt > 5000) {
+				collectUsage(pi);
+				collectedAt = Date.now();
+			}
 			onUpdate?.({
 				content: [{ type: "text", text: statusLine(batch) }],
 				details: { batch: batch.id, state: "running", tasks: batch.tasks.map((t) => view(t, false)) } as BatchDetails,
-			}),
-		);
+			});
+		});
 		return finishCall(batch, outcome, ctx);
 	};
 
@@ -699,7 +702,6 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 				qidByReq: new Map(),
 				taskByQid: new Map(),
 				delivered: new Set(),
-				reported: emptyUsage(),
 				outputsDir: runDir ? path.join(runDir, "agents") : path.join(reportsRoot(), stamp().slice(0, 8)),
 				runDir,
 				costLogged: new Set(),

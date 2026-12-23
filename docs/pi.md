@@ -36,6 +36,7 @@ Once per machine: `/login` → Anthropic.
 | `/compact` | shorten a long conversation (pi also does it by itself) |
 | `/skill:<name> <request>` | use a skill |
 | `/rpi`, `/orchestra`, `/agents`, `/tps` | the flow, models per role, subagent reports, speed |
+| `/cost` | what this session cost, per role and model |
 | `/reload` | load changed skills, keys and extensions |
 | `/hotkeys`, `/session` | all active keys / tokens and cost of this session |
 | `!command` / `!!command` | run a shell command, with / without showing the output to the model |
@@ -100,6 +101,31 @@ The footer shows the speed after every reply, e.g. `27 tok/s · first token 1.2s
 model writes, how long you waited for the first token, and the average of this session. Very short replies are not
 measured. `/tps` lists all models; `PI_TPS=0` turns it off.
 
+### What a request cost
+
+Every request ends with a report. Only you see it, it is not sent to the model:
+
+```text
+Cost $0.535 · 3m12s · session $1.05
+who            model                        turns    cost  share
+worker ×2      anthropic/claude-sonnet-5-6     31  $0.275    51%
+main           anthropic/claude-sonnet-5-6     12  $0.142    27%
+cache warming  anthropic/claude-sonnet-5-6      -  $0.091    17%
+scout          qwen-local/qwen4-35b-a3b         7  $0.027     5%
+all subagents                                      $0.302    56%
+output $0.335 · cache read $0.190 · input $0.010
+```
+
+- **who:** `main` is your conversation, then one line per subagent role and model (`×2` = two tasks). Subagents of
+  subagents have their own line. A wide window also shows the tokens.
+- **cache warming:** pi refreshes the provider's prompt cache while a request runs and up to 30 minutes after it, so that
+  your next message is cheap and quick. In big conversations this adds up. What it spends while you are away is in
+  the next report. `"cacheWarming": "streaming"` in `pi/settings.json` stops it between requests, `"off"` everywhere.
+- **compaction:** the summary pi writes when the conversation gets too long.
+- The `$` in the footer and `/session` include running subagents too, a few seconds behind.
+- `/cost` shows the same table for the whole session. `PI_COST=0` turns the report after each request off.
+- The numbers are list prices times tokens, as pi calculates them; your invoice decides.
+
 ## Subagents
 
 A subagent is a separate pi process with an empty context, its own role and its own model. It does one job and returns
@@ -117,7 +143,7 @@ only its report, so the main conversation stays small. pi starts them by itself 
 | **read any report** | **`Alt+A`** or `/agents`: newest first, `Enter` opens it. In the pager `j`/`k` line, `Ctrl+D`/`Ctrl+U` half page, `n`/`p` next/previous report, `q` closes |
 | the report as a file | in `/rpi`: `thoughts/rpi/<run>/agents/`, else `~/.pi/agent/orchestra/reports/<day>/` |
 | every step it took | `pi --session <file>` with the path from the report's **Session** line |
-| the cost | in each report; `/rpi cost` for a whole run |
+| the cost | the [report after each request](#what-a-request-cost), each subagent's report, `/rpi cost` for a whole run |
 
 ### Roles
 
@@ -245,7 +271,7 @@ Everything works in kitty. The Fedora terminal sends the same code for some diff
 | `pi/orchestra.json` | `~/.pi/agent/orchestra.json` | model per role, limits ([reference](pi-models.md#orchestrajson-reference)) |
 | `pi/models.json` | `~/.pi/agent/models.json` | extra providers: `anthropic-api`, `qwen-local`, `deepinfra` |
 | `pi/keybindings.json` | `~/.pi/agent/keybindings.json` | keys |
-| `pi/` | loaded in place from `~/Shop/config/pi` | extensions (orchestra, terminal-keys, tps), skills, roles |
+| `pi/` | loaded in place from `~/Shop/config/pi` | extensions (orchestra with the cost report, terminal-keys, tps), skills, roles |
 
 These are links, so what pi saves (`/settings`, `/orchestra`) changes the repo: `git diff` shows it. Logins, sessions
 and npm packages in `~/.pi/agent/` stay on the machine. If the repo is not in `~/Shop/config`, change `packages` in
@@ -256,7 +282,7 @@ After changing anything in `pi/`, run both checks. They call no model and need n
 | Command | Checks |
 |---|---|
 | `node pi/scripts/check-sync.mjs` | the `/rpi` flow is described the same everywhere; every skill and role is short, valid and documented; every diagram renders. `--fix` copies the flow diagram into rpi.md |
-| `pi/tests/run.sh` | the extension's rules (`rpi.test.mts`, `tps.test.mts`) and the helper scripts below |
+| `pi/tests/run.sh` | the extension's rules (`rpi.test.mts`, `costs.test.mts`, `tps.test.mts`) and the helper scripts below |
 
 | Bash test | Script it covers |
 |---|---|
