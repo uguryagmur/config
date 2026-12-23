@@ -18,6 +18,8 @@ plausible guess, and letting it research in long tool loops is expensive. Ideas 
 - **One data set for all.** One worker downloads and cleans the data and writes one loader, the auditor checks it once, and
   its files are locked with checksums. Otherwise every experimenter cleans on its own: paid several times, not
   comparable, and perhaps only one of them peeks into the future.
+- **Luck is counted.** Test 20 useless ideas and on average one looks significant at 5%. So the p-values are corrected for
+  everything tried in all rounds, and "go" is refused when the winner is not significant after that.
 - **Different families check each other.** Gemini audits the experiment code (leakage,
   look-ahead, bugs that fake a result); Opus attacks the survivors (why would this edge
   exist, why is nobody else taking it, how much can it make).
@@ -36,7 +38,8 @@ flowchart TD
     P --> E["8. experiment - experimenters, one folder each, in parallel"]
     E --> A{"9. audit what passed - experiment auditor: leakage, look-ahead, bugs"}
     A -->|flawed| E
-    A --> R["10. red team the finalists (max 3) - red-team role"]
+    A --> M["10. count every idea and variant tried, correct the p-values"]
+    M --> R["red team the finalists (max 3) - red-team role"]
     R --> J{"11. decide - strategist: go (which idea) or no-go"}
     J -->|"no-go, rounds left: graveyard"| X2["next round: breadth with lenses not used yet + graveyard, then depth, screen, preregister, experiment"]
     X2 --> B

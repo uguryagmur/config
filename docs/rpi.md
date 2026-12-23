@@ -156,11 +156,22 @@ steps first and then builds the winner:
 |---|---|---|
 | baseline | `discovery/frame.md`: metric and baseline, test protocol (holdout, costs, sample size, variant budget), kill criteria, rubric, lenses | strategist |
 | discover | dossier (sourced facts, data, prior art) → idea cards from 3-5 lenses → depth round → two screeners → shortlist | gatherers, ideators, strategist, screeners |
-| experiment | one shared data set, audited once and locked (`discovery/data/`) → preregistrations locked (`rpi_config preregister`) → experiments in parallel → audits of every pass → red team of ≤ 3 finalists → `discovery/decision.md` → gate `discovery` | worker, screeners, experimenters, experiment auditor, red team, strategist |
+| experiment | one shared data set, audited once and locked (`discovery/data/`) → preregistrations locked (`rpi_config preregister`) → experiments in parallel → audits of every pass → significance after counting every test → red team of ≤ 3 finalists → `discovery/decision.md` → gate `discovery` | worker, screeners, experimenters, experiment auditor, red team, strategist |
 | then | **go** → research / plan / implement build the chosen idea; **no-go** with budget → another round from `discovery/graveyard.md`; **no-go** → done | |
 
 A result counts only if its test was locked before the experiment ran, the data did not change in between, and every
-pass is audited. The tools check all three. "No-go" is a useful result too.
+pass is audited. The tools check all three.
+
+**Luck is counted too.** The more ideas are tried, the more likely one looks good by accident, so `/rpi` corrects the
+p-values over all rounds (`discovery/significance.md`):
+
+| Column | Meaning |
+|---|---|
+| Corrected p | corrected for the number of **ideas** (Holm). "Go" is refused above alpha (`Alpha:` in the frame, default 0.05) |
+| Strict p | corrected for every **variant** of every idea. This is the honest number if the holdout was looked at too early |
+
+If only the corrected p passes, the result depends on the holdout having stayed untouched: ask about that at the gate.
+`/rpi status` shows how much was tried so far. "No-go" is a useful result too.
 
 ## Files of a run
 
@@ -170,7 +181,7 @@ Everything is in `thoughts/rpi/<run-id>/`:
 |---|---|
 | `task.md` | the task |
 | `research/01-baseline.md` | code map, build/test commands and durations, current test result |
-| `discovery/` | discovery runs: `frame.md`, `dossier-<n>-<topic>.md` → `dossier.md`, `ideas/<role>-<lens>.md` → `ideas.md`, `screen-a.md` / `screen-b.md` → `shortlist.md`, `data/` (`CARD.md`, loader, files, `SHA256SUMS`) + `audit-data.md`, `prereg-<id>.md` + `prereg.lock`, `experiments/<id>/`, `results-`, `audit-`, `redteam-<id>.md`, `graveyard.md`, and `discovery/decision.md` (go / no-go) |
+| `discovery/` | discovery runs: `frame.md`, `dossier-<n>-<topic>.md` → `dossier.md`, `ideas/<role>-<lens>.md` → `ideas.md`, `screen-a.md` / `screen-b.md` → `shortlist.md`, `data/` (`CARD.md`, loader, files, `SHA256SUMS`) + `audit-data.md`, `prereg-<id>.md` + `prereg.lock`, `experiments/<id>/`, `results-`, `audit-`, `redteam-<id>.md`, `significance.md`, `graveyard.md`, and `discovery/decision.md` (go / no-go) |
 | `research/repo-map.md` | ranked definitions of a large repository (scouts start from it) |
 | `research/02-impact.md` | every reference of the touched symbols, public API, dependency depth |
 | `research/03-probe-<idea>.md` | Mikado probe: prerequisite graph, leaves to start with, surprises |

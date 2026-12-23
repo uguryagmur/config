@@ -1,5 +1,6 @@
 /**
- * Checks for discovery runs that need more than a glance at a file: the shared data set.
+ * Checks for discovery runs that need more than a glance at a file: the shared data set and the
+ * significance of the chosen idea after counting every test (multiple-testing.mjs).
  *
  * All experiments of a run load one data set, built once and audited once, so results are
  * comparable and a data bug is found in one place. discovery/data/ holds CARD.md, the loader and
@@ -10,6 +11,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
+import { analyze, formatP } from "../../skills/idea-discovery/scripts/multiple-testing.mjs";
 
 /** First "<Key>: value" line (start of line, case-insensitive), as written. */
 export function keyValue(file: string, key: string): string | undefined {
@@ -71,4 +73,28 @@ export async function checkData(dir: string, lock: DataLock | undefined): Promis
 	const audit = keyLine(path.join(dir, "audit-data.md"), "Audit");
 	if (audit !== "clean") problems.push(audit === "flawed" ? "audit-data.md says flawed: fix the data and have it audited again" : 'the data is not audited: audit-data.md needs an "Audit: clean" line (experiment-auditor)');
 	return { problems, sums };
+}
+
+// ── significance after counting every test ─────────────────────────────────────────
+
+/** "Alpha: 0.05" of the frame; 0.05 without one. */
+export function frameAlpha(dir: string): number {
+	const a = Number(keyValue(path.join(dir, "frame.md"), "Alpha"));
+	return a > 0 && a < 1 ? a : 0.05;
+}
+
+/** Problems with a "go" for this idea: the corrected p must be stated correctly and be below alpha. */
+export function significanceProblems(dir: string, chosen: string, alpha: number): string[] {
+	const r = analyze(dir);
+	const idea = r.ideas.find((i) => i.id === chosen);
+	if (!idea) return []; // the missing results file is reported elsewhere
+	const count = `${r.ideas.length} ideas, ${r.variants} variants tested`;
+	const stated = keyLine(path.join(dir, "decision.md"), "Corrected p");
+	if (idea.corrected === undefined) return stated === "n/a" ? [] : [`${chosen} has no p-value: decision.md needs "Corrected p: n/a" and must say why no test of significance applies`];
+	const want = formatP(idea.corrected);
+	const problems: string[] = [];
+	const x = Number(stated);
+	if (stated === undefined || !(Math.abs(x - idea.corrected) <= Math.max(0.0005, idea.corrected * 0.05))) problems.push(`decision.md needs the line "Corrected p: ${want}" for ${chosen}${stated === undefined ? "" : ` (it says ${stated})`} (${count}; scripts/multiple-testing.mjs)`);
+	if (idea.corrected > alpha) problems.push(`${chosen} is not significant after counting every test: corrected p ${want} > ${alpha} (${count}). With so many tries a result like this is expected by luck; run another round or decide no-go`);
+	return problems;
 }

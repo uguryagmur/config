@@ -306,7 +306,7 @@ ok("preregister locks both + writes prereg.lock", !r.isError && Object.keys(ld()
 r = await call("rpi_config", { action: "preregister", ids: ["I-01"] });
 ok("second lock of the same id refused", r.isError && r.text.includes("already locked"), r.text);
 W("results-I-01.md", "# Results I-01\nVerdict: pass\n");
-W("results-I-02.md", "# Results I-02\n**Verdict:** kill\n");
+W("results-I-02.md", "# Results I-02\n**Verdict:** kill\nVariants tried: 6\n");
 W("results-I-03.md", "# Results I-03\nVerdict: pass\n");
 W("decision.md", "# Decision\nDecision: go\nChosen: I-01\n");
 r = await call("rpi_transition", { to: "research", reason: "go" });
@@ -320,6 +320,19 @@ W("redteam-I-01.md", "Red team: fatal\n");
 r = await call("rpi_transition", { to: "research", reason: "go" });
 ok("go refused when the red team found it fatal", r.isError && r.text.includes("fatal"), r.text);
 W("redteam-I-01.md", "Red team: weakened\n");
+r = await call("rpi_transition", { to: "research", reason: "go" });
+ok("go refused without the counts of the results files", r.isError && r.text.includes("results-I-01.md needs a \"Variants tried") && r.text.includes("p-value"), r.text);
+W("results-I-01.md", "# Results I-01\nVerdict: pass\nVariants tried: 4\n**p-value:** 0.03\n");
+r = await call("rpi_transition", { to: "research", reason: "go" });
+ok("go refused when the result is not significant after counting both ideas (0.03 x 2)", r.isError && r.text.includes('"Corrected p: 0.06"') && r.text.includes("not significant") && r.text.includes("2 ideas, 10 variants"), r.text);
+W("results-I-01.md", "# Results I-01\nVerdict: pass\nVariants tried: 4\n**p-value:** 0.01\n");
+W("decision.md", "# Decision\nDecision: go\nChosen: I-01\nCorrected p: 0.01\n");
+r = await call("rpi_transition", { to: "research", reason: "go" });
+ok("go refused when the decision states the uncorrected p", r.isError && r.text.includes('"Corrected p: 0.02"') && !r.text.includes("not significant"), r.text);
+W("decision.md", "# Decision\nDecision: go\nChosen: I-01\nCorrected p: 0.02\n");
+W("frame.md", pad("# Frame\nAlpha: 0.5\n## Test protocol\nholdout 2025\n## Kill criteria\nCLV <= 0"));
+ok("alpha is fixed with the first lock", ld().discovery!.alpha === 0.05);
+ok("the summary shows how much was tried", rpiMod.summary(ld()).includes("Tests so far: 2 ideas, 10 variants; best corrected p: 0.02 (I-01)"), rpiMod.summary(ld()));
 const original = fs.readFileSync(D("prereg-I-01.md"), "utf8");
 W("prereg-I-01.md", original.replace("CLV <= 0", "CLV <= -1"));
 r = await call("rpi_transition", { to: "research", reason: "go" });
@@ -373,6 +386,24 @@ r = await call("rpi_gate", { gate: "discovery", summary: "no idea survived" });
 ctx.hasUI = false;
 r = await call("rpi_transition", { to: "done", reason: "no edge" });
 ok("after the gate: no-go -> done", !r.isError && rpiMod.loadState(h.runDir)!.status === "done", r.text);
+
+// Holm, against the textbook example p = 0.01, 0.04, 0.03, 0.005
+{
+	const mt = await import(`${RT}/pkg/skills/idea-discovery/scripts/multiple-testing.mjs`);
+	const dir = path.join(RT, "holm");
+	fs.mkdirSync(dir, { recursive: true });
+	[0.01, 0.04, 0.03, 0.005].forEach((p, i) => fs.writeFileSync(path.join(dir, `results-${i}.md`), `Verdict: pass\nVariants tried: 2\np-value: ${p}\n`));
+	const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+	const by = Object.fromEntries(mt.analyze(dir).ideas.map((x: any) => [x.id, x]));
+	ok("Holm: 0.03, 0.06, 0.06, 0.02", near(by[0].corrected, 0.03) && near(by[1].corrected, 0.06) && near(by[2].corrected, 0.06) && near(by[3].corrected, 0.02), JSON.stringify(by));
+	ok("strict: times all 8 variants", near(by[0].strict, 0.08) && near(by[3].strict, 0.04));
+	fs.writeFileSync(path.join(dir, "results-4.md"), "Verdict: kill\nVariants tried: 1\n");
+	ok("a killed idea without a p-value still counts as a test", near(mt.analyze(dir).ideas.find((x: any) => x.id === "3").corrected, 0.025));
+	fs.writeFileSync(path.join(dir, "results-5.md"), "Verdict: pass\nVariants tried: 1\np-value: <0.01\n");
+	ok("a p-value that is no number is a problem", mt.analyze(dir).problems.some((x: string) => x.includes("results-5.md")));
+	const cli = execFileSync("node", [path.join(RT, "pkg/skills/idea-discovery/scripts/multiple-testing.mjs"), path.join(d.runDir, "discovery")], { encoding: "utf8" });
+	ok("the script prints the table", cli.includes("| I-01 | pass | 4 | 0.01 | 0.02 | 0.1 | yes, if the holdout was untouched |"), cli);
+}
 
 // runs created before the discovery gate existed still load
 const old = JSON.parse(fs.readFileSync(path.join(s2.runDir, "state.json"), "utf8"));

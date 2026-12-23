@@ -26,6 +26,8 @@ Each with its source (user, dossier, assumption - mark assumptions).
 - Split: train / validation / **holdout** (exact ranges); the holdout is used once per idea.
 - Costs and frictions included in every result.
 - Minimum sample size and the statistic used (with its uncertainty, e.g. bootstrap CI).
+- Alpha: how small the p-value must be **after** correcting for every idea tried, as its own line
+  at the start of a line, e.g. `Alpha: 0.05` (the default). Fixed when the first test is locked.
 - Variant budget: how many parameter settings one idea may try.
 
 ## Kill criteria
@@ -126,6 +128,9 @@ Audit: clean             <- required line: "Audit: clean" or "Audit: flawed"
 ```markdown
 # Results: <id> <title>
 Verdict: pass            <- required line: "Verdict: pass" or "Verdict: kill"
+Variants tried: 4        <- required line: every variant that was run, also the bad ones
+p-value: 0.012           <- required line when passed: one-sided, primary metric against the baseline on the
+                            holdout, by the preregistered statistic; "n/a" and why if there is no randomness
 ## Summary               (3 lines)
 ## Numbers               (train / validation / holdout; every variant tried; uncertainty)
 ## Commands              (exact commands; outputs saved in experiments/<id>/)
@@ -159,7 +164,10 @@ Red team: survives       <- required line: survives | weakened | fatal
 # Decision
 Decision: go             <- required line: "Decision: go" or "Decision: no-go"
 Chosen: I-07             <- required line when go
+Corrected p: 0.036       <- required line when go: the chosen idea's value from significance.md (or n/a)
 ## Ranking               (every finalist, with the evidence)
+## Significance          (ideas and variants tried in all rounds; if only the corrected p and not the
+                          strict p is below alpha, why the holdout can be trusted)
 ## Why the chosen one    (and what would make another win)
 ## Risks and what to monitor
 ## Next experiments      (to raise confidence before real use)

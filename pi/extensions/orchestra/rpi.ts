@@ -16,8 +16,9 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { contextPressure, type Gate, GATES, loadConfig, type OrchestraConfig } from "./config.ts";
+import { analyze, formatP } from "../../skills/idea-discovery/scripts/multiple-testing.mjs";
 import { SUBAGENT_KIND } from "./costs.ts";
-import { checkData, type DataLock, dataChanges, keyLine } from "./discovery.ts";
+import { checkData, type DataLock, dataChanges, frameAlpha, keyLine, significanceProblems } from "./discovery.ts";
 import { type Mode, oneLine, packageRoot, slugify, timestampId, withSkillPaths } from "./shared.ts";
 
 export type Stage =
@@ -132,7 +133,7 @@ export interface RpiState {
 	baseCommit?: string;
 	researchCommit?: string;
 	/** Discovery runs: locked preregistrations (sha256 per idea id), shared data files, round, chosen idea. */
-	discovery?: { round: number; sealed: Record<string, { sha256: string; at: string }>; data?: DataLock; chosen?: string };
+	discovery?: { round: number; sealed: Record<string, { sha256: string; at: string }>; data?: DataLock; alpha?: number; chosen?: string };
 	/** The session's model before /rpi switched it to the orchestrator model; restored when the run ends. */
 	restoreModel?: { model: string; thinking?: string };
 	/** The orchestrator's own model cost, summed from its session (subagents: costs.jsonl). */
@@ -333,7 +334,7 @@ export function discoveryProblems(state: RpiState): string[] {
 			if (audit !== "clean" && audit !== "flawed") problems.push(`${id} passed but audit-${id}.md (with "Audit: clean|flawed") is missing - every pass is audited`);
 		}
 	}
-	return problems;
+	return [...problems, ...analyze(dir).problems];
 }
 
 /** The decision.md verdict: go (with the chosen id) or no-go; problems when go is not backed by evidence. */
@@ -353,6 +354,7 @@ function discoveryDecision(state: RpiState): { decision?: "go" | "no-go"; chosen
 	const red = keyLine(path.join(dir, `redteam-${chosen}.md`), "Red team");
 	if (!red) problems.push(`the chosen idea ${chosen} needs redteam-${chosen}.md with a "Red team: survives|weakened|fatal" line`);
 	else if (red === "fatal") problems.push(`the red team found ${chosen} fatal; choose another finalist, run another round, or decide no-go`);
+	problems.push(...significanceProblems(dir, chosen, state.discovery?.alpha ?? frameAlpha(dir)));
 	return { decision, chosen, problems };
 }
 
@@ -483,6 +485,9 @@ export function summary(state: RpiState): string {
 	if (state.size) lines.push(`Task size: ${state.size}`);
 	if (state.discovery) {
 		const sealed = Object.keys(state.discovery.sealed);
+		const tests = analyze(path.join(state.runDir, "discovery"));
+		const best = tests.ideas.filter((i) => i.corrected !== undefined).sort((a, b) => a.corrected! - b.corrected!)[0];
+		if (tests.ideas.length) lines.push(`Tests so far: ${tests.ideas.length} ideas, ${tests.variants} variants${best ? `; best corrected p: ${formatP(best.corrected)} (${best.id})` : ""}`);
 		lines.push(`Discovery: round ${state.discovery.round}; locked preregistrations: ${sealed.length ? sealed.join(", ") : "none"}${state.discovery.chosen ? `; chosen: ${state.discovery.chosen}` : ""}`);
 	}
 	if (state.idea) lines.push(`Chosen idea: ${state.idea.title}`);
@@ -506,7 +511,7 @@ function nextMoves(state: RpiState): string {
 		if (state.stage === "experiment") {
 			const lock = "audited discovery/data/ before the first lock; every results file preregistered (rpi_config preregister) and unchanged locks; audits for passes";
 			if (to === "discover") notes.push(`next round: ${lock}; discovery/graveyard.md`);
-			if (to === "research") notes.push(`go: ${lock}; decision.md "Decision: go" + "Chosen: <id>" with a pass, a clean audit and a non-fatal red team${state.mode === "human" ? "; rpi_gate discovery approved" : ""}`);
+			if (to === "research") notes.push(`go: ${lock}; decision.md "Decision: go" + "Chosen: <id>" with a pass, a clean audit, a non-fatal red team and "Corrected p:" below alpha${state.mode === "human" ? "; rpi_gate discovery approved" : ""}`);
 			if (to === "done") notes.push(`no-go: ${lock}; decision.md "Decision: no-go"${state.mode === "human" ? "; rpi_gate discovery approved" : ""}`);
 		}
 		if (state.stage === "baseline" && to === "research" && state.size === "discovery") notes.push("not for discovery tasks: go to discover");
@@ -974,6 +979,7 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 					if (data.problems.length) return text(`Nothing locked, the shared data is not ready:\n- ${data.problems.join("\n- ")}`, {}, true);
 					disc.data = { at: disc.data?.at ?? now(), sums: { ...disc.data?.sums, ...data.sums } };
 				}
+				disc.alpha ??= frameAlpha(dir); // fixed before the first result, like the kill criteria
 				const errors: string[] = [];
 				const lockLines: string[] = [];
 				for (const id of params.ids.map((i) => i.trim())) {
