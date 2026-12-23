@@ -16,7 +16,7 @@ own commit, then mark it done here (with the commit) instead of deleting it.
 | 9 | [A review-my-diff skill](#9-a-review-my-diff-skill) | open |
 | 10 | [Find the right thinking levels for Claude 5.6](#10-find-the-right-thinking-levels-for-claude-56) | **decided**: `high` everywhere, not measured |
 | 11 | [Reminder after slow commands](#11-reminder-after-slow-commands) | open |
-| 12 | [Fallback when a model refuses](#12-fallback-when-a-model-refuses) | open |
+| 12 | [Fallback when a model refuses](#12-fallback-when-a-model-refuses) | **done** (Opus → Sonnet for subagents, otherwise the reason and your choice) |
 
 ## 1. Spending cap per run
 
@@ -112,6 +112,9 @@ sends a short reminder after a command that took more than 15 seconds.
 Only useful if Opus is used for long coding sessions.
 
 ## 12. Fallback when a model refuses
+
+**Done**, differently from the plan below: one step, Opus 5.6 → Sonnet 5.6, for subagents that did no work yet. All
+other cases show the reason and wait for you ([docs](docs/pi-models.md#fallbacks)).
 
 **Why:** Claude 5.6 has more safety checks than 5.5 and can stop a harmless request (`stop_reason: refusal`). The
 `fallbacks` in `orchestra.json` react to provider errors (401/402/403/429/5xx), so an unattended run would only see a

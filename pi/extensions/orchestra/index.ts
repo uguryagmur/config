@@ -50,6 +50,21 @@ export default function orchestra(pi: ExtensionAPI) {
 		pi.setActiveTools([...active]);
 	};
 
+	// The model declined, or its provider failed for good: say why and how to go on by hand.
+	if (top) {
+		let stopped: { model: string; reason: string } | undefined;
+		pi.on("agent_end", async (event) => {
+			const last = event.messages.findLast((m) => m.role === "assistant");
+			stopped = last?.stopReason === "error" ? { model: last.model, reason: last.errorMessage ?? "no reason given" } : undefined;
+		});
+		pi.on("agent_settled", async (event, ctx) => {
+			if (stopped && !event.aborted && ctx.hasUI) {
+				ctx.ui.notify(`${stopped.model} stopped: ${stopped.reason}\nYour conversation is kept. Send "continue" to try again, choose another model first (Alt+M), or go back and rephrase (/tree).`, "warning");
+			}
+			stopped = undefined;
+		});
+	}
+
 	registerChildSide(pi, host);
 	registerSubagentTools(pi, host);
 

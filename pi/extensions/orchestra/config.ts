@@ -30,8 +30,9 @@ export interface OrchestraConfig {
 	roles: Record<string, ModelChoice>;
 	/**
 	 * "provider/model" -> "provider/model" to use instead when a model is unavailable (no
-	 * credentials) or fails with a provider error (credits, quota, auth) before doing any work.
-	 * Followed as a chain, at most 3 steps.
+	 * credentials), fails with a provider error (credits, quota, auth) or declines the request,
+	 * before doing any work. Followed as a chain, at most 3 steps. Models without an entry fail
+	 * with the reason.
 	 */
 	fallbacks: Record<string, string>;
 	/**

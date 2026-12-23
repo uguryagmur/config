@@ -4,11 +4,8 @@
   "providerOutsideRpi": {"anthropic-api": "anthropic"},
   "defaults": {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
   "fallbacks": {
-    "google/gemini-4-neon":        "anthropic-api/claude-sonnet-5-6",
-    "anthropic-api/claude-fable-5-2":  "anthropic-api/claude-opus-5-6",
-    "anthropic-api/claude-opus-5-6":   "anthropic-api/claude-sonnet-5-6",
-    "anthropic-api/claude-sonnet-5-6": "qwen-local/qwen4-35b-a3b",
-    "qwen-local/qwen4-35b-a3b": "anthropic/claude-sonnet-5-6"
+    "anthropic/claude-opus-5-6":     "anthropic/claude-sonnet-5-6",
+    "anthropic-api/claude-opus-5-6": "anthropic-api/claude-sonnet-5-6"
   },
   "roles": {
     "scout":                  {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},

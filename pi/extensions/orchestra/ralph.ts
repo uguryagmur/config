@@ -117,6 +117,9 @@ export function registerRalph(pi: ExtensionAPI) {
 			const stopFile = path.join(root, "STOP");
 			const sessionDir = config.persistSubagentSessions ? path.join(getAgentDir(), "orchestra", "sessions", `ralph-${path.basename(runDir)}`) : undefined;
 			const resolved = resolveModel(ctx, config, def, { model: params.model, thinking: params.thinking as string | undefined }, false, { inherit: true });
+			if (resolved.problem) {
+				return { content: [{ type: "text" as const, text: `Nothing was started: ${resolved.problem}. Tell the user and let them choose a model.` }], details: undefined, isError: true };
+			}
 			const delegate = def.delegate && identity.depth + 2 <= config.maxDepth;
 			const tools = def.tools ? [...new Set([...def.tools, "ask_parent", ...(delegate ? ["subagent", "subagent_continue"] : [])])] : undefined;
 

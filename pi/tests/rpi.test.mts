@@ -432,6 +432,25 @@ r = await call("rpi_status", {});
 ok("stage card: skills/ paths are absolute", r.text.includes(`${RT}/pkg/skills/repo-map/scripts/repo-map.mjs`) && !/[\s`(]skills\/repo-map/.test(r.text), r.text.slice(0, 300));
 const shared = await import(`${RT}/pkg/extensions/orchestra/shared.ts`);
 ok("withSkillPaths: pi/skills and skills, not URLs or other dirs", shared.withSkillPaths("see `pi/skills/a/b.md` and skills/c/d, not foo/skills/e/ or https://x/skills/f/") === `see \`${RT}/pkg/skills/a/b.md\` and ${RT}/pkg/skills/c/d, not foo/skills/e/ or https://x/skills/f/`);
+// a model that declines or fails before any work: fallback once, otherwise fail with the reason
+{
+	const { ChildAgent } = await import(`${RT}/pkg/extensions/orchestra/runner.ts`);
+	const make = (fallbackModels: string[]) => {
+		const c = new ChildAgent({ role: { name: "worker" }, crumb: "x", label: "w", task: "t", model: "anthropic/claude-opus-5-6", fallbackModels } as any) as any;
+		c.spawned = 0;
+		c.spawnChild = () => c.spawned++;
+		c.handleLine(JSON.stringify({ type: "message_end", message: { role: "assistant", provider: "anthropic", model: "claude-opus-5-6", content: [], stopReason: "error", errorMessage: "The model refused to complete the request" } }));
+		return c;
+	};
+	let c = make(["anthropic/claude-sonnet-5-6"]);
+	ok("declined before any work: retried with the fallback, reason in the notes", c.retryWithFallback(c.error) && c.spawned === 1 && c.opts.model.endsWith("sonnet-5-6") && c.notes[0].includes("refused"), c.notes[0]);
+	ok("... only once", !c.retryWithFallback("The model refused to complete the request"));
+	c = make([]);
+	ok("no fallback configured: not retried, the reason is kept", !c.retryWithFallback(c.error) && c.spawned === 0 && c.error.includes("refused") && c.modelError);
+	c = make(["anthropic/claude-sonnet-5-6"]);
+	c.toolCalls = 1;
+	ok("declined after work was done: not retried", !c.retryWithFallback(c.error));
+}
 // model fallbacks
 const sub = await import(`${RT}/pkg/extensions/orchestra/subagent.ts`);
 const fb = { ...config, fallbacks: { "google/g": "anthropic/s", "anthropic/s": "google/g", "anthropic/f": "anthropic/o", "anthropic/o": "anthropic/s" } };

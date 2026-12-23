@@ -28,7 +28,7 @@ import {
 	relativeInside,
 } from "./ownership.ts";
 import { recordUsage } from "./costs.ts";
-import { ChildAgent, type ChildStatus, setConcurrencyLimit } from "./runner.ts";
+import { ChildAgent, type ChildStatus, PROVIDER_ERROR, setConcurrencyLimit } from "./runner.ts";
 import { fmtSeconds, fmtTps } from "./speed.ts";
 import {
 	addUsage,
@@ -65,6 +65,8 @@ export interface Resolved {
 	model?: string;
 	thinking?: ThinkingLevel;
 	note?: string;
+	/** The configured model cannot be used and has no fallback: why. The task must not start. */
+	problem?: string;
 	/** Available fallback models after `model`, in order (orchestra.json "fallbacks"). */
 	fallbacks: string[];
 }
@@ -113,6 +115,7 @@ export function resolveModel(
 		role.thinking ??
 		(opts.inherit ? ctx.thinkingLevel : (def.thinking ?? config.defaults.thinking ?? ctx.thinkingLevel));
 	let note: string | undefined;
+	let problem: string | undefined;
 	const isAvailable = (m: string) => {
 		const slash = m.indexOf("/");
 		const found = slash > 0 ? ctx.modelRegistry.find(m.slice(0, slash), m.slice(slash + 1)) : undefined;
@@ -123,10 +126,11 @@ export function resolveModel(
 	if (model && !isAvailable(model)) {
 		const wanted = model;
 		model = chain.shift();
-		note = model ? `model "${wanted}" is not available; used its fallback ${model}` : `model "${wanted}" is not available; used the parent's model instead`;
+		if (model) note = `model "${wanted}" is not available; used its fallback ${model}`;
+		else problem = `model "${wanted}" is not available (no login or key for it, or an unknown name) and has no fallback in orchestra.json`;
 	}
 	model ??= ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined;
-	return { model, thinking, note, fallbacks: chain.filter((m) => m !== model) };
+	return { model, thinking, note, problem, fallbacks: chain.filter((m) => m !== model) };
 }
 
 // ── child system prompt ──────────────────────────────────────────────────────
@@ -152,6 +156,12 @@ You are a subagent in a multi-agent run.
 - Do not commit, push, or rewrite git history unless your task explicitly says so.
 </orchestra_protocol>`;
 }
+
+/** What the agent should do when a model could not do the work. */
+const modelChoice = (mode: Mode) =>
+	mode === "human"
+		? "Tell the user the reason and let them choose how to go on (another model, /login, /orchestra, a different request). Do not switch models yourself."
+		: "Nobody is watching: do the work yourself or leave it out, and put the reason in your final report.";
 
 // ── batches ──────────────────────────────────────────────────────────────────
 
@@ -406,7 +416,7 @@ function questionText(batch: Batch, isTop: boolean, mode: Mode): { text: string;
 	};
 }
 
-async function finalText(pi: ExtensionAPI, batch: Batch): Promise<{ text: string; ownership?: string; views: TaskView[] }> {
+async function finalText(pi: ExtensionAPI, batch: Batch, mode: Mode): Promise<{ text: string; ownership?: string; views: TaskView[] }> {
 	const views = batch.tasks.map((t) => view(t, true));
 	const done = batch.tasks.filter((t) => t.child.status === "completed").length;
 	const sections: string[] = [];
@@ -465,7 +475,7 @@ async function finalText(pi: ExtensionAPI, batch: Batch): Promise<{ text: string
 	const total = batchUsage(batch);
 	const failedTasks = batch.tasks.filter((t) => t.child.status !== "completed");
 	const failures = failedTasks.length
-		? `⚠ ${failedTasks.length} of ${batch.tasks.length} failed: ${failedTasks.map((t) => `${t.label} (${oneLine(t.child.error ?? t.child.status, 160)})`).join("; ")}. Retry them with a better brief, or another model if the error comes from the provider (credits, quota, auth: see orchestra.json "fallbacks").`
+		? `⚠ ${failedTasks.length} of ${batch.tasks.length} failed: ${failedTasks.map((t) => `${t.label} (${oneLine(t.child.error ?? t.child.status, 160)})`).join("; ")}. ${failedTasks.some((t) => t.child.modelError || PROVIDER_ERROR.test(t.child.error ?? "")) ? `The model or its provider stopped. ${modelChoice(mode)}` : "Retry them with a better brief."}`
 		: "";
 	if (failures && batch.runDir) {
 		try {
@@ -552,7 +562,7 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 			};
 		}
 		batches.delete(batch.id);
-		const final = await finalText(pi, batch);
+		const final = await finalText(pi, batch, host.mode(ctx));
 		for (const w of writerLog) if (w.batch === batch.id) w.to ??= Date.now();
 		const failed = batch.tasks.every((t) => t.child.status !== "completed");
 		return {
@@ -690,6 +700,9 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 
 			const mode = host.mode(ctx);
 			const runDir = identity.runDir ?? host.runDir(ctx);
+			const resolvedModels = labelled.map((t) => resolveModel(ctx, config, t.def, t.input, !!runDir));
+			const problems = labelled.flatMap((t, i) => (resolvedModels[i].problem ? [`${t.label}: ${resolvedModels[i].problem}`] : []));
+			if (problems.length) return fail(`Nothing was started:\n- ${problems.join("\n- ")}\n${modelChoice(mode)}`);
 			const id = `b${++batchCounter}`;
 			const sessionDir = config.persistSubagentSessions
 				? path.join(getAgentDir(), "orchestra", "sessions", runDir ? path.basename(runDir) : timestampId().slice(0, 8))
@@ -712,7 +725,7 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 			}
 
 			for (const [index, t] of labelled.entries()) {
-				const resolved = resolveModel(ctx, config, t.def, t.input, !!runDir);
+				const resolved = resolvedModels[index];
 				const owns = ownsOf(t) ?? identity.owns;
 				const delegate = t.def.delegate && identity.depth + 2 <= config.maxDepth;
 				const tools = t.def.tools

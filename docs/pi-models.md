@@ -48,7 +48,7 @@ in `orchestra.json`, the agent file, `defaults`, the parent's model.
 - **Data retention:** 5.6 needs an account with 30-day data retention. If requests fail with a 400 error that
   mentions retention, check the setting in the Claude Console, or go back to 5.5.
 - **Refusals:** safety checks can stop requests about biology, breaking cryptography and similar topics, now and
-  then harmless ones too. Rephrase, or switch the model for that request.
+  then harmless ones too. pi shows the reason; see [Fallbacks](#fallbacks) for how to go on.
 - **Back to 5.5:** `/model` still offers `claude-sonnet-5-5` and `claude-opus-5-5`. To switch everything, replace
   `5-6` with `5-5` in `pi/settings.json` and `pi/orchestra.json`.
 
@@ -76,8 +76,8 @@ Anthropic's guides: [prompting Sonnet 5.6](https://platform.claude.com/docs/en/b
 Provider `qwen-local`, model `qwen4-35b-a3b`, at `http://127.0.0.1:8080/v1`. Setup, quantizations and sharing are
 in [qwen.md](qwen.md).
 
-- **Start `qwen4-serve` first.** If it is not running, local roles fail with a connection error, and the
-  fallbacks do not reliably help (they react to missing credentials and provider errors, not to a refused connection).
+- **Start `qwen4-serve` first.** If it is not running, local roles fail with a connection error
+  (there is no fallback for them).
 - **Limits:** 2 requests at a time (more wait), 49 152 tokens of context, 8 192 output tokens, no thinking.
   Briefs and skills are kept short for this reason. `pi/settings.json` makes pi compact earlier for this model.
 - **Use it for a chat:** `/model`, search "qwen", or `pi --model qwen-local/qwen4-35b-a3b`.
@@ -108,12 +108,19 @@ Prices are per million tokens:
 
 ## Fallbacks
 
-`fallbacks` in `orchestra.json` names the model to use instead, followed for at most 3 steps. It applies when a
-model has no credentials, and once per step when a provider fails before the subagent did any work (quota, login,
-overload: HTTP 401/402/403/429/5xx). The report notes the switch, and failed tasks are listed at the top of the
-batch result.
+There is one: **a subagent on Opus 5.6 falls back to Sonnet 5.6**. It happens once, and only if Opus did no work yet:
+no login, a provider error (quota, overload), or Opus declined the request. The report says that it switched and why.
 
-Shipped: Gemini → Sonnet; Fable → Opus → Sonnet → local Qwen; local Qwen → Sonnet (subscription).
+Everything else stops and shows the reason, and you decide:
+
+| What stopped | What you see | Go on with |
+|---|---|---|
+| your conversation | a message with the reason; the conversation is kept | `continue`, another model (`Alt+M`), or rephrase (`/tree`) |
+| a subagent | the reason at the top of the batch result; pi asks you instead of switching by itself | tell pi which model to use, or change the role with `/orchestra` |
+| a role whose model has no login | nothing starts; pi names the role and the model | `/login`, a key, or `/orchestra` |
+
+In `/rpi auto` nobody can be asked: the orchestrator does the work itself or leaves it out, and reports it.
+More steps can be added under `fallbacks` in `orchestra.json` (a chain of at most 3).
 
 ## Discovery roles
 
@@ -137,7 +144,7 @@ is whatever `orchestra.json` says.
 | `maxDepth` | 2 | main → subagent → sub-subagent |
 | `questionTimeoutMinutes` | `{auto: 20, human: 240}` | how long a subagent waits for an answer |
 | `taskTimeoutMinutes` | 90 | kill a subagent after this much working time (0 = never); time spent waiting for an answer to its question does not count |
-| `fallbacks` | `{}` (shipped: see [Fallbacks](#fallbacks)) | `"provider/model": "provider/model"` - fallback when a model is unavailable or its provider fails before any work |
+| `fallbacks` | `{}` (shipped: see [Fallbacks](#fallbacks)) | `"provider/model": "provider/model"` - used when a model is unavailable, fails or declines before any work |
 | `artifactsDir` | `thoughts` | where research/plans/runs go (per project) |
 | `persistSubagentSessions` | true | keep subagent session files |
 | `budgets` / `budgetCeiling` | discovery 1, research_review 2, idea_check 1, plan_review 2, implement_review 2, final_review 2 / 6 | starting loop budgets (until the task is sized) / hard max |

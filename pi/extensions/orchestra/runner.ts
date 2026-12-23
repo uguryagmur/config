@@ -52,7 +52,7 @@ export interface ChildOptions {
 	autoAnswer?: string;
 	/** Extra CLI args, e.g. ["-e", <this extension>] when the parent loaded it with -e. */
 	extraArgs?: string[];
-	/** Models to retry with (in order) when the model fails with a provider error before doing anything. */
+	/** Models to retry with (in order) when the model fails or declines before doing anything. */
 	fallbackModels?: string[];
 }
 
@@ -148,6 +148,8 @@ export class ChildAgent {
 	private promptFile?: string;
 	private settled = false;
 	private stopReason?: string;
+	/** The last reply ended in an error reported by the model or its provider. */
+	modelError = false;
 	private killTimers: ReturnType<typeof setTimeout>[] = [];
 	private abortReason?: { status: ChildStatus; message: string };
 	/** Task timeout: paused while the child waits for an answer to its question. */
@@ -302,12 +304,14 @@ export class ChildAgent {
 	}
 
 	/**
-	 * The model failed before doing any work because of the provider (credits, auth, quota):
-	 * start again with the next fallback model. True = retrying.
+	 * The model failed before doing any work, because of the provider (credits, auth, quota) or
+	 * because it declined the request (pi reports a refusal as an error with the reason): start
+	 * again with the next fallback model. True = retrying. Without a configured fallback the
+	 * task fails with the reason and the user decides.
 	 */
 	private retryWithFallback(error: string): boolean {
 		const next = this.opts.fallbackModels?.[0];
-		if (!next || this.toolCalls > 0 || !PROVIDER_ERROR.test(error)) return false;
+		if (!next || this.toolCalls > 0 || !(this.modelError || PROVIDER_ERROR.test(error))) return false;
 		this.opts.fallbackModels = this.opts.fallbackModels!.slice(1);
 		this.notes.push(`${this.opts.model ?? "the model"} failed (${oneLine(error, 140)}); retried with ${next}`);
 		for (const t of this.killTimers) clearTimeout(t);
@@ -320,6 +324,7 @@ export class ChildAgent {
 		this.stderr = "";
 		this.settled = false;
 		this.stopReason = undefined;
+		this.modelError = false;
 		try {
 			this.spawnChild(); // keeps the concurrency slot and the task timer
 		} catch (e) {
@@ -367,6 +372,7 @@ export class ChildAgent {
 					this.speed.end(u?.output ?? 0);
 					this.model = msg.model ? `${msg.provider}/${msg.model}` : this.model;
 					this.stopReason = msg.stopReason;
+					this.modelError = msg.stopReason === "error";
 					if (msg.errorMessage) this.error = msg.errorMessage;
 					const text = this.finalText();
 					if (text) this.activity = oneLine(text.split("\n").find((l) => l.trim()) ?? "", 90);
