@@ -87,7 +87,7 @@ Which pi role is which profile:
 
 ## Languages
 
-Same servers as in nvim: **C/C++** clangd (same flags; never formatted on save, format with `Space c f`), **Python** basedpyright for types and ruff for lint, formatting and import sorting (format on save), **Rust** rust-analyzer with rustfmt on save, **Lua** the `lua` extension (lua-language-server). Zed downloads the servers itself. Not copied: nvim's markdown rendering of formulas and Mermaid images (use `Space m p` for Zed's preview).
+Same servers as in nvim: **C/C++** clangd (same flags, but at most 8 threads so that indexing does not slow the editor down; never formatted on save, format with `Space c f`), **Python** basedpyright for types and ruff for lint, formatting and import sorting (format on save), **Rust** rust-analyzer with rustfmt on save, **Lua** the `lua` extension (lua-language-server). Zed downloads the servers itself. Not copied: nvim's markdown rendering of formulas and Mermaid images (use `Space m p` for Zed's preview).
 
 ## Skills
 

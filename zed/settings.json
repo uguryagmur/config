@@ -22,11 +22,12 @@
   "which_key": { "enabled": true, "delay_ms": 400 },
 
   // --- Languages (same servers and flags as nvim/lua/plugins/lsp.lua) ---------------------------
+  // -j=8: half of the 16 threads, so that indexing a big project leaves room for the editor and pi
   "lsp": {
     "clangd": {
       "binary": {
         "path": "clangd",
-        "arguments": ["--background-index", "--clang-tidy", "--header-insertion=iwyu", "--completion-style=detailed", "--function-arg-placeholders", "--fallback-style=llvm"]
+        "arguments": ["--background-index", "--clang-tidy", "--header-insertion=iwyu", "--completion-style=detailed", "--function-arg-placeholders", "--fallback-style=llvm", "-j=8"]
       }
     }
   },
