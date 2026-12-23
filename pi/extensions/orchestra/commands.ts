@@ -6,6 +6,7 @@ import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-c
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { discoverAgents } from "./agents.ts";
 import { loadConfig, type ModelChoice, projectConfigPath, setChoice, updateConfigFile, userConfigPath } from "./config.ts";
+import { sandboxStatus } from "./sandbox.ts";
 import { THINKING_LEVELS } from "./shared.ts";
 
 const INHERIT = "(inherit)";
@@ -53,6 +54,7 @@ export function registerCommands(pi: ExtensionAPI) {
 						a.name === FOLLOWS_SESSION ? `${a.name}: the current session model (/model)` : `${a.name}: ${fmt(config.roles[a.name], a.model ? `${a.model} (agent file)` : "inherit")}`,
 					),
 					`mode for new flows: ${config.defaultMode} · concurrency ${config.maxConcurrency} · depth ${config.maxDepth} · artifacts ${config.artifactsDir}/`,
+					`sandboxed shell for subagents: ${sandboxStatus(ctx.cwd, config)}`,
 				];
 				ctx.ui.notify(lines.join("\n"), "info");
 				return;

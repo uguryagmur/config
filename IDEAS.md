@@ -7,7 +7,7 @@ own commit, then mark it done here (with the commit) instead of deleting it.
 |---|---|---|
 | 1 | [Spending cap per run](#1-spending-cap-per-run) | open |
 | 2 | [Cost breakdown by role](#2-cost-breakdown-by-role) | **done** (`/rpi cost`, `costs.md`) |
-| 3 | [Sandboxed shell for subagents](#3-sandboxed-shell-for-subagents) | open |
+| 3 | [Sandboxed shell for subagents](#3-sandboxed-shell-for-subagents) | **done** (`sandbox.ts`, [docs](docs/pi.md#the-sandbox)) |
 | 4 | [Discovery: one shared, audited data step](#4-discovery-one-shared-audited-data-step) | open |
 | 5 | [Discovery: holdout data under lock](#5-discovery-holdout-data-under-lock) | open |
 | 6 | [Discovery: multiple-testing correction across the run](#6-discovery-multiple-testing-correction-across-the-run) | open |

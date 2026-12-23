@@ -74,6 +74,8 @@ export interface OrchestraConfig {
 	 * 1M-token models, where 60% would be 600k tokens re-read (and paid for) on every turn.
 	 */
 	contextCompactTokens: number;
+	/** Sandboxed shell of subagents (sandbox.ts): roles with network access, extra writable directories. */
+	sandbox: { enabled: boolean; network: string[]; writable: string[] };
 	ralph: { maxIterations: number; completionMarker: string; maxConsecutiveFailures: number };
 }
 
@@ -96,6 +98,7 @@ export const DEFAULT_CONFIG: OrchestraConfig = {
 	autoNudges: 3,
 	contextCompactPercent: 60,
 	contextCompactTokens: 150_000,
+	sandbox: { enabled: true, network: ["gatherer", "experimenter", "experiment-auditor", "worker", "ralph"], writable: [] },
 	ralph: { maxIterations: 25, completionMarker: "<promise>COMPLETE</promise>", maxConsecutiveFailures: 3 },
 };
 
@@ -179,6 +182,13 @@ function merge(base: OrchestraConfig, raw: Record<string, unknown> | undefined):
 	const b = raw.budgets as Record<string, unknown> | undefined;
 	if (b && typeof b === "object") {
 		for (const gate of Object.keys(next.budgets) as Gate[]) next.budgets[gate] = num(b[gate], 0) ?? next.budgets[gate];
+	}
+	const s = raw.sandbox as Record<string, unknown> | undefined;
+	if (s && typeof s === "object") {
+		const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined);
+		if (typeof s.enabled === "boolean") next.sandbox.enabled = s.enabled;
+		next.sandbox.network = strings(s.network) ?? next.sandbox.network;
+		next.sandbox.writable = strings(s.writable) ?? next.sandbox.writable;
 	}
 	const r = raw.ralph as Record<string, unknown> | undefined;
 	if (r && typeof r === "object") {

@@ -54,7 +54,7 @@ All Zed keys: command palette (`Ctrl+Shift+P`), `zed: open default keymap`.
 | `/rpi`, Ralph, `/orchestra` | no | yes; pi's own dialogs (`rpi_gate`) may not render in an editor thread: use `/rpi auto`, or run `pi` in a **Terminal Thread** (Agent Panel → new terminal thread) for the full TUI |
 | Edits | reviewed in Zed (keep / reject per hunk) | shown by `pi-acp` as diffs |
 | Instructions | `~/.config/zed/AGENTS.md` + the project's `AGENTS.md` / `.rules` | pi reads the project's `AGENTS.md` itself |
-| Permissions | Tool Permissions + OS sandbox (below) | pi has none: it runs commands as you (see [docs/pi.md](pi.md)) |
+| Permissions | Tool Permissions + OS sandbox (below) | the main session has none: it runs commands as you (see [docs/pi.md](pi.md)) |
 
 Rule of thumb: the Zed Agent for quick questions and edits next to the code; pi (inside Zed or in kitty) for the
 long flows: [`/rpi`](rpi.md), discovery, Ralph.
@@ -120,9 +120,9 @@ Project-local skills (`<project>/.agents/skills/`) load only in trusted worktree
   and `sudo` always ask; `rm -rf /` or `~` and `curl ... | sh` are denied. Everything else asks.
 - Zed's **OS sandbox** (bubblewrap, installed by `install.sh`) restricts the agent's `terminal` and `fetch`
   tools: writes only inside the project, no network except the hosts in `agent.sandbox_permissions`
-  (GitHub, crates.io). This is the sandbox that pi's subagents lack (IDEAS.md idea 3). It does not cover
+  (GitHub, crates.io). pi's subagents have [their own](pi.md#the-sandbox). It does not cover
   Zed itself, language servers, your terminal, or external agents such as `pi-acp`.
-- `pi-acp` runs pi as you, with no sandbox: the pi rules in [pi.md](pi.md) apply.
+- `pi-acp` runs pi as you; only its subagents are sandboxed: the pi rules in [pi.md](pi.md) apply.
 
 ## Install
 

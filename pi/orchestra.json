@@ -48,5 +48,6 @@
   "autoNudges": 3,
   "contextCompactPercent": 60,
   "contextCompactTokens": 150000,
+  "sandbox": {"enabled": true, "network": ["gatherer", "experimenter", "experiment-auditor", "worker", "ralph"], "writable": []},
   "ralph": {"maxIterations": 25, "completionMarker": "<promise>COMPLETE</promise>", "maxConsecutiveFailures": 3}
 }

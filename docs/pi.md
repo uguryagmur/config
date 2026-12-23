@@ -169,8 +169,8 @@ Your own role: `~/.pi/agent/agents/<name>.md`, or `.pi/agents/<name>.md` in a tr
 ### Files and questions
 
 - **Files:** when several subagents edit in parallel, each one declares the files it `owns`. Overlaps are refused before
-  anything starts, edits elsewhere are blocked, and a git check afterwards lists stray changes. Shell commands are not
-  sandboxed: a shell write elsewhere is only found by that check, and not at all in ignored folders.
+  anything starts, edits elsewhere are blocked, and a git check afterwards lists stray changes. Shell commands run in a
+  [sandbox](#the-sandbox).
 - **Questions** go up one level at a time until someone can answer, at the end you. The others keep working. Without an
   answer (4 hours in human mode, 20 minutes in auto mode) the subagent takes the option that is easiest to undo and
   lists it under "Assumptions".
@@ -194,6 +194,27 @@ sequenceDiagram
     S-->>R: final report
     R-->>M: final report
 ```
+
+### The sandbox
+
+The shell commands of subagents run in a sandbox (bubblewrap, installed by `install.sh`), so a careless command cannot
+damage your project or home folder. Your own session (`main`) is not sandboxed.
+
+| Subagent | Can change with shell commands | Everything else in the project |
+|---|---|---|
+| has `owns` | its own files | a private copy: builds and tests work, the changes are dropped when it ends |
+| only reads (`scout`, `reviewer`) | nothing | the same private copy |
+| edits without `owns` (one `worker`, `ralph`) | the whole project, including git | - |
+
+- `/tmp` and tool caches (`~/.cache`, `~/.cargo`, `~/.npm`, ...) are always writable. The rest of the disk is read-only.
+- The subagent is told when a change was undone or a path is read-only, so it can report it instead of guessing.
+- **Network** only for `gatherer`, `experimenter`, `experiment-auditor`, `worker` and `ralph`. An implementer that needs a
+  new dependency has to ask: download it yourself, or add the role to `sandbox.network` in `orchestra.json`.
+- **First build:** a subagent that owns only some files does not keep its build output, so a project without an existing
+  build folder is built from scratch by each of them. Build once before a big run.
+- It protects against accidents, not attacks: subagents can still read your files.
+- Something does not work in it? Add the folder to `sandbox.writable`, or turn it off with `"enabled": false` or
+  `PI_SANDBOX=0 pi`. `/orchestra show` tells whether it is active. Without bubblewrap subagents run as before.
 
 ## Skills
 
@@ -283,6 +304,7 @@ Measured on this machine: pi starts in 0.5 s (the extensions are 0.14 s of it) a
 | A 400 error after switching to Claude 5.6 | see [Claude 5.6](pi-models.md#claude-56) |
 | A provider's monthly budget is used up | move its roles with `/orchestra`, and park the old values under `"$paused"` in `orchestra.json` |
 | An `/rpi` run stopped | `/rpi status`, then `/rpi resume` |
+| A subagent reports "Read-only file system" or no network | [the sandbox](#the-sandbox): `sandbox.writable` / `sandbox.network` in `orchestra.json` |
 | Subagents seem stuck | one waits for an answer: tell pi to continue the batch, or to cancel it |
 | pi feels slow | see [Keeping pi fast](#keeping-pi-fast) |
 | The disk fills up | delete `~/.pi/agent/orchestra/sessions/*` and old runs in `thoughts/` |
@@ -307,7 +329,7 @@ After changing anything in `pi/`, run both checks. They call no model and need n
 | Command | Checks |
 |---|---|
 | `node pi/scripts/check-sync.mjs` | the `/rpi` flow is described the same everywhere; every skill and role is short, valid and documented; every diagram renders. `--fix` copies the flow diagram into rpi.md |
-| `pi/tests/run.sh` | the extension's rules (`rpi.test.mts`, `costs.test.mts`, `slow-commands.test.mts`, `tps.test.mts`) and the helper scripts below |
+| `pi/tests/run.sh` | the extension's rules (`rpi.test.mts`, `costs.test.mts`, `sandbox.test.mts`, `slow-commands.test.mts`, `tps.test.mts`) and the helper scripts below |
 
 | Bash test | Script it covers |
 |---|---|

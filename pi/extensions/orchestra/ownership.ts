@@ -105,7 +105,8 @@ export function relativeInside(cwd: string, file: string): string | undefined {
 	return rel;
 }
 
-function staticPrefix(p: string): string {
+/** The part of a pattern before its first glob character, as a path. */
+export function staticPrefix(p: string): string {
 	const idx = p.search(GLOB_CHARS);
 	if (idx === -1) return p.replace(/\/$/, "");
 	const head = p.slice(0, idx);

@@ -151,6 +151,7 @@ is whatever `orchestra.json` says.
 | `autoNudges` | 3 | nudges for a stalled auto flow |
 | `contextCompactPercent` | 60 | orchestrator context % that triggers intentional compaction (0 = off) |
 | `contextCompactTokens` | 150000 | the same as an absolute size; whichever comes first (0 = off). Keeps 1M-token orchestrators cheap |
+| `sandbox` | on; network for gatherer, experimenter, experiment-auditor, worker, ralph | [the sandboxed shell](pi.md#the-sandbox) of subagents: `enabled`, `network` (roles), `writable` (extra folders) |
 | `ralph` | 25 iterations, `<promise>COMPLETE</promise>`, 3 failures | Ralph defaults |
 
 Keys that start with `$` are ignored. `"$paused"` parks role settings you want to restore later (now: the Gemini
