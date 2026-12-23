@@ -17,6 +17,7 @@ import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { contextPressure, type Gate, GATES, loadConfig, type OrchestraConfig } from "./config.ts";
 import { SUBAGENT_KIND } from "./costs.ts";
+import { checkData, type DataLock, dataChanges, keyLine } from "./discovery.ts";
 import { type Mode, oneLine, packageRoot, slugify, timestampId, withSkillPaths } from "./shared.ts";
 
 export type Stage =
@@ -130,8 +131,8 @@ export interface RpiState {
 	/** HEAD when the baseline was taken / when research was handed to review (staleness checks). */
 	baseCommit?: string;
 	researchCommit?: string;
-	/** Discovery runs: locked preregistrations (sha256 per idea id), round, chosen idea. */
-	discovery?: { round: number; sealed: Record<string, { sha256: string; at: string }>; chosen?: string };
+	/** Discovery runs: locked preregistrations (sha256 per idea id), shared data files, round, chosen idea. */
+	discovery?: { round: number; sealed: Record<string, { sha256: string; at: string }>; data?: DataLock; chosen?: string };
 	/** The session's model before /rpi switched it to the orchestrator model; restored when the run ends. */
 	restoreModel?: { model: string; thinking?: string };
 	/** The orchestrator's own model cost, summed from its session (subagents: costs.jsonl). */
@@ -306,16 +307,6 @@ export async function staleResearch(pi: ExtensionAPI, state: RpiState): Promise<
 // ── discovery: locked preregistrations, results, audits, decision ──────────────
 
 const sha256 = (file: string) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-/** First "<Key>: value" line (start of line, case-insensitive), lower-cased value. */
-function keyLine(file: string, key: string): string | undefined {
-	try {
-		const m = fs.readFileSync(file, "utf8").match(new RegExp(`^\\**${key}\\**:[\\s*]*([\\w.-]+)`, "im"));
-		return m?.[1].toLowerCase().replace(/\.+$/, "");
-	} catch {
-		return undefined;
-	}
-}
-
 /** Problems that keep a discovery run from leaving the experiment stage (empty = fine). */
 export function discoveryProblems(state: RpiState): string[] {
 	const dir = path.join(state.runDir, "discovery");
@@ -513,7 +504,7 @@ function nextMoves(state: RpiState): string {
 		if (state.stage === "baseline" && to === "discover") notes.push(`only for size discovery; needs ${FRAME_DOC} with "## Test protocol" and "## Kill criteria"`);
 		if (state.stage === "discover" && to === "experiment") notes.push(`needs ${DISCOVER_DOCS.join(", ")}`);
 		if (state.stage === "experiment") {
-			const lock = "every results file preregistered (rpi_config preregister) and unchanged locks; audits for passes";
+			const lock = "audited discovery/data/ before the first lock; every results file preregistered (rpi_config preregister) and unchanged locks; audits for passes";
 			if (to === "discover") notes.push(`next round: ${lock}; discovery/graveyard.md`);
 			if (to === "research") notes.push(`go: ${lock}; decision.md "Decision: go" + "Chosen: <id>" with a pass, a clean audit and a non-fatal red team${state.mode === "human" ? "; rpi_gate discovery approved" : ""}`);
 			if (to === "done") notes.push(`no-go: ${lock}; decision.md "Decision: no-go"${state.mode === "human" ? "; rpi_gate discovery approved" : ""}`);
@@ -686,7 +677,7 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 				if (missing.length) return refuse(`write ${missing.join(", ")} first (gather -> breadth -> depth -> screen).`);
 			}
 			if (from === "experiment") {
-				const problems = discoveryProblems(state);
+				const problems = [...discoveryProblems(state), ...(await dataChanges(path.join(state.runDir, "discovery"), state.discovery?.data))];
 				if (to === "discover" && !has("discovery/graveyard.md")) problems.push("record the killed ideas and why in discovery/graveyard.md (the next round starts from it)");
 				if (to === "research" || to === "done") {
 					const d = discoveryDecision(state);
@@ -924,7 +915,7 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 		parameters: Type.Object({
 			action: StringEnum(["set_size", "set_budget", "set_phases", "preregister"]),
 			size: Type.Optional(StringEnum(TASK_SIZES as [string, ...string[]], { description: "set_size: small | medium | large | brownfield | discovery" })),
-			ids: Type.Optional(Type.Array(Type.String(), { description: "preregister: idea ids whose discovery/prereg-<id>.md to lock (before any results-<id>.md exists)" })),
+			ids: Type.Optional(Type.Array(Type.String(), { description: "preregister: idea ids whose discovery/prereg-<id>.md to lock (before any results-<id>.md exists; needs the audited discovery/data/)" })),
 			gate: Type.Optional(StringEnum(GATES as [string, ...string[]])),
 			max: Type.Optional(Type.Number({ description: "set_budget: max loops" })),
 			reason: Type.Optional(Type.String({ description: "set_size / set_budget: why" })),
@@ -977,6 +968,12 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 				if (!params.ids?.length) return text("preregister needs ids (idea ids with a discovery/prereg-<id>.md).", {}, true);
 				const dir = path.join(state.runDir, "discovery");
 				const disc = (state.discovery ??= { round: 1, sealed: {} });
+				// (runs that locked a preregistration before the data step existed go on without it)
+				if (disc.data || !Object.keys(disc.sealed).length) {
+					const data = await checkData(dir, disc.data);
+					if (data.problems.length) return text(`Nothing locked, the shared data is not ready:\n- ${data.problems.join("\n- ")}`, {}, true);
+					disc.data = { at: disc.data?.at ?? now(), sums: { ...disc.data?.sums, ...data.sums } };
+				}
 				const errors: string[] = [];
 				const lockLines: string[] = [];
 				for (const id of params.ids.map((i) => i.trim())) {

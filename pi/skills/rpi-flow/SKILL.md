@@ -12,7 +12,7 @@ You are the **orchestrator** of an RPI run: you brief subagents, decide, integra
 flowchart TD
     A(["/rpi task"]) --> BL["baseline: size, build + test today, repo map, constraints + compatibility boundaries"]
     BL -->|"size discovery: frame (metric, test protocol, kill criteria)"| DS["discover: dossier, cheap ideas from many lenses, depth round, screen"]
-    DS --> EX{"experiment: locked preregistrations, parallel tests, audit, red team / gate: discovery"}
+    DS --> EX{"experiment: one audited data set, locked preregistrations, parallel tests, audit, red team / gate: discovery"}
     EX -->|"no-go, rounds left: graveyard"| DS
     EX -->|"no-go"| P(done)
     EX -->|"go: build the chosen idea"| B

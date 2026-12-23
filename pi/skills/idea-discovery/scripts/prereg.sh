@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # prereg.sh - lock preregistrations before experiments run, and verify them afterwards.
 #
-#   prereg.sh seal   <dir> <id>...   lock prereg-<id>.md (refused if results-<id>.md exists)
-#   prereg.sh verify <dir>           every lock still matches, every results-<id>.md has a
+#   prereg.sh seal   <dir> <id>...   lock prereg-<id>.md (refused if results-<id>.md exists,
+#                                    and until the shared data in <dir>/data is ready: CARD.md,
+#                                    SHA256SUMS and an audit-data.md with "Audit: clean")
+#   prereg.sh verify <dir>           the data is unchanged, every lock still matches, every results-<id>.md has a
 #                                    lock, every results file has a "Verdict:" line, every
 #                                    passing idea has an audit with an "Audit:" line
 #
@@ -10,16 +12,30 @@
 # Inside /rpi the rpi_config tool does the same (action preregister); this is the standalone rail.
 set -euo pipefail
 
-usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [[ $# -ge 2 ]] || usage
 cmd=$1 dir=${2%/}
 shift 2
 [[ -d $dir ]] || { echo "prereg: no directory $dir" >&2; exit 2; }
 lock="$dir/prereg.lock"
 
+# The shared data set: prints what is wrong with it, nothing when it is fine.
+data_problems() {
+    local card="$dir/data/CARD.md" kind
+    kind=$(grep -oiE '^\**Data\**:[[:space:]*]*(shared|none)' "$card" 2>/dev/null | head -1 | grep -oiE '(shared|none)$' | tr 'A-Z' 'a-z') || true
+    [[ $kind != none ]] || return 0
+    [[ $kind == shared ]] || { echo "data/CARD.md with a 'Data: shared' line (or 'Data: none' and why) is missing"; return 0; }
+    if [[ ! -s $dir/data/SHA256SUMS ]]; then echo "data/SHA256SUMS is missing"
+    else (cd "$dir/data" && sha256sum --check --quiet SHA256SUMS 2>&1) || true
+    fi
+    grep -qiE '^\**Audit\**:[[:space:]*]*clean' "$dir/audit-data.md" 2>/dev/null || echo "audit-data.md with an 'Audit: clean' line is missing"
+}
+
 case $cmd in
 seal)
     [[ $# -ge 1 ]] || usage
+    bad=$(data_problems)
+    [[ -z $bad ]] || { echo "prereg: the shared data is not ready: $bad" >&2; exit 1; }
     for id in "$@"; do
         [[ $id =~ ^[A-Za-z0-9._-]+$ ]] || { echo "prereg: bad id '$id' (letters, digits, . _ -)" >&2; exit 2; }
         f="$dir/prereg-$id.md"
@@ -37,6 +53,11 @@ seal)
 verify)
     problems=0
     say() { echo "✗ $*"; problems=$((problems + 1)); }
+    # runs from before the data step have no data/ folder
+    if [[ -d $dir/data ]]; then
+        bad=$(data_problems)
+        [[ -z $bad ]] || say "shared data: $bad"
+    fi
     if [[ -f $lock ]]; then
         # -F: fixed string, the whole "  prereg-<id>.md  " field, so ids are not regexes;
         # a last line without a trailing newline counts too

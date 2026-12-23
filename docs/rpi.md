@@ -79,7 +79,7 @@ The rest of this page explains how it works inside.
 flowchart TD
     A(["/rpi task"]) --> BL["baseline: size, build + test today, repo map, constraints + compatibility boundaries"]
     BL -->|"size discovery: frame (metric, test protocol, kill criteria)"| DS["discover: dossier, cheap ideas from many lenses, depth round, screen"]
-    DS --> EX{"experiment: locked preregistrations, parallel tests, audit, red team / gate: discovery"}
+    DS --> EX{"experiment: one audited data set, locked preregistrations, parallel tests, audit, red team / gate: discovery"}
     EX -->|"no-go, rounds left: graveyard"| DS
     EX -->|"no-go"| P(done)
     EX -->|"go: build the chosen idea"| B
@@ -156,11 +156,11 @@ steps first and then builds the winner:
 |---|---|---|
 | baseline | `discovery/frame.md`: metric and baseline, test protocol (holdout, costs, sample size, variant budget), kill criteria, rubric, lenses | strategist |
 | discover | dossier (sourced facts, data, prior art) → idea cards from 3-5 lenses → depth round → two screeners → shortlist | gatherers, ideators, strategist, screeners |
-| experiment | preregistrations locked (`rpi_config preregister`) → experiments in parallel → audits of every pass → red team of ≤ 3 finalists → `discovery/decision.md` → gate `discovery` | screeners, experimenters, experiment auditor, red team, strategist |
+| experiment | one shared data set, audited once and locked (`discovery/data/`) → preregistrations locked (`rpi_config preregister`) → experiments in parallel → audits of every pass → red team of ≤ 3 finalists → `discovery/decision.md` → gate `discovery` | worker, screeners, experimenters, experiment auditor, red team, strategist |
 | then | **go** → research / plan / implement build the chosen idea; **no-go** with budget → another round from `discovery/graveyard.md`; **no-go** → done | |
 
-A result counts only if its test was locked before the experiment ran, and every pass is audited. The tools check
-both. "No-go" is a useful result too.
+A result counts only if its test was locked before the experiment ran, the data did not change in between, and every
+pass is audited. The tools check all three. "No-go" is a useful result too.
 
 ## Files of a run
 
@@ -170,7 +170,7 @@ Everything is in `thoughts/rpi/<run-id>/`:
 |---|---|
 | `task.md` | the task |
 | `research/01-baseline.md` | code map, build/test commands and durations, current test result |
-| `discovery/` | discovery runs: `frame.md`, `dossier-<n>-<topic>.md` → `dossier.md`, `ideas/<role>-<lens>.md` → `ideas.md`, `screen-a.md` / `screen-b.md` → `shortlist.md`, `prereg-<id>.md` + `prereg.lock`, `experiments/<id>/`, `results-`, `audit-`, `redteam-<id>.md`, `graveyard.md`, and `discovery/decision.md` (go / no-go) |
+| `discovery/` | discovery runs: `frame.md`, `dossier-<n>-<topic>.md` → `dossier.md`, `ideas/<role>-<lens>.md` → `ideas.md`, `screen-a.md` / `screen-b.md` → `shortlist.md`, `data/` (`CARD.md`, loader, files, `SHA256SUMS`) + `audit-data.md`, `prereg-<id>.md` + `prereg.lock`, `experiments/<id>/`, `results-`, `audit-`, `redteam-<id>.md`, `graveyard.md`, and `discovery/decision.md` (go / no-go) |
 | `research/repo-map.md` | ranked definitions of a large repository (scouts start from it) |
 | `research/02-impact.md` | every reference of the touched symbols, public API, dependency depth |
 | `research/03-probe-<idea>.md` | Mikado probe: prerequisite graph, leaves to start with, surprises |

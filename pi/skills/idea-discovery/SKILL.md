@@ -16,11 +16,12 @@ Inside `/rpi`, follow the stage cards `discover` and `experiment` and lock with 
 3. **Breadth:** in one call, 2-3 `ideator-deepseek` and 1-2 `ideator-gemini`, each with a different lens from the frame, each owning `ideas/<role>-<lens>.md` (5-10 cards).
 4. **Depth:** one `strategist` reads frame, dossier and all cards and writes `ideas.md`: deduplicated, numbered `I-01`.., sharpened, recombined, plus its own ideas.
 5. **Screen:** two `screener`s in one call score `ideas.md` on the frame's rubric (`screen-a.md`, `screen-b.md`). Merge into `shortlist.md`: as many ideas as the frame's experiment budget (usually 4-8), with disagreements and a one-line reason per rejected idea.
-6. **Preregister:** `screener`s write `prereg-<id>.md` per shortlisted idea. Lock them before any experiment runs: `scripts/prereg.sh seal <dir> <id>...`. A wrong test is replaced by a new version (`<id>v2`) or the idea is dropped; a locked file is not edited.
-7. **Experiment:** one `experimenter` per idea in one call, `owns: ["<dir>/experiments/<id>/**", "<dir>/results-<id>.md"]`.
-8. **Audit:** one `experiment-auditor` per `Verdict: pass` (owns `audit-<id>.md`). After `Audit: flawed` the experimenter fixes and re-runs; the holdout result of the flawed run does not count, and the results say so.
-9. **Red team:** one `red-team` for each of the best three clean results at most (owns `redteam-<id>.md`).
-10. **Decide:** one `strategist` with frame, shortlist, results, audits and red-team reports writes `decision.md`. Run `scripts/prereg.sh verify <dir>` before presenting it.
+6. **Data:** one `worker` (owns `<dir>/data/**`) builds the one data set all experiments use: raw files, one loader, `CARD.md`, `SHA256SUMS`. One `experiment-auditor` audits it (owns `audit-data.md`). Without common data, `CARD.md` says `Data: none` and why.
+7. **Preregister:** `screener`s write `prereg-<id>.md` per shortlisted idea, naming files and columns from the data card. Lock them before any experiment runs (refused until the data is audited): `scripts/prereg.sh seal <dir> <id>...`. A wrong test is replaced by a new version (`<id>v2`) or the idea is dropped; a locked file is not edited.
+8. **Experiment:** one `experimenter` per idea in one call, `owns: ["<dir>/experiments/<id>/**", "<dir>/results-<id>.md"]`.
+9. **Audit:** one `experiment-auditor` per `Verdict: pass` (owns `audit-<id>.md`). After `Audit: flawed` the experimenter fixes and re-runs; the holdout result of the flawed run does not count, and the results say so.
+10. **Red team:** one `red-team` for each of the best three clean results at most (owns `redteam-<id>.md`).
+11. **Decide:** one `strategist` with frame, shortlist, results, audits and red-team reports writes `decision.md`. Run `scripts/prereg.sh verify <dir>` before presenting it.
 
 No survivor and rounds left: append the killed ideas and the reasons to `graveyard.md`, then repeat from step 3 with unused lenses and the graveyard. Gather again only if the graveyard shows missing facts.
 

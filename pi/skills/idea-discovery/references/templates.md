@@ -80,12 +80,39 @@ Ideas to test: I-03, I-07, ...
 Rejected: one line each.
 ```
 
+## data/CARD.md (worker) - the shared data set
+
+`data/` holds the raw files as downloaded, cleaned files if needed, one loader and this card. When it is complete, run
+`sha256sum <loader> <every data file> > SHA256SUMS` inside `data/`; paths there are relative to `data/`.
+
+```markdown
+# Data card
+Data: shared             <- required line: "Data: shared", or "Data: none" and why no common data is needed
+Loader: loader.py        <- required line when shared: the only way experiments read the data
+## Files                 (file, source URL, retrieved when, period, rows, exact download command)
+## Columns               (name, meaning, unit, type, **when it is known** relative to the decision)
+## Cleaning              (each step, and how many rows it changed or dropped)
+## Splits                (the frame's train / validation / holdout ranges, rows in each; the loader
+                          returns one split at a time, and the holdout only when asked for by name)
+## Known gaps            (missing periods, revised values, survivorship)
+```
+
+## audit-data.md (experiment auditor)
+
+```markdown
+# Audit: data
+Audit: clean             <- required line: "Audit: clean" or "Audit: flawed"
+## Re-run                (checksums, sample of raw rows against the source, loader output)
+## Checks                (each: ok / problem + file:line)
+## Must fix              (if flawed)
+```
+
 ## prereg-<id>.md (screener) - locked before any result
 
 ```markdown
 # Preregistration: <id> <title>
 ## Hypothesis
-## Data and split          (exact files / ranges; holdout range)
+## Data and split          (files and columns from data/CARD.md, ranges; holdout range)
 ## Features / inputs available at decision time
 ## Procedure               (step by step, deterministic seed)
 ## Variants allowed        (list, ≤ the frame's variant budget)

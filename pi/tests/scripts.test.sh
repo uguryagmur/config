@@ -97,5 +97,16 @@ ok "shards: --exact lists the files, not the directory" $([[ $out == *'"src/a.c"
 out=$(printf 'src/a.c\nsrc/b.c\n' | node "$sh_mjs" --json)
 ok "shards: without --exact an exclusive directory is granted whole" $([[ $out == *'"src/"'* ]] && echo 0 || echo 1) "$out"
 
+# ---- prereg.sh: the shared data must be complete, unchanged and audited ----------------------------------
+pr=$skills/idea-discovery/scripts/prereg.sh d=$tmp/disc
+mkdir -p "$d/data"; echo "# prereg" >"$d/prereg-A.md"
+out=$("$pr" seal "$d" A 2>&1); ok "prereg: no lock without the data card" $(($? == 1 ? 0 : 1)) "$out"
+printf 'Data: shared\nLoader: l.py\n' >"$d/data/CARD.md"; echo 1 >"$d/data/l.py"; (cd "$d/data" && sha256sum l.py >SHA256SUMS)
+out=$("$pr" seal "$d" A 2>&1); ok "prereg: no lock without a data audit" $([[ $out == *audit-data.md* ]] && echo 0 || echo 1) "$out"
+echo "Audit: clean" >"$d/audit-data.md"
+"$pr" seal "$d" A >/dev/null 2>&1; ok "prereg: locks with audited data" $?
+echo 2 >"$d/data/l.py"
+out=$("$pr" verify "$d" 2>&1); ok "prereg: verify notices changed data" $([[ $? -ne 0 && $out == *l.py* ]] && echo 0 || echo 1) "$out"
+
 if ((fail)); then echo; echo "$fail FAILED"; exit 1; fi
 echo; echo "all passed"

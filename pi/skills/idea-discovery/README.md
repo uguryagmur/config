@@ -15,6 +15,9 @@ plausible guess, and letting it research in long tool loops is expensive. Ideas 
 - **Experiments, not opinions.** Whether an idea works is decided by a test whose pass/kill
   criteria are written down - and locked - *before* any result exists. This stops the most
   common failure in strategy search: tuning until a backtest looks good.
+- **One data set for all.** One worker downloads and cleans the data and writes one loader, the auditor checks it once, and
+  its files are locked with checksums. Otherwise every experimenter cleans on its own: paid several times, not
+  comparable, and perhaps only one of them peeks into the future.
 - **Different families check each other.** Gemini audits the experiment code (leakage,
   look-ahead, bugs that fake a result); Opus attacks the survivors (why would this edge
   exist, why is nobody else taking it, how much can it make).
@@ -28,12 +31,13 @@ flowchart TD
     D --> B["3. breadth - ideators (DeepSeek, Gemini), one lens each -> idea cards"]
     B --> X["4. depth - strategist sees all cards: extend, recombine, add the non-obvious"]
     X --> S["5. screen - 2 screeners score on the frame's rubric -> shortlist"]
-    S --> P["6. preregister + lock: exact test and kill criteria per idea, before any result"]
-    P --> E["7. experiment - experimenters, one folder each, in parallel"]
-    E --> A{"8. audit what passed - experiment auditor: leakage, look-ahead, bugs"}
+    S --> DA["6. data - one worker builds one data set and loader, the auditor checks it once"]
+    DA --> P["7. preregister + lock: exact test and kill criteria per idea, before any result"]
+    P --> E["8. experiment - experimenters, one folder each, in parallel"]
+    E --> A{"9. audit what passed - experiment auditor: leakage, look-ahead, bugs"}
     A -->|flawed| E
-    A --> R["9. red team the finalists (max 3) - red-team role"]
-    R --> J{"10. decide - strategist: go (which idea) or no-go"}
+    A --> R["10. red team the finalists (max 3) - red-team role"]
+    R --> J{"11. decide - strategist: go (which idea) or no-go"}
     J -->|"no-go, rounds left: graveyard"| X2["next round: breadth with lenses not used yet + graveyard, then depth, screen, preregister, experiment"]
     X2 --> B
     X2 -.->|"only if the graveyard shows missing facts"| D
@@ -45,6 +49,7 @@ flowchart TD
 | frame, depth, decide | `strategist` (read + write only) | Fable 5.2 | the three calls where quality decides everything; short inputs, short outputs |
 | gather | `gatherer` | DeepSeek Flash | fetching and summarizing sources |
 | breadth | `ideator-deepseek`, `ideator-gemini` | DeepSeek, Gemini Neon | variety from two families at low cost |
+| data | `worker` | (its normal model) | downloading, cleaning, one loader |
 | screen, preregister | `screener` | DeepSeek | applying a rubric, filling a template |
 | experiment | `experimenter` | DeepSeek | code + execution; results are objective |
 | audit | `experiment-auditor` | Gemini Neon | another family, reads all the code |
