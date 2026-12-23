@@ -1,6 +1,6 @@
 {
   "$comment": "Model + thinking per agent role for the orchestra extension. Change with /orchestra inside pi or edit here. defaults = roles without an entry (e.g. your own .pi/agents roles); a missing model/thinking = inherit from the parent agent. The local qwen model does not reason, so its thinking level is \"off\". Docs: docs/pi-models.md",
-  "orchestrator": {"model": "anthropic-api/claude-sonnet-5-6", "thinking": "medium"},
+  "orchestrator": {"model": "anthropic-api/claude-sonnet-5-6", "thinking": "high"},
   "providerOutsideRpi": {"anthropic-api": "anthropic"},
   "defaults": {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
   "fallbacks": {

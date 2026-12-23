@@ -6,8 +6,8 @@ Which model does what in pi, how to change it, and what it costs. Daily use is i
 
 | Who | Model | Thinking | Paid by |
 |---|---|---|---|
-| your normal chats | Claude Sonnet 5.6 | medium | subscription login (`anthropic`) |
-| the `/rpi` orchestrator | Claude Sonnet 5.6 | medium | API key (`anthropic-api`) |
+| your normal chats | Claude Sonnet 5.6 | high | subscription login (`anthropic`) |
+| the `/rpi` orchestrator | Claude Sonnet 5.6 | high | API key (`anthropic-api`) |
 | `rpi-researcher`, `reviewer` and the three `rpi-*-reviewer`s | Claude Sonnet 5.6 | high | subscription login |
 | every other subagent (scout, planner, implementer, worker, discovery roles) | local Qwen4 35B | off | free, on this PC |
 | Ralph loops | the model selected in the session | same | same |
@@ -40,8 +40,8 @@ in `orchestra.json`, the agent file, `defaults`, the parent's model.
 | Good for | well-scoped coding, reviews, orchestration | long, hard coding and design work |
 | Context / output | 1M / 128k | 1M / 128k |
 
-- **Start at `medium`.** That is Anthropic's advice for both. A level does not mean the same amount of thinking
-  as on 5.5, so do not carry old settings over. Try `low` for routine work and `high` when `medium` is not enough.
+- **`high` is the default here** (your preference) for both models. Anthropic suggests starting at `medium`, which is
+  cheaper and faster: `Shift+Tab` lowers it for routine work.
 - Sonnet 5.6 is more thorough than 5.5. Anthropic measured about 10% more cost per task at the default levels.
 - Thinking cannot be turned off, so `off` is not offered.
 - **Data retention:** 5.6 needs an account with 30-day data retention. If requests fail with a 400 error that
@@ -126,7 +126,7 @@ is whatever `orchestra.json` says.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `orchestrator` | `{model: anthropic-api/claude-sonnet-5-6, thinking: medium}` | model/thinking of the main session during `/rpi` (falls back to the current model if unavailable); the previous model is restored when the run ends |
+| `orchestrator` | `{model: anthropic-api/claude-sonnet-5-6, thinking: high}` | model/thinking of the main session during `/rpi` (falls back to the current model if unavailable); the previous model is restored when the run ends |
 | `providerOutsideRpi` | `{}` (shipped: `{"anthropic-api": "anthropic"}`) | provider swaps for subagents started outside an `/rpi` run |
 | `defaults` | `{}` (shipped: the local Qwen model, thinking off) | fallback for roles without an entry |
 | `roles.<name>` | see `pi/orchestra.json` or `/orchestra show` | `{model: "provider/id", thinking: "off…max"}` per role |

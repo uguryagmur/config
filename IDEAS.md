@@ -14,7 +14,7 @@ own commit, then mark it done here (with the commit) instead of deleting it.
 | 7 | [Prompt templates for daily requests](#7-prompt-templates-for-daily-requests) | open |
 | 8 | [A debugging skill](#8-a-debugging-skill) | open |
 | 9 | [A review-my-diff skill](#9-a-review-my-diff-skill) | open |
-| 10 | [Find the right thinking levels for Claude 5.6](#10-find-the-right-thinking-levels-for-claude-56) | open |
+| 10 | [Find the right thinking levels for Claude 5.6](#10-find-the-right-thinking-levels-for-claude-56) | **decided**: `high` everywhere, not measured |
 | 11 | [Reminder after slow commands](#11-reminder-after-slow-commands) | open |
 | 12 | [Fallback when a model refuses](#12-fallback-when-a-model-refuses) | open |
 
@@ -96,6 +96,8 @@ state the cause with evidence before changing anything, fix, keep the reproducti
 session checks each finding in the code, drops the wrong ones and fixes the rest on request.
 
 ## 10. Find the right thinking levels for Claude 5.6
+
+**Decided** without measuring: the owner prefers `high` for Opus and Sonnet 5.6. The test below stays useful if cost matters.
 
 **Why:** Anthropic says a level means a different amount of thinking on 5.6 than on 5.5 and recommends testing. The
 reviewers run on `high` and the orchestrator on `medium` by judgment, not by measurement.
