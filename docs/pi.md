@@ -246,6 +246,25 @@ Everything works in kitty. The Fedora terminal sends the same code for some diff
 - **`Ctrl+H` = Backspace, `Ctrl+J` = new line:** the `terminal-keys` extension fixes both. The price: `Ctrl+Backspace`
   moves left instead of deleting a word; use `Ctrl+W`. `PI_LEGACY_CTRL_KEYS=0` turns the fix off.
 
+## Keeping pi fast
+
+Measured on this machine: pi starts in 0.5 s (the extensions are 0.14 s of it) and a key press takes 2 ms, also in a
+130 MB session. What makes it slow is a **long conversation**, because the model reads all of it again at every step
+(about 640 short steps from the sessions on this machine, all models mixed):
+
+| Conversation | Average cost per step | Slowest 10% of steps |
+|---|---|---|
+| 100k-300k tokens | $0.04-0.06 | over 4 s |
+| 400k-600k | $0.18 | over 5-11 s |
+| 600k-900k | $0.18-0.27 | over 7-9 s |
+
+- **Automatic limit:** Claude 5.6 conversations are compacted at 400k tokens (pi's default is nearly 1M). The model
+  then works from a summary and rereads files when it needs them. To change it: `reserveTokens` under `compaction` in
+  `pi/settings.json` = 1,000,000 minus the limit.
+- **You:** `/new` for a new topic, `/compact` after a big step, subagents for broad searches.
+- **Images** the model reads stay in the conversation and make it slow to open and send. Let a subagent look at them.
+- `Shift+Tab` to `medium` or `low` thinking gives the quickest answers.
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -260,6 +279,7 @@ Everything works in kitty. The Fedora terminal sends the same code for some diff
 | A provider's monthly budget is used up | move its roles with `/orchestra`, and park the old values under `"$paused"` in `orchestra.json` |
 | An `/rpi` run stopped | `/rpi status`, then `/rpi resume` |
 | Subagents seem stuck | one waits for an answer: tell pi to continue the batch, or to cancel it |
+| pi feels slow | see [Keeping pi fast](#keeping-pi-fast) |
 | The disk fills up | delete `~/.pi/agent/orchestra/sessions/*` and old runs in `thoughts/` |
 | What is loaded? | `pi list`, `/hotkeys`, `pi --verbose` |
 

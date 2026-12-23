@@ -11,6 +11,18 @@
   ],
   "compaction": {
     "modelOverrides": {
+      "anthropic/claude-sonnet-5-6": {
+        "reserveTokens": 600000
+      },
+      "anthropic/claude-opus-5-6": {
+        "reserveTokens": 600000
+      },
+      "anthropic-api/claude-sonnet-5-6": {
+        "reserveTokens": 600000
+      },
+      "anthropic-api/claude-opus-5-6": {
+        "reserveTokens": 600000
+      },
       "qwen-local/qwen4-35b-a3b": {
         "reserveTokens": 14746,
         "keepRecentTokens": 8000
