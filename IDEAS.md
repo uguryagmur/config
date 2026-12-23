@@ -13,7 +13,7 @@ own commit, then mark it done here (with the commit) instead of deleting it.
 | 6 | [Discovery: multiple-testing correction across the run](#6-discovery-multiple-testing-correction-across-the-run) | open |
 | 7 | [Prompt templates for daily requests](#7-prompt-templates-for-daily-requests) | open |
 | 8 | [A debugging skill](#8-a-debugging-skill) | **done** (`debug`) |
-| 9 | [A review-my-diff skill](#9-a-review-my-diff-skill) | open |
+| 9 | [A review-my-diff skill](#9-a-review-my-diff-skill) | **done** (`review-diff`) |
 | 10 | [Find the right thinking levels for Claude 5.6](#10-find-the-right-thinking-levels-for-claude-56) | **decided**: `high` everywhere, not measured |
 | 11 | [Reminder after slow commands](#11-reminder-after-slow-commands) | **done** (`pi/extensions/slow-commands.ts`) |
 | 12 | [Fallback when a model refuses](#12-fallback-when-a-model-refuses) | **done** (Opus → Sonnet for subagents, otherwise the reason and your choice) |

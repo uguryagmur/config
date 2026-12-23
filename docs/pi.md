@@ -220,6 +220,7 @@ What they do in plain words is in the [root README](../README.md#pi-skills-expla
 | `ralph-loop` | a long list of small items | a commit per item |
 | **Check** | | |
 | `debug` | "it fails and I do not know why" | the proven cause, a fix, a regression test |
+| `review-diff` | "review my changes" before a commit or merge | confirmed findings only; you choose what to fix |
 | `characterization-tests` | you change code without tests | tests that record today's behavior |
 | `cpp-verify` | C++ threads, memory or hot paths change | sanitizer and benchmark verdicts against the old version |
 | `harness-eval` | you want to know if a skill or setting pays off | a cost and quality comparison |
