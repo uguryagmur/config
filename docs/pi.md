@@ -36,6 +36,7 @@ Once per machine: `/login` → Anthropic.
 | `/compact` | shorten a long conversation (pi also does it by itself) |
 | `/skill:<name> <request>` | use a skill |
 | `/rpi`, `/orchestra`, `/agents`, `/tps` | the flow, models per role, subagent reports, speed |
+| `/commit [hint]` | commit the current changes, split by topic, brief messages, no push (`pi/prompts/commit.md`) |
 | `/cost` | what this session cost, per role and model |
 | `/reload` | load changed skills, keys and extensions |
 | `/hotkeys`, `/session` | all active keys / tokens and cost of this session |

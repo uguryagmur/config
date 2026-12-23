@@ -186,6 +186,7 @@ slow commands took. → [all bash details](docs/bash.md)
 | `/new`, `/resume`, `/tree` | New session, open an old one, go back to an earlier message |
 | `/skill:<name> <request>` | Use a skill (table below) |
 | `/rpi <task>`, `/rpi auto <task>`, `/rpi status`, `/rpi cost` | Research → plan → implement: with your review, overnight, where it is, what it cost |
+| `/commit [hint]` | Commit the current changes with clean, brief messages (no push) |
 | `/cost` | What this session cost, per role and model (every request also ends with a report) |
 | `/orchestra`, `/tps` | Model per subagent role; generation speed |
 
