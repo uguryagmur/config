@@ -12,6 +12,25 @@ Config: [`nvim/`](../nvim) → `~/.config/nvim` (Neovim **0.12+**, uses the buil
 
 `Space f k` searches all key mappings by description.
 
+## Everyday tasks
+
+| I want to | Keys |
+|---|---|
+| open a file | `Space f f`, type part of the name, `Enter` |
+| find a text in the project | `Space f g` |
+| go back to a file I had open | `Space Space` |
+| see the folder tree | `Space e` |
+| jump to where something is defined, and back | `gd`, then `Ctrl+O` |
+| see who uses it / read its documentation | `grr` / `K` |
+| rename it everywhere | `Space c r` |
+| see and fix errors | `]d` next error, `Space c d` full message, `Space c a` fixes |
+| comment lines out | `gcc`, or select and `gc` |
+| replace a text in the project | `Space f g`, `Ctrl+Q`, then `:cdo s/old/new/g \| update` |
+| see what pi changed | `Space g v` all files, `]h` next change, `Space g k` keep, `Space g x` undo |
+| save / close / undo | `Space w` / `Space q` / `u` |
+
+New to vim? `i` starts typing, `Esc` goes back to commands. `:Tutor` teaches the basics in half an hour.
+
 ## Start screen
 
 Opening `nvim` without a file shows a start screen. Type the **first letter** of an
@@ -268,91 +287,42 @@ Changed lines are marked in the sign column.
 | `<leader>gt` | Git status (changed files) |
 | `ih` (with `d`, `y`, `v`...) | The hunk as a text object |
 
-Commands for reviewing pi's work (details in the next section):
-
-| Command | Action |
-|---|---|
-| `:RpiReview` / `:RpiReview phase` | Last commit only (`HEAD~1..HEAD`) |
-| `:RpiReview run` | Current branch against the default branch (`<default>...HEAD`) |
-| `:RpiReview <run-id>` | Default branch against `rpi/<run-id>` (`<default>...rpi/<run-id>`); completion lists `rpi/*` branches |
-| `:RpiRun` / `:RpiRun <run-id>` | Open the newest (or given) run directory in `thoughts/rpi/` in nvim-tree |
-
 ### Reviewing what pi wrote
 
-`/rpi` commits each implementation phase on a branch `rpi/<run-id>` and writes
-its documents (`plan.md`, `decision.md`, `research/*.md`, `reviews/*.md`,
-`summary.md`) to `thoughts/rpi/<run-id>/`. Three tools cover the review:
+For a normal request the changes are uncommitted: `Space g v` shows them file by file, and in a normal buffer
+`]h` / `Space g k` / `Space g x` go through them one by one. *Keep* stages the change for the next commit, *reject*
+puts the old text back (save the file to apply it).
 
-- **nvim-tree + render-markdown** - read the run's documents. `:RpiRun` opens the
-  newest run directory; open `decision.md` and `plan.md` and they render with
-  headings, tables and checkboxes.
-- **diffview.nvim** - read the code changes file by file. A full diff view for one
-  phase or for the whole branch, with a file list and line-level changes.
-- **gitsigns.nvim** - accept or reject single hunks inside normal buffers. In
-  this review context, **stage a hunk = keep it** (it goes into the git index, the
-  set of changes the next commit contains) and **reset a hunk = undo it** (the
-  hunk is reverted to the base in the buffer; save the file to apply). This is
-  the terminal version of Zed's keep/reject.
+An [`/rpi` run](rpi.md) commits each phase on the branch `rpi/<run-id>` and writes its documents to
+`thoughts/rpi/<run-id>/`:
 
-#### Recipe
+1. **Read the documents:** `:RpiRun` opens the newest run in the file tree (`:RpiRun <run-id>` an older one). Open
+   `decision.md` and `plan.md`; they are rendered. `-` in the tree goes one folder up, back to the project.
+2. **Review a phase:** `Space g l` shows the last commit.
+3. **Review the whole run:** `Space g m` compares the branch with the default branch.
+4. **Change something:** easiest is to tell pi what to redo. To undo single changes of the last phase yourself, press
+   `Space g D` (compare with `HEAD~1`), go to the change, `Space g x`, save, commit the fix, and press `Space g D`
+   again. To sort the last phase change by change, run `git reset HEAD~1` first; then keep and reject work as above.
 
-1. In the project (on branch `rpi/<run-id>`), run `:RpiRun`. nvim-tree opens the
-   newest run directory under `thoughts/rpi/`; `:RpiRun <run-id>` opens an older
-   one. Open `decision.md` and `plan.md` to read them rendered. To go back to the
-   full project tree, press `-` in the tree to go up a directory (repeat until
-   the repo root).
-2. Review one phase: `<leader>gl` (or `:RpiReview phase`). This shows the last
-   commit only (`HEAD~1..HEAD`). To also see uncommitted work, run
-   `:DiffviewOpen HEAD~1` - that compares `HEAD~1` with the working tree.
-3. Move through the diffview tab:
-
-   | Keys | Action |
-   |---|---|
-   | `Tab` / `S-Tab` | Next / previous file's diff |
-   | `]c` / `[c` | Next / previous changed block inside a file (built-in diff mode) |
-   | `-` (or `s`) | In the file panel: stage / unstage the selected file |
-   | `X` | In the file panel: restore the file to the left side (discard the change) |
-   | `<leader>e` / `<leader>b` | Focus the file panel / toggle the file panel |
-   | `g?` | Show all diffview keys |
-   | `q` | Close the Diffview |
-
-4. Keep or reject single hunks in normal buffers: with the changes as working-tree
-   changes (for example `git reset HEAD~1` on the run branch to put the last phase
-   back in the working tree), `<leader>gk` keeps (stages) the hunk under the cursor
-   and moves to the next hunk; `<leader>gx` rejects (resets) it and moves on. To see
-   the last commit's hunks without resetting it, `<leader>gD` toggles gitsigns'
-   comparison base to `HEAD~1` for all buffers (press it again to restore the
-   index base). Both keys also work on a visual selection. With the base at
-   `HEAD~1`, `<leader>gx` reverts a hunk of the committed phase in your buffer (save,
-   then commit the fix, or tell pi to redo that part); `<leader>gk` is for
-   uncommitted changes only, because staging needs the index as the base.
-5. Review the whole run: `<leader>gm` or `:RpiReview run`. This compares the
-   current branch against the default branch (`<default>...HEAD`, merge-base
-   diff). To review a specific `rpi/<run-id>` branch: `:RpiReview <run-id>`
-   (`<default>...rpi/<run-id>`). The default branch is detected from
-   `origin/HEAD`, falling back to `main`, then `master`.
-
-#### Keys at a glance
-
-| Keys / command | Action |
+| Command | Shows |
 |---|---|
-| `:RpiReview phase` / `<leader>gl` | Review the last commit (one phase) |
-| `:RpiReview run` / `<leader>gm` | Review the whole branch vs the default branch |
-| `:RpiReview <run-id>` | Review branch `rpi/<run-id>` vs the default branch |
-| `:RpiRun [run-id]` | Open a run directory in nvim-tree |
-| `<leader>gv` / `<leader>gV` | Open Diffview on the working tree / close it |
-| `<leader>gh` / `<leader>gH` | File history of this file / of the repo |
-| `<leader>gk` / `<leader>gx` | Keep (stage) / reject (reset) hunk, then next hunk |
-| `<leader>gD` | Toggle gitsigns base `HEAD~1` vs index |
+| `:RpiReview` or `Space g l` | the last commit (`HEAD~1..HEAD`) |
+| `:RpiReview run` or `Space g m` | this branch against the default branch |
+| `:RpiReview <run-id>` | the branch `rpi/<run-id>` against the default branch (`Tab` completes) |
+| `:RpiRun [run-id]` | the documents of a run |
 
-**Layout:** `dev` already gives nvim on the left and pi on the right in a tmux
-session; use `Ctrl+/` then `|` to split a pane for a second file or a diff when
-needed. Kitty's split alternative, `kitty @ launch --location=vsplit`, is not
-available here because remote control is not enabled in `kitty/kitty.conf`
-(add `allow_remote_control yes` there if you want it).
+Keys inside the diff view:
 
-**Big Mermaid diagrams:** Mermaid in the run documents renders inline in kitty.
-For a large diagram, turn the report into a standalone zoomable HTML page:
+| Keys | Action |
+|---|---|
+| `Tab` / `S-Tab` | next / previous file |
+| `]c` / `[c` | next / previous change in the file |
+| `-` or `s` (file panel) | stage / unstage the file |
+| `X` (file panel) | throw the file's changes away |
+| `Space e` / `Space b` | go to the file panel / hide it |
+| `g?` / `q` | all keys / close |
+
+A Mermaid diagram that is too big for the buffer opens in the browser with
 `node ~/Shop/config/pi/skills/data-flow-analysis/scripts/mermaid-html.mjs <file.md> --open`.
 
 ### Markdown

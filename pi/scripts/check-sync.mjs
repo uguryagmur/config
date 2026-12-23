@@ -5,7 +5,8 @@
 //   extensions/orchestra/config.ts     GATES (the order of the budget columns)
 //   skills/rpi-flow/references/stages.md   one "## <stage>" card per stage
 //   skills/rpi-flow/SKILL.md           the flow diagram, the size/budget table, the tools
-//   docs/pi.md                         a verbatim copy of the diagram, the size/budget table
+//   docs/rpi.md                        a verbatim copy of the diagram, the size/budget table
+//   docs/pi.md                         the skills table and the roles table
 //   all skills + docs                  every mermaid diagram renders (check-mermaid.mjs)
 //
 //   skills/*/SKILL.md                  what the agent reads: short (size limit), a description that
@@ -17,7 +18,7 @@
 //
 // Run from anywhere: node pi/scripts/check-sync.mjs   (exit 1 on any mismatch)
 //                    node pi/scripts/check-sync.mjs --fix   (first copies the skill's flow
-//                    diagram into docs/pi.md, the one thing that is a verbatim copy)
+//                    diagram into docs/rpi.md, the one thing that is a verbatim copy)
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,18 +30,19 @@ const read = (p) => fs.readFileSync(path.join(pkg, p), "utf8");
 const rpiTs = read("extensions/orchestra/rpi.ts");
 const stagesMd = read("skills/rpi-flow/references/stages.md");
 const skill = read("skills/rpi-flow/SKILL.md");
-const docsPath = path.join(repo, "docs/pi.md");
-let docs = fs.readFileSync(docsPath, "utf8");
+const flowDocPath = path.join(repo, "docs/rpi.md");
+let flowDoc = fs.readFileSync(flowDocPath, "utf8");
+const docs = fs.readFileSync(path.join(repo, "docs/pi.md"), "utf8");
 const readme = fs.readFileSync(path.join(repo, "README.md"), "utf8");
 
 if (process.argv.includes("--fix")) {
 	const skillDiagram = skill.match(/```mermaid\n[\s\S]*?```/)[0];
-	const at = docs.indexOf("### The flow");
-	const old = docs.slice(at).match(/```mermaid\n[\s\S]*?```/)[0];
+	const at = flowDoc.indexOf("## The flow");
+	const old = flowDoc.slice(at).match(/```mermaid\n[\s\S]*?```/)[0];
 	if (old !== skillDiagram) {
-		docs = docs.slice(0, at) + docs.slice(at).replace(old, () => skillDiagram);
-		fs.writeFileSync(docsPath, docs);
-		console.log("fixed: copied the rpi-flow diagram into docs/pi.md");
+		flowDoc = flowDoc.slice(0, at) + flowDoc.slice(at).replace(old, () => skillDiagram);
+		fs.writeFileSync(flowDocPath, flowDoc);
+		console.log("fixed: copied the rpi-flow diagram into docs/rpi.md");
 	}
 }
 
@@ -68,8 +70,8 @@ check("stage cards = STAGES (same names, same order)", JSON.stringify(cards) ===
 // --- diagrams -----------------------------------------------------------------------
 const diagramOf = (text) => text.match(/```mermaid\n[\s\S]*?```/)?.[0] ?? "";
 const skillDiagram = diagramOf(skill);
-const docsFlow = docs.slice(docs.indexOf("### The flow"));
-check("docs/pi.md flow diagram is a verbatim copy of the skill's", diagramOf(docsFlow) === skillDiagram);
+const docsFlow = flowDoc.slice(flowDoc.indexOf("## The flow"));
+check("docs/rpi.md flow diagram is a verbatim copy of the skill's", diagramOf(docsFlow) === skillDiagram);
 const lower = skillDiagram.toLowerCase();
 const missing = stages.filter((s) => !lower.includes(labels[s].toLowerCase()));
 check("every stage appears in the skill diagram", !missing.length, `missing: ${missing.map((s) => labels[s]).join(", ")}`);
@@ -80,9 +82,9 @@ for (const [size, want] of Object.entries(sizes)) {
 	const skillRow = skill.split("\n").find((l) => new RegExp(`^\\| ${size}\\b`).test(l));
 	const skillNums = skillRow ? rowNums(skillRow.split("|").slice(2).join("|")) : [];
 	check(`rpi-flow SKILL budget row "${size}" = SIZE_BUDGETS`, JSON.stringify(skillNums.slice(-gates.length)) === JSON.stringify(want), `table: ${skillRow ?? "(missing)"}\n    code: ${want.join(" / ")}`);
-	const docsRow = docs.split("\n").find((l) => new RegExp(`^\\| ${size} \\|`).test(l));
+	const docsRow = flowDoc.split("\n").find((l) => new RegExp(`^\\| ${size} \\|`).test(l));
 	const docsNums = docsRow ? rowNums(docsRow.split("|").at(-2)) : [];
-	check(`docs/pi.md budget row "${size}" = SIZE_BUDGETS`, JSON.stringify(docsNums) === JSON.stringify(want), `table: ${docsRow ?? "(missing)"}\n    code: ${want.join(" / ")}`);
+	check(`docs/rpi.md budget row "${size}" = SIZE_BUDGETS`, JSON.stringify(docsNums) === JSON.stringify(want), `table: ${docsRow ?? "(missing)"}\n    code: ${want.join(" / ")}`);
 }
 
 // --- tools documented ---------------------------------------------------------------------
@@ -93,11 +95,13 @@ check("every rpi_* tool is mentioned in the skill or the stage cards", !undocume
 const skillNames = fs.readdirSync(path.join(pkg, "skills")).filter((d) => fs.existsSync(path.join(pkg, "skills", d, "SKILL.md")));
 // SKILL.md is loaded into the model every time the skill runs: keep it short. The human
 // explanation (what it does, why, a diagram) lives in the skill's README.md, which is not loaded.
-const SKILL_MAX_BYTES = { default: 6144, "rpi-flow": 9216 };
+const SKILL_MAX_BYTES = { default: 4096, "rpi-flow": 9216 };
 for (const name of skillNames) {
 	const body = read(`skills/${name}/SKILL.md`);
 	const front = body.match(/^---\n(?:[\s\S]*?\n)?name: ([\w-]+)/);
-	const description = body.match(/^description: (.*)$/m)?.[1] ?? "";
+	// a description with ": " in it must be quoted to be valid YAML
+	const description = (body.match(/^description: (.*)$/m)?.[1] ?? "").replace(/^"(.*)"$/, "$1");
+	check(`skill ${name}: description is valid YAML (quoted when it contains ": ")`, !/^description: [^"'].*: /m.test(body));
 	const userOnly = /^disable-model-invocation: true$/m.test(body);
 	const limit = SKILL_MAX_BYTES[name] ?? SKILL_MAX_BYTES.default;
 	check(`skill ${name}: SKILL.md is at most ${limit} bytes`, Buffer.byteLength(body) <= limit, `${Buffer.byteLength(body)} bytes: cut what the model already knows, move the rest to references/`);
@@ -110,7 +114,7 @@ for (const name of skillNames) {
 	const refsDir = path.join(pkg, "skills", name, "references");
 	const unlinked = fs.existsSync(refsDir) ? fs.readdirSync(refsDir).filter((f) => f.endsWith(".md") && !body.includes(f)) : [];
 	check(`skill ${name}: every references/*.md is linked from SKILL.md`, !unlinked.length, unlinked.join(", "));
-	const docsSkills = docs.slice(docs.indexOf("## 3. Skills"), docs.indexOf("## 4."));
+	const docsSkills = docs.split(/^## /m).find((s) => s.startsWith("Skills\n")) ?? "";
 	check(`skill ${name}: listed in docs/pi.md "Skills"`, docsSkills.includes(`\`${name}\``));
 	const readmeSkills = readme.slice(readme.indexOf("## pi skills, explained"));
 	check(`skill ${name}: listed in README.md "pi skills, explained"`, readme.includes("## pi skills, explained") && readmeSkills.includes(`\`${name}\``));

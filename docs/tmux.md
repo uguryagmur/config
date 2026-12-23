@@ -2,9 +2,29 @@
 
 Config: [`tmux.conf`](../tmux.conf) → `~/.tmux.conf` (tmux 3.5+, tested on 3.8).
 
-tmux keeps terminals running inside a background **server**. You can close the
-terminal window and come back later with everything still running (nvim, pi,
-builds...).
+tmux keeps your terminals running in the background and splits the window into panes. You can
+close the terminal and come back later with everything still running (nvim, pi, builds...).
+
+## Start here
+
+```bash
+cd ~/Projects/myapp
+dev                      # opens (or comes back to) this project: nvim left, pi right
+```
+
+Every tmux key starts with **`Ctrl+/`**: press it, let go, then press the next key. These are enough
+for the first week:
+
+| Keys | Action |
+|---|---|
+| `Ctrl+/` then `h` / `l` | go to the pane on the left / right (nvim ↔ pi) |
+| `Ctrl+/` then `z` | zoom the pane to the full window, and back |
+| `Ctrl+/` then `-` | open a shell below, e.g. for `git` or a build (`exit` closes it) |
+| `Ctrl+/` then `c`, then `1` `2` ... | new window, go to window 1, 2, ... |
+| `Ctrl+/` then `[` | scroll and copy: move like in vim, `v` select, `y` copy, `q` leave |
+| `Ctrl+/` then `d` | leave; everything keeps running, `dev` or `t` brings it back |
+
+The words: a **session** is one project, a **window** is a tab in it, a **pane** is a split of a window.
 
 ```
 server
@@ -17,8 +37,7 @@ server
 
 ## The prefix: `Ctrl+/`
 
-Almost every tmux key is pressed **after the prefix**: press `Ctrl+/`, let go,
-then press the key. In this document `prefix c` means `Ctrl+/` then `c`.
+tmux calls `Ctrl+/` the *prefix*. Below, `prefix c` means `Ctrl+/`, let go, then `c`.
 
 - The session name (top left) turns **red** and a `PREFIX` badge appears while tmux
   waits for the key.
@@ -143,9 +162,8 @@ terminal's own selection instead of tmux's.
 
 ## Using pi inside tmux
 
-pi needs to tell `Enter`, `Shift+Enter` and `Alt+Enter` apart, which tmux does not
-do by default. This also lets nvim draw images through tmux ([kitty.md](kitty.md#images-and-mermaid-in-nvim)). This config turns on `extended-keys` (CSI-u format), following the
-pi docs. Check that it works:
+pi needs to tell `Enter`, `Shift+Enter` and `Alt+Enter` apart, which tmux does not do by default, so
+this config turns on `extended-keys`. Check that it works:
 
 | In pi | Should |
 |---|---|
@@ -155,8 +173,8 @@ pi docs. Check that it works:
 | `Esc` `Esc` | Stop the current task: the first `Esc` leaves INSERT mode (pi-vim), the second interrupts. It reacts instantly because `escape-time` is 10 ms |
 | `Ctrl+G` | Edit the message in nvim (uses `$VISUAL` from the bashrc) |
 
-`Ctrl+H/J/K/L` move the cursor in pi's editor; tmux does not bind them. All pi keys,
-subagents and the `/rpi` flow: [pi.md](pi.md).
+`Ctrl+H/J/K/L` move the cursor in pi's editor; tmux does not bind them. All pi keys: [pi.md](pi.md).
+pi scrolls its conversation itself (`Alt+U` / `Alt+D`), so tmux copy mode shows only what is on the screen.
 
 If `Shift+Enter` sends the message instead, restart the tmux server
 (`tmux kill-server`, which closes all sessions). Extended-key settings only
@@ -168,18 +186,8 @@ Other things set up for pi and nvim:
 
 - `focus-events on`: when you switch back to an nvim pane, it reloads files pi has changed.
 - True color, curly underlines (nvim diagnostics) and clickable links work through tmux.
-- `history-limit 50000`: long pi or build output stays scrollable in copy mode.
-
-## Typical workflow
-
-```bash
-cd ~/Projects/myapp
-dev                 # nvim left, pi right
-# prefix l / prefix h     jump between nvim and pi
-# prefix z                zoom the pane you are reading
-# prefix c                new window for builds/tests, prefix 1 to go back
-# prefix d                detach and go home; tomorrow: `dev` in the same folder
-```
+- `allow-passthrough on`: nvim can draw images through tmux ([kitty.md](kitty.md#images-and-mermaid-in-nvim)).
+- `history-limit 50000`: long build output stays scrollable in copy mode.
 
 ## Changing things
 

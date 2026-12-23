@@ -3,6 +3,11 @@
 Config: [`kitty/`](../kitty), installed as `~/.config/kitty`. Reload after editing:
 `Ctrl+Shift+F5`.
 
+kitty is the recommended terminal for this setup. It looks like the Fedora terminal (Ptyxis), and in addition
+shows images and Mermaid diagrams in nvim and sends every key correctly to pi. Open it, run `dev` in a project, and
+use tmux for splits and tabs ([tmux.md](tmux.md)). From kitty itself you need little more than `Ctrl+=` / `Ctrl+-`
+(font size), `Ctrl+Shift+C` / `Ctrl+Shift+V` (copy, paste) and `Ctrl+click` (open a link).
+
 ```bash
 sudo dnf install kitty
 ./install.sh --links   # links kitty/ (or ./install.sh: everything, incl. the Nerd Font)
@@ -63,7 +68,7 @@ Tweaks:
 | Ctrl+H / Ctrl+J in pi (INSERT mode) | native | through `terminal-keys` (pi extension) |
 | Shift+Enter in pi | native, also in tmux | impossible (same byte as Enter) |
 | Images: nvim (snacks.nvim), pi | yes | no (Ptyxis has no graphics protocol) |
-| Mermaid in nvim | drawn as a picture | rendered text only ([pi.md](pi.md#6-data-flow-analysis)) |
+| Mermaid in nvim | drawn as a picture | rendered text only ([browser view](pi.md#data-flow-reports)) |
 | LaTeX formulas in markdown ($x^2$, $$...$$, ```math) | rendered as Unicode maths under the source | same |
 | LaTeX formulas in pi messages | Unicode maths (pi renders them itself) | same |
 | Mermaid in pi | text art | text art |
@@ -134,14 +139,10 @@ image module (only that one; the picker, explorer etc. stay off).
   `extended-keys on`.
 - `:checkhealth snacks` reports what is missing.
 
-## Is it safe to make kitty the default terminal?
+## Make kitty the default terminal
 
-Yes - bash, tmux, nvim and pi were all tested in it, including inside tmux. The
-one difference to remember is that Ptyxis cannot show images while kitty can, so
-in Ptyxis nvim simply shows the markdown source and pi's mermaid text.
-
-Set it as the default for `Ctrl+Alt+T` in GNOME Settings → Keyboard → Custom
-Shortcuts:
+bash, tmux, nvim and pi were all tested in it, also inside tmux. Bind it to `Ctrl+Alt+T` in GNOME
+Settings → Keyboard → Custom Shortcuts:
 
 ```bash
 kitty --single-instance        # new window; kitty starts fast either way

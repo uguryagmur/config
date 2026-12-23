@@ -1,37 +1,47 @@
 # Zed
 
-[Zed](https://zed.dev) is set up next to pi, so you can use both for a while and decide later. Everything
-that pi has (skills, instructions, roles, models, permissions) has a counterpart in Zed, and **the skills
-are the same files**. Config: [`zed/`](../zed), links into `~/.config/zed/` and `~/.agents/skills/`.
+[Zed](https://zed.dev) is a graphical editor with a built-in AI agent. It is set up next to nvim and pi, with the same
+colors, the same Space keys and **the same skills**, so you can use whichever you like.
+Config: [`zed/`](../zed), links into `~/.config/zed/` and `~/.agents/skills/`.
 
-## Install
+## Start here
 
 ```bash
-./install.sh            # whole machine, includes Zed (asks first)
-install-zed             # only Zed (after ./install.sh --links); --update = latest release
+qwen4-serve            # in another terminal: the local model for the agent
+zed ~/Projects/myapp   # or `zed .`
 ```
 
-`install-zed` runs Zed's own installer, `curl -f https://zed.dev/install.sh | sh` (release tarball into
-`~/.local/zed.app`, command `~/.local/bin/zed`, a desktop entry; no root, no change to your shell files).
-`ZED_CHANNEL=preview` or `ZED_VERSION=...` are passed through. `./install.sh --links` then links the config.
+1. **Find your way:** `Space f f` opens a file, `Space e` shows the folders, `Space t` a terminal. Press `Space` and
+   wait to see the other keys. Editing works like vim: `i` types, `Esc` goes back.
+2. **Open the agent:** `Space a a`, and pick the llama.cpp model once (Zed remembers it). For Claude, add an API key
+   in the agent settings ([Models](#models)).
+3. **Choose a profile** with `Space a p`: `scout` only looks, `implementer` may edit.
+4. **Ask**, for example *"Explain how the config is loaded"* or *"Rename this option and update its callers"*.
+   Type `/` to use a skill. Zed asks before it runs commands that change something.
+5. **Review:** the changes appear in the editor. `] h` jumps between them, `Space a k` keeps all, `Space a x`
+   rejects all, `Space a r` reviews the whole branch.
+6. **For long work** (`/rpi`, Ralph) use pi: open a new thread with **pi-acp**, or run `pi` in Zed's terminal.
 
-## What is configured
+## Keys (Vim mode, leader = Space)
 
-| Repo file | Installed as | What |
-|---|---|---|
-| [`zed/settings.json`](../zed/settings.json) | `~/.config/zed/settings.json` | theme **Kanagawa Dragon** (extension auto-installed), the kitty Nerd Font, Vim mode with which-key hints, relative line numbers, language servers (clangd with the nvim flags; Python: basedpyright + ruff; Rust; Lua), format on save for Python (ruff) and Rust but not C/C++, telemetry off, the local Qwen model for threads, profiles and subagents, agent profiles, tool permissions, sandbox hosts, the pi agent |
-| [`zed/keymap.json`](../zed/keymap.json) | `~/.config/zed/keymap.json` | Space-leader keys like nvim, `Ctrl+h/j/k/l` between panes |
-| [`zed/AGENTS.md`](../zed/AGENTS.md) | `~/.config/zed/AGENTS.md` | personal instructions for the Zed Agent (always on): how pi concepts map to Zed, working rules |
-| [`pi/skills/<name>/`](../pi/skills) | `~/.agents/skills/<name>` | the **same skills as pi**, one link per skill (Zed's skills folder is flat) |
-| [`zed/pi-only-skills`](../zed/pi-only-skills) | (read by `install.sh`) | skills that need pi's own tools and are therefore not linked |
-| [`zed/install-zed.sh`](../zed/install-zed.sh) | `~/.local/bin/install-zed` | the installer wrapper |
+| Keys | Action |
+|---|---|
+| `Space f f` / `Space f s` | find file / project symbols |
+| `Space e` / `Space t` / `Space g t` | project panel / terminal panel / git panel |
+| `Space g d` | git diff |
+| `Space w` | save |
+| `Space m p` | markdown preview to the side |
+| `Space r r` / `Space r l` | run a task / run the last task again |
+| `Space c a` / `Space c r` / `Space c f` | code action / rename / format |
+| `] h` / `[ h` | next / previous changed hunk |
+| `Space a a` / `Space a n` | focus the Agent Panel / new thread |
+| `Space a s` / `Space a p` | manage skills / manage profiles |
+| `Space a r` | review the branch diff (a whole `/rpi` run) |
+| `Space a k` / `Space a x` | keep all / reject all agent edits |
+| `Ctrl+h/j/k/l` | move between panes |
+| `Ctrl+,` | settings UI; `zed: open settings file` for the JSON |
 
-On the very first start Zed installs the theme extension while it already loads the settings, so the log shows
-`theme not found: Kanagawa Dragon` once; the theme applies when the extension is in (restart Zed if it stays default).
-
-Zed rewrites `settings.json` when you change something in its settings UI. Because the file is a link,
-the change lands in the repo: `git diff` shows it, commit it or `git checkout` it (same as pi's settings).
-The files are JSON **with comments**, which Zed accepts.
+All Zed keys: command palette (`Ctrl+Shift+P`), `zed: open default keymap`.
 
 ## Two ways to use an agent in Zed
 
@@ -46,8 +56,8 @@ The files are JSON **with comments**, which Zed accepts.
 | Instructions | `~/.config/zed/AGENTS.md` + the project's `AGENTS.md` / `.rules` | pi reads the project's `AGENTS.md` itself |
 | Permissions | Tool Permissions + OS sandbox (below) | pi has none: it runs commands as you (see [docs/pi.md](pi.md)) |
 
-Rule of thumb: Zed Agent for quick questions and edits next to the code, with review in the editor;
-pi (inside Zed or in kitty) for the long flows: `/rpi`, discovery, Ralph.
+Rule of thumb: the Zed Agent for quick questions and edits next to the code; pi (inside Zed or in kitty) for the
+long flows: [`/rpi`](rpi.md), discovery, Ralph.
 
 ## pi concept → Zed
 
@@ -114,26 +124,34 @@ Project-local skills (`<project>/.agents/skills/`) load only in trusted worktree
   Zed itself, language servers, your terminal, or external agents such as `pi-acp`.
 - `pi-acp` runs pi as you, with no sandbox: the pi rules in [pi.md](pi.md) apply.
 
-## Keys (Vim mode, leader = Space)
+## Install
 
-| Keys | Action |
-|---|---|
-| `Space f f` / `Space f s` | find file / project symbols |
-| `Space e` / `Space t` / `Space g t` | project panel / terminal panel / git panel |
-| `Space g d` | git diff |
-| `Space w` | save |
-| `Space m p` | markdown preview to the side |
-| `Space r r` / `Space r l` | run a task / run the last task again |
-| `Space c a` / `Space c r` / `Space c f` | code action / rename / format |
-| `] h` / `[ h` | next / previous changed hunk |
-| `Space a a` / `Space a n` | focus the Agent Panel / new thread |
-| `Space a s` / `Space a p` | manage skills / manage profiles |
-| `Space a r` | review the branch diff (a whole `/rpi` run) |
-| `Space a k` / `Space a x` | keep all / reject all agent edits |
-| `Ctrl+h/j/k/l` | move between panes |
-| `Ctrl+,` | settings UI; `zed: open settings file` for the JSON |
+```bash
+./install.sh            # whole machine, includes Zed (asks first)
+install-zed             # only Zed (after ./install.sh --links); --update = latest release
+```
 
-All Zed keys: command palette (`Ctrl+Shift+P`), `zed: open default keymap`.
+`install-zed` runs Zed's own installer, `curl -f https://zed.dev/install.sh | sh` (release tarball into
+`~/.local/zed.app`, command `~/.local/bin/zed`, a desktop entry; no root, no change to your shell files).
+`ZED_CHANNEL=preview` or `ZED_VERSION=...` are passed through. `./install.sh --links` then links the config.
+
+## What is configured
+
+| Repo file | Installed as | What |
+|---|---|---|
+| [`zed/settings.json`](../zed/settings.json) | `~/.config/zed/settings.json` | theme **Kanagawa Dragon** (extension auto-installed), the kitty Nerd Font, Vim mode with which-key hints, relative line numbers, language servers (clangd with the nvim flags; Python: basedpyright + ruff; Rust; Lua), format on save for Python (ruff) and Rust but not C/C++, telemetry off, the local Qwen model for threads, profiles and subagents, agent profiles, tool permissions, sandbox hosts, the pi agent |
+| [`zed/keymap.json`](../zed/keymap.json) | `~/.config/zed/keymap.json` | Space-leader keys like nvim, `Ctrl+h/j/k/l` between panes |
+| [`zed/AGENTS.md`](../zed/AGENTS.md) | `~/.config/zed/AGENTS.md` | personal instructions for the Zed Agent (always on): how pi concepts map to Zed, working rules |
+| [`pi/skills/<name>/`](../pi/skills) | `~/.agents/skills/<name>` | the **same skills as pi**, one link per skill (Zed's skills folder is flat) |
+| [`zed/pi-only-skills`](../zed/pi-only-skills) | (read by `install.sh`) | skills that need pi's own tools and are therefore not linked |
+| [`zed/install-zed.sh`](../zed/install-zed.sh) | `~/.local/bin/install-zed` | the installer wrapper |
+
+On the very first start Zed installs the theme extension while it already loads the settings, so the log shows
+`theme not found: Kanagawa Dragon` once; the theme applies when the extension is in (restart Zed if it stays default).
+
+Zed rewrites `settings.json` when you change something in its settings UI. Because the file is a link,
+the change lands in the repo: `git diff` shows it, commit it or `git checkout` it (same as pi's settings).
+The files are JSON **with comments**, which Zed accepts.
 
 ## Maintenance
 

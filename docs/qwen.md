@@ -1,8 +1,25 @@
 # Local Qwen model (llama.cpp)
 
-The bulk subagents of pi (scouts, implementers, planner, ...) run on a model on this PC:
-**Qwen4-35B-A3B** in llama.cpp, with the GPU through Vulkan. Everything to set it up is in
-[`qwen/`](../qwen); the heavy data (weights, TLS keys) is **not** in the repo.
+Most of pi's subagents (scouts, planner, implementers, ...) run on a model on this PC, so they cost nothing:
+**Qwen4-35B-A3B** in llama.cpp, with the GPU through Vulkan. The scripts are in [`qwen/`](../qwen); the heavy
+data (weights, TLS keys) is **not** in the repo.
+
+## Daily use
+
+```bash
+qwen4-serve                               # in its own tmux window; Ctrl+C stops it
+curl -s http://127.0.0.1:8080/health      # ready? (loading takes a while)
+```
+
+| You want | Do |
+|---|---|
+| let pi's subagents work | start it before `/rpi` or before asking for subagents |
+| chat with it in pi | `/model`, search "qwen" ([limits](pi-models.md#local-model-qwen4-llamacpp)) |
+| use it in Zed | pick the model once in the Agent Panel ([zed.md](zed.md#models)) |
+| use it from the phone | `qwen4-lan` ([below](#sharing-on-the-home-wi-fi-qwen4-lan)) |
+| free the memory | `Ctrl+C` in its window |
+
+## The parts
 
 | Part | Where | What |
 |---|---|---|
@@ -98,7 +115,7 @@ Settings of the other commands:
 
 `pi/models.json` has the provider `qwen-local` (`http://127.0.0.1:8080/v1`, model `qwen4-35b-a3b`,
 49 152 tokens of context, no reasoning, cost 0); `pi/orchestra.json` puts most roles on it
-([Local model](pi.md#local-model-qwen4-llamacpp) in the pi doc). Start `qwen4-serve` before `/rpi`.
+([pi-models.md](pi-models.md#local-model-qwen4-llamacpp)). Start `qwen4-serve` before `/rpi`.
 Ralph loops use the model you select with `/model`.
 
 ## With Zed

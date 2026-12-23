@@ -11,6 +11,12 @@ own commit, then mark it done here (with the commit) instead of deleting it.
 | 4 | [Discovery: one shared, audited data step](#4-discovery-one-shared-audited-data-step) | open |
 | 5 | [Discovery: holdout data under lock](#5-discovery-holdout-data-under-lock) | open |
 | 6 | [Discovery: multiple-testing correction across the run](#6-discovery-multiple-testing-correction-across-the-run) | open |
+| 7 | [Prompt templates for daily requests](#7-prompt-templates-for-daily-requests) | open |
+| 8 | [A debugging skill](#8-a-debugging-skill) | open |
+| 9 | [A review-my-diff skill](#9-a-review-my-diff-skill) | open |
+| 10 | [Find the right thinking levels for Claude 5.6](#10-find-the-right-thinking-levels-for-claude-56) | open |
+| 11 | [Reminder after slow commands](#11-reminder-after-slow-commands) | open |
+| 12 | [Fallback when a model refuses](#12-fallback-when-a-model-refuses) | open |
 
 ## 1. Spending cap per run
 
@@ -68,3 +74,45 @@ good by luck. Each experiment counts its own variants, but nobody counts across 
 all rounds and applies a correction (e.g. Bonferroni / Holm on p-values, or the deflated Sharpe
 ratio for strategies); `discovery/decision.md` must state the corrected significance of the
 chosen idea, and the red team gets the total count.
+
+## 7. Prompt templates for daily requests
+
+**Why:** the same short requests are typed again and again. A skill is too much for them; pi has prompt
+templates (a Markdown file that becomes a `/command`), and this repo has none yet.
+**How:** `pi/prompts/` with four files, listed in `pi/package.json`: `/explain <thing>` (answer only, change
+nothing), `/fix <symptom>` (find the cause, fix, prove it), `/commit-msg` (from the staged diff, does not commit),
+`/handoff` (what is done, what is open, for a new session).
+
+## 8. A debugging skill
+
+**Why:** no skill covers "it fails and I do not know why". Agents tend to patch the first plausible cause.
+**How:** `debug`: reproduce with one command, narrow it down (`git bisect`, smaller input, logs, `rr` / gdb for C++),
+state the cause with evidence before changing anything, fix, keep the reproduction as a regression test.
+
+## 9. A review-my-diff skill
+
+**Why:** the `reviewer` role exists, but outside `/rpi` nothing says when and how to use it.
+**How:** `review-diff [base]`: the `reviewer` (Sonnet) gets the diff and the intent with a fresh context, the main
+session checks each finding in the code, drops the wrong ones and fixes the rest on request.
+
+## 10. Find the right thinking levels for Claude 5.6
+
+**Why:** Anthropic says a level means a different amount of thinking on 5.6 than on 5.5 and recommends testing. The
+reviewers run on `high` and the orchestrator on `medium` by judgment, not by measurement.
+**How:** `/skill:harness-eval` on two small tasks: reviewers `medium` against `high`, orchestrator `low` against
+`medium`. The same setup can compare the shortened skills with the old ones (git ref before the change).
+
+## 11. Reminder after slow commands
+
+**Why:** Claude Opus 5.6 can spend long on tests and builds. Anthropic measured about 15% less time when the harness
+sends a short reminder after a command that took more than 15 seconds.
+**How:** a small extension on `tool_result` that appends Anthropic's text as a message, at most once per minute.
+Only useful if Opus is used for long coding sessions.
+
+## 12. Fallback when a model refuses
+
+**Why:** Claude 5.6 has more safety checks than 5.5 and can stop a harmless request (`stop_reason: refusal`). The
+`fallbacks` in `orchestra.json` react to provider errors (401/402/403/429/5xx), so an unattended run would only see a
+failed subagent.
+**How:** treat a refusal before any work like a provider error, once, with 5.5 as the next step, and name it in the
+batch report.

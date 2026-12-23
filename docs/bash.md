@@ -2,9 +2,17 @@
 
 Config: [`bashrc`](../bashrc) → `~/.bashrc` (Fedora; bash 5.1+).
 
-It is Fedora's default `~/.bashrc` (system defaults, `~/.local/bin` in `PATH`,
-`~/.bashrc.d/`) plus the prompt, history, completion, aliases and tmux helpers
-described below.
+Fedora's default `~/.bashrc` plus a prompt, history, completion, aliases and tmux helpers.
+
+**The five things worth learning first:**
+
+| Do | Result |
+|---|---|
+| `dev` in a project folder | nvim and pi side by side in tmux; the same command brings them back later |
+| type `git`, then `Up` | the last commands that start with `git` |
+| `Ctrl+R`, then part of a command | search the whole history |
+| `Tab` | complete commands, files, branches, options |
+| `Ctrl+X` `Ctrl+E` | edit a long command in nvim, save and quit to run it |
 
 ## The prompt
 

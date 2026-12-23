@@ -24,7 +24,7 @@ const PROVIDER_DEF = {
 };
 const MAX_OUT = 131072; // DeepInfra reports max_tokens = context; cap the answer length pi may ask for.
 
-// Thinking/compat per model family (checked live against DeepInfra; see docs/pi.md "DeepInfra").
+// Thinking/compat per model family (checked live against DeepInfra; see docs/pi-models.md "DeepInfra").
 // Base for every model: OpenAI-compatible chat completions without OpenAI-only fields.
 const BASE_COMPAT = { supportsStore: false, supportsDeveloperRole: false, maxTokensField: "max_tokens", supportsStrictMode: false };
 const FAMILY = [
