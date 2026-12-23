@@ -464,7 +464,9 @@ await attach(cr);
 const t0 = Date.parse(rpiMod.loadState(cr.runDir)!.createdAt);
 const asst = (cost: number, dt: number, model = "claude-sonnet-5-5") => ({ type: "message", message: { role: "assistant", provider: "anthropic", model, usage: { cost: { total: cost } }, timestamp: t0 + dt } });
 const runEntry = { type: "custom", customType: "orchestra-rpi", data: { runDir: cr.runDir } };
-ctx.sessionManager.getBranch = () => [asst(9, -60_000), runEntry, asst(0.5, 1000), asst(0.25, 2000)];
+// cache warming is the orchestrator's cost; subagent usage entries are not (they are in costs.jsonl)
+const used = (kind: string, cost: number, dt: number) => ({ type: "usage", kind, provider: "anthropic", model: "claude-sonnet-5-5", usage: { cost: { total: cost } }, timestamp: new Date(t0 + dt).toISOString() });
+ctx.sessionManager.getBranch = () => [asst(9, -60_000), runEntry, asst(0.5, 1000), used("subagent", 1.65, 1500), used("cache_warm", 0.05, 1600), asst(0.2, 2000)];
 fs.writeFileSync(path.join(cr.runDir, "costs.jsonl"), [
 	{ role: "strategist", model: "anthropic/claude-fable-5-2", status: "completed", cost: 1.5 },
 	{ role: "experimenter", model: "deepseek/deepseek-flash", status: "completed", cost: 0.1 },

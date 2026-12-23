@@ -16,6 +16,7 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { contextPressure, type Gate, GATES, loadConfig, type OrchestraConfig } from "./config.ts";
+import { SUBAGENT_KIND } from "./costs.ts";
 import { type Mode, oneLine, packageRoot, slugify, timestampId, withSkillPaths } from "./shared.ts";
 
 export type Stage =
@@ -382,7 +383,8 @@ export function trackOrchestratorCost(state: RpiState, ctx: ExtensionContext) {
 	}
 	for (const e of entries) {
 		const msg = e?.type === "message" && e.message?.role === "assistant" ? e.message : undefined;
-		const usage = msg?.usage ?? (e?.type === "usage" ? e.usage : undefined);
+		// Subagents are "usage" entries of their own kind (costs.ts); costs.jsonl already has them.
+		const usage = msg?.usage ?? (e?.type === "usage" && e.kind !== SUBAGENT_KIND ? e.usage : undefined);
 		if (!usage) continue;
 		const at = msg ? Number(msg.timestamp) : Date.parse(e.timestamp);
 		if (!(at > c.checkpoint)) continue;
