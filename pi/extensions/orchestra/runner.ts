@@ -60,6 +60,41 @@ export interface ChildOptions {
 export const PROVIDER_ERROR =
 	/\b(401|402|403|429|500|502|503|529)\b|credit|quota|billing|prepay|insufficient|rate.?limit|overloaded|api.?key|unauthori[sz]ed|authenticat|permission denied|not available|no model|model not found/i;
 
+// ── event stream ─────────────────────────────────────────────────────────────
+// Children print one JSON line per event into this process, which also draws the UI. Some lines
+// repeat the whole transcript (agent_end, with every image the child read), so reading them
+// naively froze pi for seconds.
+
+/** Splits a stream into lines. Each chunk is scanned once, however long the line gets. */
+export function lineReader(onLine: (line: string) => void) {
+	let parts: string[] = [];
+	return {
+		push(chunk: string) {
+			let start = 0;
+			for (let end = chunk.indexOf("\n"); end >= 0; end = chunk.indexOf("\n", start)) {
+				parts.push(chunk.slice(start, end));
+				const line = parts.length === 1 ? parts[0] : parts.join("");
+				parts = [];
+				start = end + 1;
+				onLine(line);
+			}
+			if (start < chunk.length) parts.push(chunk.slice(start));
+		},
+		end() {
+			const line = parts.join("");
+			parts = [];
+			if (line) onLine(line);
+		},
+	};
+}
+
+const USED_EVENTS = new Set(["response", "message_end", "entry_appended", "compaction_end", "turn_start", "message_update", "tool_execution_start", "agent_settled", "extension_ui_request"]);
+/** False for events handleLine ignores, decided without parsing them. */
+export function isUsedEvent(line: string): boolean {
+	const type = /^\{"type":"([a-z_]+)"/.exec(line)?.[1];
+	return type === undefined || USED_EVENTS.has(type);
+}
+
 // ── global concurrency limit (per pi process) ────────────────────────────────
 
 let running = 0;
@@ -122,7 +157,8 @@ export function describeToolCall(name: string, args: Record<string, unknown>): s
 
 export class ChildAgent {
 	status: ChildStatus = "pending";
-	messages: Message[] = [];
+	/** Text of the last assistant message that had any (the report). */
+	private lastText = "";
 	usage: UsageStats = emptyUsage();
 	model?: string;
 	stderr = "";
@@ -183,17 +219,7 @@ export class ChildAgent {
 	}
 
 	finalText(): string {
-		for (let i = this.messages.length - 1; i >= 0; i--) {
-			const msg = this.messages[i];
-			if (msg.role !== "assistant") continue;
-			const text = msg.content
-				.filter((part): part is { type: "text"; text: string } => part.type === "text")
-				.map((part) => part.text)
-				.join("\n")
-				.trim();
-			if (text) return text;
-		}
-		return "";
+		return this.lastText;
 	}
 
 	/** Start once a concurrency slot is free. */
@@ -254,13 +280,9 @@ export class ChildAgent {
 		this.activity = "starting";
 		this.changed();
 
-		let buffer = "";
+		const reader = lineReader((line) => this.handleLine(line));
 		proc.stdout?.setEncoding("utf8");
-		proc.stdout?.on("data", (chunk: string) => {
-			const lines = (buffer + chunk).split("\n");
-			buffer = lines.pop() ?? "";
-			for (const line of lines) this.handleLine(line.replace(/\r$/, ""));
-		});
+		proc.stdout?.on("data", (chunk: string) => reader.push(chunk));
 		proc.stderr?.setEncoding("utf8");
 		proc.stderr?.on("data", (chunk: string) => {
 			this.stderr = (this.stderr + chunk).slice(-8000);
@@ -270,7 +292,7 @@ export class ChildAgent {
 		});
 		proc.on("error", (error) => this.finish("failed", `could not start pi: ${error.message}`));
 		proc.on("close", (code, sig) => {
-			if (buffer.trim()) this.handleLine(buffer);
+			reader.end();
 			if (this.proc !== proc) return; // a fallback retry already replaced this process
 			this.cleanup();
 			if (this.abortReason) return this.finish(this.abortReason.status, this.abortReason.message);
@@ -319,7 +341,7 @@ export class ChildAgent {
 		this.cleanup();
 		this.opts.model = next;
 		this.model = next;
-		this.messages = [];
+		this.lastText = "";
 		this.error = undefined;
 		this.stderr = "";
 		this.settled = false;
@@ -340,7 +362,7 @@ export class ChildAgent {
 	}
 
 	private handleLine(line: string) {
-		if (!line.trim()) return;
+		if (!line || !isUsedEvent(line)) return;
 		let rec: any;
 		try {
 			rec = JSON.parse(line);
@@ -361,8 +383,7 @@ export class ChildAgent {
 				break;
 			case "message_end": {
 				const msg = rec.message as Message | undefined;
-				if (!msg || (msg.role !== "assistant" && msg.role !== "toolResult" && msg.role !== "user")) break;
-				this.messages.push(msg);
+				if (!msg) break;
 				if (msg.role === "assistant") {
 					this.resumeIfAnswered();
 					const u = msg.usage;
@@ -374,8 +395,15 @@ export class ChildAgent {
 					this.stopReason = msg.stopReason;
 					this.modelError = msg.stopReason === "error";
 					if (msg.errorMessage) this.error = msg.errorMessage;
-					const text = this.finalText();
-					if (text) this.activity = oneLine(text.split("\n").find((l) => l.trim()) ?? "", 90);
+					const text = msg.content
+						.filter((part): part is { type: "text"; text: string } => part.type === "text")
+						.map((part) => part.text)
+						.join("\n")
+						.trim();
+					if (text) {
+						this.lastText = text;
+						this.activity = oneLine(text.split("\n").find((l) => l.trim()) ?? "", 90);
+					}
 				} else if (msg.role === "toolResult") {
 					this.spend((msg as { usage?: Usage }).usage); // tools that call a model themselves
 				}

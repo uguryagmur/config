@@ -42,6 +42,23 @@ feed(assistant(10));
 c.recordUsage(pi, child.ledger);
 ok("later work is added as the difference only", appended.length === 3 && near(appended[2].usage.cost.total, usage(10, 1000).cost.total));
 
+// ---- event stream: complete lines, and no long pauses in the UI process -----------------------
+const { lineReader, isUsedEvent } = await import(`${RT}/pkg/extensions/orchestra/runner.ts`);
+const got: string[] = [];
+const reader = lineReader((l: string) => got.push(l));
+for (const chunk of ["a", "b\nc", "\n\nd", "e\nf"]) reader.push(chunk);
+reader.end();
+ok("lines survive any chunking", JSON.stringify(got) === JSON.stringify(["ab", "c", "", "de", "f"]), JSON.stringify(got));
+ok("ignored events are recognized without parsing", !isUsedEvent('{"type":"agent_end","messages":[') && !isUsedEvent('{"type":"tool_execution_end",') && isUsedEvent('{"type":"message_end",') && isUsedEvent('{"id":"1","type":"response"'));
+{
+	const huge = `{"type":"agent_end","messages":["${"x".repeat(40 << 20)}"]}\n`;
+	const r = lineReader((l: string) => (child as any).handleLine(l));
+	const start = performance.now();
+	for (let i = 0; i < huge.length; i += 65536) r.push(huge.slice(i, i + 65536));
+	const ms = performance.now() - start;
+	ok("a 40 MB transcript event takes well under a second (was 4.7 s)", ms < 1000, `${ms.toFixed(0)} ms`);
+}
+
 // ---- report --------------------------------------------------------------------------------
 const main = (out: number) => ({ type: "message", message: { ...assistant(out).message } });
 const user = { type: "message", message: { role: "user", content: "x" } };
