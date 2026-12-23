@@ -263,6 +263,8 @@ Measured on this machine: pi starts in 0.5 s (the extensions are 0.14 s of it) a
   `pi/settings.json` = 1,000,000 minus the limit.
 - **You:** `/new` for a new topic, `/compact` after a big step, subagents for broad searches.
 - **Images** the model reads stay in the conversation and make it slow to open and send. Let a subagent look at them.
+- **Slow commands:** when a command takes more than 15 seconds, the `slow-commands` extension reminds Opus 5.6 to run
+  independent parts at the same time. You do not see the reminder. `PI_SLOW_REMINDER=0` turns it off.
 - `Shift+Tab` to `medium` or `low` thinking gives the quickest answers.
 
 ## Troubleshooting
@@ -291,7 +293,7 @@ Measured on this machine: pi starts in 0.5 s (the extensions are 0.14 s of it) a
 | `pi/orchestra.json` | `~/.pi/agent/orchestra.json` | model per role, limits ([reference](pi-models.md#orchestrajson-reference)) |
 | `pi/models.json` | `~/.pi/agent/models.json` | extra providers: `anthropic-api`, `qwen-local`, `deepinfra` |
 | `pi/keybindings.json` | `~/.pi/agent/keybindings.json` | keys |
-| `pi/` | loaded in place from `~/Shop/config/pi` | extensions (orchestra with the cost report, terminal-keys, tps), skills, roles |
+| `pi/` | loaded in place from `~/Shop/config/pi` | extensions (orchestra with the cost report, slow-commands, terminal-keys, tps), skills, roles |
 
 These are links, so what pi saves (`/settings`, `/orchestra`) changes the repo: `git diff` shows it. Logins, sessions
 and npm packages in `~/.pi/agent/` stay on the machine. If the repo is not in `~/Shop/config`, change `packages` in
@@ -302,7 +304,7 @@ After changing anything in `pi/`, run both checks. They call no model and need n
 | Command | Checks |
 |---|---|
 | `node pi/scripts/check-sync.mjs` | the `/rpi` flow is described the same everywhere; every skill and role is short, valid and documented; every diagram renders. `--fix` copies the flow diagram into rpi.md |
-| `pi/tests/run.sh` | the extension's rules (`rpi.test.mts`, `costs.test.mts`, `tps.test.mts`) and the helper scripts below |
+| `pi/tests/run.sh` | the extension's rules (`rpi.test.mts`, `costs.test.mts`, `slow-commands.test.mts`, `tps.test.mts`) and the helper scripts below |
 
 | Bash test | Script it covers |
 |---|---|

@@ -26,7 +26,7 @@ here changes the running setup immediately**.
 | `tmux.conf` | prefix `Ctrl+/`, extended keys for pi, passthrough for images | `~/.tmux.conf` |
 | `nvim/` | Neovim 0.12, plugins via `vim.pack` (lockfile `nvim-pack-lock.json`); `nvim/scripts/` has helper commands (`pi-latex`) | `~/.config/nvim`, `~/.local/bin/` |
 | `kitty/` | looks like Ptyxis; Nerd Font fetched by `scripts/install-nerd-font.sh`; Shift+Enter mapping | `~/.config/kitty` |
-| `pi/` | pi package: `extensions/` (orchestra, terminal-keys, tps), `skills/`, `agents/`, `scripts/`, `tests/` | listed in `pi/settings.json` |
+| `pi/` | pi package: `extensions/` (orchestra, slow-commands, terminal-keys, tps), `skills/`, `agents/`, `scripts/`, `tests/` | listed in `pi/settings.json` |
 | `pi/{settings,keybindings,orchestra,models}.json` | pi configuration. `models.json` adds the providers `anthropic-api`, `qwen-local` and `deepinfra` (managed by `pi/scripts/deepinfra-models.mjs`); keys live only in `~/.pi/agent/auth.json` | `~/.pi/agent/` |
 | `zed/` | `settings.json`, `keymap.json`, personal `AGENTS.md`, `install-zed.sh`, `pi-only-skills`; the pi skills are linked into `~/.agents/skills/` | `~/.config/zed/` |
 | `qwen/` | local Qwen on llama.cpp: server, downloader, LAN sharing. Weights and TLS keys live in `~/Shop/qwen` (`QWEN_HOME`) | `~/.local/bin` |
