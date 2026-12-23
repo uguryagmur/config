@@ -14,7 +14,7 @@ and run the gates. Where you have the most leverage: reading the research (impac
 decision) and the plan - a wrong line there becomes hundreds of wrong lines of code.
 
 
-The flow diagram is in [SKILL.md](SKILL.md) (and copied into `docs/pi.md`; `node pi/scripts/check-sync.mjs --fix` keeps the copy in step).
+The flow diagram is in [SKILL.md](SKILL.md) (and copied into `docs/rpi.md`; `node pi/scripts/check-sync.mjs --fix` keeps the copy in step).
 
 Small tasks skip the optional boxes (area researchers, impact map, Mikado probe); the tools refuse to skip what the task size requires. At any point the orchestrator's context can be compacted (`/rpi resume` continues from the files). Watch it: the widget above the editor shows the stage; `/rpi status` explains it; every document is in the run directory (open it in nvim in another pane: `:RpiRun`).
 

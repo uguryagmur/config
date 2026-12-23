@@ -5,46 +5,34 @@ description: Use when asked how data moves through a codebase, where a value com
 
 # Data-flow analysis
 
-Trace one piece of data; deliver a verified report with diagrams.
+Trace one piece of data through the code and deliver a report whose every hop is backed by `path:line`.
 
-## 1. Frame the trace
+## Trace
 
-Subject and type, entry/end, question (origin, destination, consumers, path/bug, copies, thread safety). Ask only if ambiguous; else state it. Trace forward from sources, backward from sinks, until they meet.
+State the subject and its type, where the trace starts and ends, and the question it answers. Trace forward from the source and backward from the sink until they meet.
 
-## 2. Trace every hop (verify in code - never guess)
+Record one row per hop in the table of [references/report-template.md](references/report-template.md): function, location, how the data is passed, **shape in → shape out** (type, fields, units, encoding, nullability, host/device), transformation, path condition, side effects, error path. Mark a hop you inferred but could not confirm.
 
-One row per hop (table in [references/report-template.md](references/report-template.md)): function, `path:line`, passed via (argument, return, member, global/static, closure, callback, event/queue, IPC/network, file/DB), **shape in -> shape out** (type, fields, units, encoding, nullability; GPU host/device), transformation, path condition, side effects, error path. **Every hop needs `path:line`**; mark inferred claims.
+The alternative paths are usually what the reader is missing. Look for:
+- branches, early returns, error paths, retries, fallbacks and caches; feature flags, config, `#ifdef` and platform differences;
+- every implementation behind virtual dispatch, interfaces, callbacks and registries, and what selects it; the template or overload actually chosen;
+- threads, async code and queues; in C++ also ownership and lifetime at each hand-off (dangling references, use after free, copies).
 
-**Alternatives are the point** - check:
-- `if`/`switch`, early returns, error paths; feature flags/config; `#ifdef`/build flags/platform
-- virtual dispatch/interfaces (all implementations + selection); function pointers, callbacks, registries
-- templates/overloads (chosen instantiation/overload); async/threads/queues; retries/fallbacks/caches
-- C++ ownership/lifetime, value/`const&`/pointer/move per hand-off (dangling, UAF, copies)
+For a large flow, split it at module or path boundaries and run one `data-flow-tracer` per segment in a single `subagent` call. Each owns its hop table (`owns: ["<dir>/segment-<n>.md"]`) and is told the subject, the segment's start and end, and the table format. Then check that the segment ends meet, and settle conflicts from the code.
 
-Mark the main path and each alternative's condition.
+## Draw
 
-## 3. Split large flows across subagents
+Read [references/diagrams.md](references/diagrams.md) for the conventions. Every report has:
+1. a **data-flow overview** (`flowchart TD`, one subgraph per module, thread or process; dotted edges are alternatives with their condition);
+2. a **call stack** (`sequenceDiagram`, with `alt`/`opt`/`loop`/`par`);
+3. the **shape evolution** (`classDiagram`, arrows labeled with the transforming function).
 
-Split by path or module boundary; run `data-flow-tracer`s in parallel (one `subagent` call). Each owns its hop-table file: `owns: ["<dir>/segment-<n>.md"]`; read-only otherwise. Brief: subject, segment start/end, hop-table format. Merge: segment ends meet, resolve conflicts from code, fill gaps.
+Add `stateDiagram-v2` for a lifecycle or `erDiagram` for persisted data when it helps. Use the names from the hop table, and split a diagram above about 40 nodes.
 
-## 4. Draw (read [references/diagrams.md](references/diagrams.md) first)
+## Deliver
 
-Always:
-1. **Data-flow overview** - `flowchart TD`, subgraph per module/layer/process/thread, shapes by role (source/transform/decision/store/sink), edges label shape passed, dotted edges = alternatives + conditions.
-2. **Call stack** - `sequenceDiagram`, `alt`/`opt`/`loop`/`par` for alternatives, `Note` for shape changes.
-3. **Shape evolution** - `classDiagram`, one class per shape, arrows labeled by the transforming function.
-Optional: `stateDiagram-v2` (lifecycle), `erDiagram` (persisted data), an extra flowchart per complex alternative.
-Diagrams must match the hop table (names, order). >~40 nodes -> split by layer or path.
+Write the report to `thoughts/dataflow/YYYY-MM-DD-<subject>.md`, or where the user asks.
+- `node scripts/check-mermaid.mjs <report.md>` validates the diagrams (`--show` renders them); fix what it reports.
+- `node scripts/mermaid-html.mjs <report.md> --open` gives a zoomable browser view.
 
-## 5. Validate and deliver
-
-Write report from [references/report-template.md](references/report-template.md) to `thoughts/dataflow/YYYY-MM-DD-<subject>.md` (or where the user asks).
-- `node <skill dir>/scripts/check-mermaid.mjs <report.md>` validates diagrams (`--show` renders); fix all it reports.
-- `node <skill dir>/scripts/mermaid-html.mjs <report.md> --open`: zoomable browser view.
-- Chat: summary, main path (`a() -> b() -> c()`), key diagram inline, risks, report path.
-
-## Quality bar
-
-- Every hop has `path:line` evidence; inferred claims marked with confidence.
-- Name losses, duplicates, unexpected mutation, use-after-free, races, truncation, mis-conversion (units, encoding, signedness, precision).
-- List what is not static (reflection, dynamic loading, runtime config) and how to confirm it (log, breakpoint, test).
+The report names where data can be lost, duplicated, mutated, raced, truncated or mis-converted, and what cannot be settled statically (reflection, runtime config) with a way to confirm it. In chat give the summary, the main path (`a() -> b() -> c()`), the key diagram, the risks and the report path.

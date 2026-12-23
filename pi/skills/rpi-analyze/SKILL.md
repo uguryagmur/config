@@ -1,32 +1,26 @@
 ---
 name: rpi-analyze
-description: Use when checking that a plan covers a task before approving it, or after writing a plan: cross-checks task, research, decision and plan, producing a traceability matrix and findings.
+description: "Use when checking that a plan covers a task before approving it, or after writing a plan: cross-checks task, research, decision and plan, producing a traceability matrix and findings."
 ---
 
 # RPI analyze - is the plan consistent with everything else?
 
-Read-only cross-check of the change's documents. Standalone version; in `/rpi` the plan reviewer runs it (`rpi_status`).
+Cross-check the documents of a change and report; the plan's author makes the fixes. Read whatever exists of task or ticket, baseline (constraints, compatibility boundaries), research, decision and plan (under `artifactsDir` of `~/.pi/agent/orchestra.json`, default `thoughts`).
 
-## Inputs
-
-Whatever exists: task/ticket; baseline **Constraints** and **compatibility boundaries**; research; decision; plan. Files live under `artifactsDir` (`~/.pi/agent/orchestra.json`; default `thoughts`).
-
-## Checks
-
-| Check | Finding when | Default severity |
+| Check | Finding when | Severity |
 |---|---|---|
 | Coverage | a requirement or boundary has no phase/WP | CRITICAL |
-| Verifiability | a requirement has a phase but no test/command/observable check | HIGH |
 | Constraint | a phase violates a constraint or boundary (new dependency, API break, format change, platform) | CRITICAL |
-| Scope | a WP does something no requirement asks for | MEDIUM (HIGH if risky) |
-| Consistency | task, research, decision and plan disagree (numbers, names, behavior, chosen idea) | HIGH |
-| Terminology | one concept, two names (or one name, two concepts) | LOW |
-| Ambiguity | vague words in requirements or criteria ("fast", "robust", "handle errors") without a measurable check | MEDIUM |
 | Ordering | a phase uses something a later phase creates | CRITICAL |
+| Verifiability | a requirement has a phase but no test, command or observable check | HIGH |
+| Consistency | the documents disagree (numbers, names, behavior, chosen idea) | HIGH |
+| Scope | a WP does something no requirement asks for | MEDIUM (HIGH if risky) |
+| Ambiguity | "fast", "robust", "handle errors" without a measurable check | MEDIUM |
+| Terminology | one concept with two names, or one name for two concepts | LOW |
 
-## Output
+Moving a requirement to "Not doing" needs the user's agreement, so flag it.
 
-Write `thoughts/plans/<plan-name>-analysis.md`:
+Write `thoughts/plans/<plan-name>-analysis.md`, one row per requirement:
 
 ```markdown
 ## Traceability
@@ -41,11 +35,4 @@ Write `thoughts/plans/<plan-name>-analysis.md`:
 | CRITICAL | Coverage | task.md "pagination" | no phase handles pagination | add WP 2.2 or move to Not doing with the user's OK |
 ```
 
-Status values: planned → done (with evidence: test name, commit) or not met (final review).
-
-## Rules
-
-- Read-only: report, do not edit the documents (the plan's author fixes them).
-- Every finding names its location (document + section or `path:line`) and a concrete fix.
-- A requirement moved to "Not doing" needs the user's agreement; flag it, don't accept it silently.
-- Keep the matrix short: one row per requirement, not per sentence.
+Status is `planned`, later `done` (with evidence: test name, commit) or `not met` (final review). "Where" is a document and section, or `path:line`.

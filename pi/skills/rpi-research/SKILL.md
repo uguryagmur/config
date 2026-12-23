@@ -1,27 +1,23 @@
 ---
 name: rpi-research
-description: Use when asked to research, investigate or map code, or before planning: writes an evidence-based document with path:line references.
+description: "Use when asked to research, investigate or map code, or before planning: writes an evidence-based document with path:line references."
 ---
 
 # RPI research
 
-Research how the codebase works today, optionally assess approaches, and write one evidence-based document. Inside `/rpi`, follow the flow's stage card (`rpi_status`); this is the standalone version.
+Find out how the code works today and write it down so that a planner can rely on it without re-reading the code. Inside `/rpi` follow the stage card (`rpi_status`); this is the standalone version.
 
-1. **Read what the user gave you, completely** (tickets, docs, files).
-2. **Write questions** to `thoughts/research/questions.md` (`artifactsDir` from `~/.pi/agent/orchestra.json`; default `thoughts`): objective questions about how the system works *today*, never leaking the intended solution ("how does X work", not "how should we do Y"). If approaches are wanted, add 2-4 ideas incl. the smallest that could work.
-3. **Fan out with `subagent`** in one call (2-6 tasks, read-only `owns: []` unless writing a doc). Briefs are self-contained: questions file, focus dirs, what to return, "facts with path:line".
-   - **Fact/area researchers** get **only** the questions file and baseline - **never** the ticket or task text. Area docs `<dir>/area-<n>-<slug>.md`; `scout` maps locations, `data-flow-tracer` traces data.
-   - **Idea researchers** are the only subagents that get the task text, plus questions, baseline, area docs and impact map. One `rpi-researcher` per idea writes `<dir>/idea-<n>-<slug>.md`.
-   - **Large codebases:** run `/skill:repo-map`, pass it to all subagents. Fact passes: **baseline** `worker` (build/test/lint commands, durations, targeted tests per area, failing/flaky tests before change); **impact** for public API/shared type/module boundary changes (all references: callers, implementations, tests, examples, bindings, codegen, docs, other packages, string lookups; API surface; transitive deps via the build graph, e.g. `cargo tree`); **prior art** (`git log -S`, `--grep`).
-4. **Synthesize** the reports; prefer live code over docs and note contradictions. Verify the `path:line` behind main conclusions. At most one extra pass for open questions; the rest remain.
-5. **Write the document** with [references/research-template.md](references/research-template.md) to `thoughts/research/YYYY-MM-DD-<slug>.md`; metadata: `git rev-parse --short HEAD`, `git branch --show-current`.
-6. **Present** the answer, key locations, idea assessment, open questions and document path. Next: `/skill:rpi-plan <document>`.
+1. **Read** what the user gave you, then write the research questions to `thoughts/research/questions.md` (`thoughts` is `artifactsDir` in `~/.pi/agent/orchestra.json`). Ask how the system works today ("how does X work", not "how should we do Y"). If approaches are wanted, add 2-4 ideas, including the smallest that could work.
+2. **Investigate.** Answer a narrow question yourself. For a broad one send subagents in one call:
+   - `scout` finds where things live; `rpi-researcher` covers one area (facts, `<dir>/area-<n>-<slug>.md`) or one idea (`<dir>/idea-<n>-<slug>.md`); `data-flow-tracer` follows data.
+   - Give area researchers the questions and the baseline, **not the ticket**: a researcher who knows the intended change writes opinions instead of facts. Idea researchers get the task and the area documents.
+   - Large codebase: start from `/skill:repo-map`, and add a **baseline** (build/test/lint commands, durations, targeted tests per area, tests that already fail), an **impact map** when a public API, shared type or module boundary may change (every reference, API surface, transitive dependencies from the build graph, e.g. `cargo tree`), and **prior art** (`git log -S`, `--grep`).
+3. **Synthesize.** Trust live code over docs and note contradictions. Open the `path:line` behind each main conclusion. Close gaps with one extra pass at most; the rest are open questions.
+4. **Write** `thoughts/research/YYYY-MM-DD-<slug>.md` with [references/research-template.md](references/research-template.md). A follow-up question updates the same document.
+5. **Present** the answer, key locations, idea assessment, open questions and the path. Next step: `/skill:rpi-plan <document>`.
 
-## Rules
+## What makes it reliable
 
-- Document what IS; opinions, recommendations and risks go only in Assessment.
-- Every factual claim has a `path:line` reference.
-- Record project **constraints** with evidence (README, CONTRIBUTING, AGENTS.md, CI): platforms, toolchain versions, API stability, lint gates.
-- "X can be moved / removed / changed safely" needs the reference search and dependency graph as evidence, or it goes under Open questions.
-- Keep context lean: subagents read, you synthesize.
-- Follow-up questions: update the same document in place (and `last_updated`).
+- Facts and opinions stay apart: findings describe what is, with a `path:line` each; recommendations and risks go under Assessment.
+- "X can be moved, removed or changed safely" needs the reference search and dependency graph as evidence. Without them it is an open question; this wrong belief is the most expensive mistake of the whole process.
+- Project constraints (platforms, toolchain versions, API stability, lint gates) are recorded with their source.

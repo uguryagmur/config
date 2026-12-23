@@ -9,7 +9,7 @@
  *   ralph_loop                     fresh-context loop over PROMPT.md              ralph.ts
  *   /orchestra                     models & thinking per role                     commands.ts
  *
- * Docs: ~/Shop/config/docs/pi.md
+ * Docs: ~/Shop/config/docs/pi.md (daily use), rpi.md (the flow), pi-models.md (orchestra.json)
  */
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -150,7 +150,7 @@ export default function orchestra(pi: ExtensionAPI) {
 			ctx.compact({
 				customInstructions: [
 					`This session is the orchestrator of RPI run ${state.id} (stage ${state.stage}${state.phase ? `, phase ${state.phase}/${state.phases.length}` : ""}, ${state.mode} mode). Everything durable is on disk in ${rel}/.`,
-					"Keep: the task in one line, the chosen idea, decisions and user instructions not yet written to decisions.md, open subagent batch ids and pending question ids, the exact next step.",
+					"Keep: the task in one line, the chosen idea, decisions and user instructions not yet written to decisions.md, every file path still in use (verbatim), open subagent batch ids and pending question ids, the exact next step.",
 					"Drop: file contents, tool outputs, subagent report bodies (saved in agents/), anything already in the run's documents.",
 				].join("\n"),
 				onComplete: () => resume(),

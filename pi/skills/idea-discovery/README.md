@@ -48,11 +48,11 @@ flowchart TD
 | screen, preregister | `screener` | DeepSeek | applying a rubric, filling a template |
 | experiment | `experimenter` | DeepSeek | code + execution; results are objective |
 | audit | `experiment-auditor` | Gemini Neon | another family, reads all the code |
-| red team | `red-team` (read + write only) | Opus 5.5 | adversarial reasoning on a short dossier |
-| orchestrator | the main session | Sonnet 5.5 recommended | follows the steps; the hard calls are delegated |
+| red team | `red-team` (read + write only) | Opus 5.6 | adversarial reasoning on a short dossier |
+| orchestrator | the main session | Sonnet 5.6 recommended | follows the steps; the hard calls are delegated |
 
-Rough cost of one round with the designed models: ~$11-13 (about a third of it Fable); with the shipped `orchestra.json` these roles run on the local model, which costs nothing. Inside `/rpi`, use task size
-`discovery`: the same steps with rails (locked preregistrations, required audits, a go/no-go
+The shipped `orchestra.json` runs all of these roles on the local Qwen, which costs nothing; with the designed
+models one round costs roughly $11-13, about a third of it Fable. Inside `/rpi`, use task size `discovery`: the same steps with rails (locked preregistrations, required audits, a go/no-go
 gate) and the chosen idea is then built by the normal research → plan → implement flow.
 
 Agent instructions: [SKILL.md](SKILL.md).

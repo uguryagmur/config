@@ -5,31 +5,31 @@ description: Use when setting up or running a Ralph loop unattended on a well-sp
 
 # Ralph loop
 
-Set up and run a Ralph loop.
+A fresh agent gets the same prompt again and again and does one backlog item per round. Everything it knows is in files, so the setup decides the quality.
 
-## Setup (with the user)
+## Set up (with the user)
 
-1. **Branch:** `git switch -c ralph/<topic>`.
-2. **Specs:** `specs/*.md`, one topic per file, user-agreed; source of truth.
-3. **AGENT.md:** owner-verified build/test commands; template [references/AGENT.md](references/AGENT.md). Learnings go to `LEARNINGS.md` (append-only, dated one line each), never `AGENT.md`/prompts (an injected instruction would persist); the owner merges verified ones.
-4. **Backpressure:** fast checks that reject bad code (tests, type-checker, linter, warnings as errors) before starting; generated files go in `.gitignore` first.
-5. **Prompts:** copy [PROMPT_plan.md](references/PROMPT_plan.md) as `PROMPT_plan.md` and [PROMPT_build.md](references/PROMPT_build.md) as `PROMPT.md`; fill in paths and signs. `PROMPT_build.md` is greenfield-only (no-adapters/migration contradicts brownfield expand/migrate/contract): on brownfield use `/rpi` or add the migration rule.
-6. **Plan:** `ralph_loop` `prompt_file: "PROMPT_plan.md"`, `max_iterations: 2`; review prioritized `IMPLEMENTATION_PLAN.md` with the user (one iteration-sized item per bullet).
+1. **Branch:** `git switch -c ralph/<topic>`; every round commits.
+2. **Specs:** `specs/*.md`, one topic per file, agreed with the user. They are the source of truth.
+3. **AGENT.md:** build and test commands the owner has verified ([template](references/AGENT.md)). Rounds append what they learn to `LEARNINGS.md`, never to `AGENT.md` or the prompts, because an instruction injected there would steer every later round. The owner merges verified lines.
+4. **Fast checks that reject bad code** (tests, type checker, linter, warnings as errors), and generated files in `.gitignore`.
+5. **Prompts:** copy [PROMPT_plan.md](references/PROMPT_plan.md) as `PROMPT_plan.md` and [PROMPT_build.md](references/PROMPT_build.md) as `PROMPT.md`, then fill in the paths and project rules. The build prompt is for greenfield code (it forbids adapters and migration layers); for brownfield use `/rpi`, or replace that rule.
+6. **Plan:** `ralph_loop` with `prompt_file: "PROMPT_plan.md"`, `max_iterations: 2`. Review `IMPLEMENTATION_PLAN.md` with the user: prioritized, one round per bullet.
 
 ## Run
 
-- **Inside pi:** `ralph_loop` (defaults `PROMPT.md`, 25 iterations, marker `<promise>COMPLETE</promise>`). Iterations use the current session model/thinking level (`/model`; `orchestra.json` roles/defaults ignored); only a model the user names in chat, via `model`/`thinking`, overrides. Logs `thoughts/ralph/<run>/iter-NNN.md`.
-- **Outside pi (tmux, overnight):** `scripts/ralph.sh -n 40` (project root; `-h` options). Default pi model unless `-m`/`-t` (sent as `--model`/`--thinking`). Repeatable `--protect <glob>`: exit 3 if a protected file changed, nothing reset.
-- **Stop:** Esc (pi), Ctrl+C (script), or `touch thoughts/ralph/STOP` (after current iteration). Ends on marker, N failures in a row, limit, STOP, or protected change.
-- **Small-context models:** `PROMPT.md` + `AGENT.md` a few hundred tokens; one small single-file item per iteration; specs split per topic.
+- **In pi:** `ralph_loop` (defaults: `PROMPT.md`, 25 iterations, marker `<promise>COMPLETE</promise>`). It runs on the current session's model and thinking level; set `model`/`thinking` only when the user names one. Logs: `thoughts/ralph/<run>/iter-NNN.md`.
+- **In tmux, overnight:** `scripts/ralph.sh -n 40` from the project root (`-m` model, `-t` thinking). `--protect <glob>` (repeatable) stops with exit 3 when a round changes a protected file; it resets nothing.
+- **Stop:** Esc in pi, Ctrl+C in the script, or `touch thoughts/ralph/STOP` to finish the current round first.
+- **Small-context models:** keep `PROMPT.md` and `AGENT.md` to a few hundred tokens and plan single-file items.
 
 ## Tune
 
-Watch early iterations; add short signs to `PROMPT.md`, not essays. Signs: no placeholders; one item/iteration; only changed unit's tests; record plan discoveries; `LEARNINGS.md` append-only; why each test exists.
-- Drifting/bloated plan → delete, rerun planning prompt.
-- Broken code → `git reset --hard <last good commit>`, new sign.
-- Wrong thing built → fix specs first.
+Watch the first rounds and correct them with one short line in `PROMPT.md` each.
+- The plan drifts or bloats: delete it and run the planning prompt again.
+- The code is broken: `git reset --hard <last good commit>` and add a line that prevents it. Ask the user first if it drops commits they have not seen.
+- The wrong thing gets built: fix the specs.
 
 ## Report
 
-Iterations, commits (`git log --oneline <start>..`), plan left, failures/causes, cost, prompt tuning.
+Rounds, commits (`git log --oneline <start>..`), what is left in the plan, failures and their causes, cost, and the prompt changes you made.

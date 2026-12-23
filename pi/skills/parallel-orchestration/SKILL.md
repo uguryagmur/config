@@ -5,50 +5,53 @@ description: Use when a task is big enough to parallelize - split it into orthog
 
 # Parallel orchestration
 
-Split a big task into orthogonal waves, run in parallel, integrate once.
+Split a big task into waves of independent work, run each wave in parallel, and integrate once. Parallel work pays off only when the pieces really are independent; a task with one natural order is faster done directly.
 
-## 1. Hubs and waves
+## Split
 
-Run 2-5 read-only `scout`s in one `subagent` call on separate areas: files, callers, shared types/headers/schemas, build/test, generated files, global state. Per change: files modified, symbols read, contracts created/relied on. **Hub files** (many changes: shared types, headers, interfaces, schemas, build files, lockfiles, registries, index/`__init__`, config) are never split.
+Find out which files each change modifies and which symbols it relies on (read-only `scout`s in one call for a large area). Then:
 
-- **Wave 0 (sequential, one agent):** hubs and contracts: new types/interfaces/signatures, build entries, compiling stubs; later waves write against them.
-- **Waves 1..n (parallel inside, sequential between):** independent units; one needing another's output waits for a later wave.
-- **Integration (one agent):** wiring, full build, full tests - ONE agent runs the expensive build/test.
+- **Wave 0, one agent:** the hub files that many changes need (shared types, headers, schemas, build files, lockfiles, registries) and the contracts later waves write against, with stubs that compile.
+- **Waves 1..n:** independent tasks in parallel. A task that needs another's output waits for a later wave.
+- **Integration, one agent:** wiring, full build, full tests.
 
-## 2. Orthogonality (every wave)
+[references/work-breakdown.md](references/work-breakdown.md) is a template for bigger splits.
 
-| Task | Owns (may modify) | Reads from same wave | Shared resources |
-|---|---|---|---|
-| A | `src/auth/` | - | - |
-| B | `src/api/routes.ts`, `tests/api/` | - | test DB? |
+## Orthogonality
 
-Reject if: a file/folder is in two `owns` (globs/parents count); a "reads" targets a same-wave task; two tasks share mutable state (generated files, build dir, port, DB, cache, lockfile, env); a task cannot be verified alone. Fix: merge, move one later, or move the shared part to wave 0. `grep` changed symbols: callers in the task or contract compatible.
+Check every wave:
+- no path, parent folder or glob appears in two `owns` lists;
+- no task reads what another task of the same wave produces;
+- no shared mutable state: generated files, build directory, port, database, cache, lockfile;
+- every task can be verified alone;
+- the callers of a changed symbol are in the same task, or the contract stays compatible (`rg` the symbol).
 
-## 3. Brief each task (self-contained)
+If one fails, merge the tasks, move one to a later wave, or move the shared part to wave 0.
+
+## Brief
+
+A subagent sees only its brief, so include:
 
 ```
 Goal: <sentence>
-Context: read <paths> (contracts <file>; plan <...>)
-You own: <paths/globs>; rest read-only
-Contract: <signatures/shapes/behavior>
-Do not: <X; public API; full tests>
-Verify: <commands for your part>
+Context: read <paths> (contracts in <file>; plan <...>)
+You own: <paths/globs>; everything else is read-only
+Contract: <signatures/shapes/behavior others rely on>
+Verify: <commands for this part; the full suite runs after integration>
 Report: done/partial/blocked, files, verification output, mismatches, assumptions
 ```
 
-## 4. Dispatch, integrate, verify
+## Dispatch
 
-- One `subagent` call per wave; set `owns` per file-editing task (refuses overlap, blocks outside edits, checks git strays). `scout`/`reviewer`: `owns: []`; `data-flow-tracer`: its hop-table path in `owns`.
-- Early return (question): `subagent_continue`; `ask_parent` only if you cannot decide. 2-6 tasks/wave.
-- After each wave: read reports, check ownership, run build/tests once, fix issues. End with a read-only review wave (split by area) and final verification.
+Send one `subagent` call per wave (2-6 tasks). The tool refuses overlapping `owns`, blocks edits outside them and reports stray files. Read-only roles get `owns: []`; a `data-flow-tracer` owns its hop-table file. When the call returns early with a question, answer it with `subagent_continue`.
 
-## 5. Compiled projects: one worktree per WP
+After each wave read the reports, build and test once, and fix integration issues. Finish with a read-only review split by area and a final full verification.
 
-Parallel WPs sharing one tree and build dir corrupt/serialize builds and see half-finished headers. For >1 WP of a compiled project (C++/Rust/...) in a wave, use `scripts/wp-worktree.sh` (skill-dir relative):
+## Compiled projects: one worktree per work package
 
-1. `create <wp> [--base REF]` -> `${TMPDIR:-/tmp}/wp-<repo>-<wp>`, new branch `wp/<wp>` from REF (default `HEAD`); task `cwd` = path, `owns` relative to it.
-2. `build-dir <wp>` -> `${TMPDIR:-/tmp}/wp-<repo>-<wp>-build` (out-of-tree); shared compiler cache (`ccache`/`sccache`).
-3. Main checkout, plan order: `merge <wp>...` (commits worktree changes as `wp <wp>`, `--no-ff`; conflict: abort, restore main, print WP+files, exit 1).
-4. Single integration agent runs the full build once; `remove <wp>...` deletes worktree, branch, build dir; `list` lists them.
+Tasks that share a tree and a build directory corrupt each other's builds and see half-finished headers. With more than one WP in a wave use `scripts/wp-worktree.sh`:
 
-Template: [references/work-breakdown.md](references/work-breakdown.md) for non-trivial splits.
+1. `create <wp> [--base REF]` prints a new worktree on branch `wp/<wp>`. Use it as the task's `cwd`, with `owns` relative to it.
+2. `build-dir <wp>` prints its out-of-tree build directory. Share a compiler cache (`ccache`/`sccache`).
+3. In the main checkout, `merge <wp>...` commits and merges them in plan order. On a conflict it aborts, restores main, names the WP and files, and exits 1.
+4. Run the full build once, then `remove <wp>...`. `list` shows what is left.

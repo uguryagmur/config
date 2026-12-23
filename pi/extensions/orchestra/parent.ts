@@ -45,7 +45,7 @@ export function registerChildSide(pi: ExtensionAPI, host: Host) {
 			"Ask the agent that started you (or, at the top level, the user) a blocking question and wait for the answer. Use only for decisions you cannot settle from the code, the task or the documents you were given.",
 		promptSnippet: "Ask your parent agent (or the user) a blocking question",
 		promptGuidelines: [
-			"Use ask_parent only when blocked by a decision that changes the outcome; include what you found and the options with your recommendation. Never use ask_parent for things you can look up.",
+			"Use ask_parent for a decision that changes the outcome and that the code, task and documents do not settle; include what you found and the options with your recommendation. Look up or decide everything else yourself.",
 		],
 		parameters: Type.Object({
 			question: Type.String({ description: "One precise question" }),

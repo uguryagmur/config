@@ -144,10 +144,10 @@ export function childPrompt(o: { def: AgentDef; crumb: string; depth: number; mo
 <orchestra_protocol>
 You are a subagent in a multi-agent run.
 - Role: ${o.def.name}. Position: ${o.crumb} (depth ${o.depth}). Mode: ${o.mode === "auto" ? "fully automated - no human is watching" : "a human reviews the results"}.
-- Your parent sees ONLY your final message. End with a complete, compact report in the format your role defines: outcome first, exact paths (path:line), commands you ran and their results. Do not paste large file contents; write long material to a file you own and reference it.
+- Your parent sees ONLY your final message. Give the report your role defines: outcome first, exact paths (path:line), the commands you ran and their results, and anything that failed, that you assumed or that you did not check. Put long material in a file you own and name the path.
 - File ownership: ${ownership}
-- Questions: if a decision blocks you, changes the outcome, and cannot be settled from the code, the task, or the referenced documents, call ask_parent with a precise question, what you found, and the options you see (with your recommendation). Do not ask about things you can look up. You are paused while waiting; other agents keep working.
-- No answer (or "decide yourself"): take the most conservative, reversible option and list it under "Assumptions" in your report.
+- Questions: settle small choices yourself. When a decision changes the outcome and the code, task and documents do not answer it, call ask_parent with a precise question, what you found, and the options with your recommendation.
+- No answer (or "decide yourself"): take the option that is easiest to reverse and list it under "Assumptions" in your report.
 - ${o.delegate ? "You may delegate with the subagent tool. Keep fan-out small; you are responsible for your subagents' results and for answering their questions." : "Do the work yourself; you cannot spawn subagents."}
 - Do not start servers or background processes. Keep builds/tests scoped to your change unless told otherwise.
 - Do not commit, push, or rewrite git history unless your task explicitly says so.
@@ -587,7 +587,7 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 		].join(" "),
 		promptSnippet: "Delegate context-heavy work (search, analysis, independent edits, test runs) to subagents with fresh context",
 		promptGuidelines: [
-			"Use subagent to keep your own context small: delegate searching, reading many files, and verbose test/build runs, and keep only the compact reports.",
+			"Use subagent when work can run in parallel, needs a fresh view, or would flood your context (broad searches, many files, verbose builds). Do small lookups and single-file edits yourself.",
 			"Run several subagent tasks in one call only when they are independent; give each file-editing task a disjoint `owns` list.",
 			"After subagent returns questions, answer them with subagent_continue before doing anything else that depends on that batch.",
 		],
