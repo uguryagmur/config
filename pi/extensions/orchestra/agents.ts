@@ -5,7 +5,7 @@
  *   name: rpi-researcher
  *   description: What the role is for (shown to the orchestrating model)
  *   tools: read, grep, find, ls, bash, write    # allowlist; omit = pi defaults
- *   model: anthropic/claude-sonnet-5-5           # optional default
+ *   model: anthropic/claude-sonnet-5-6           # optional default
  *   thinking: medium                             # optional default
  *   delegate: false                              # may this role spawn its own subagents?
  *   ---

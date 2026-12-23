@@ -2,7 +2,7 @@
  * tps - generation speed in the footer: tokens per second of the last reply, time to first
  * token, and the average of the current model in this session.
  *
- *   42 tok/s · first token 1.3s · claude-sonnet-5-5 avg 38 tok/s
+ *   42 tok/s · first token 1.3s · claude-sonnet-5-6 avg 38 tok/s
  *
  * /tps shows the averages of every model used in this session. Subagent speeds are in their
  * batch results and in /agents (orchestra extension). PI_TPS=0 turns the footer item off.

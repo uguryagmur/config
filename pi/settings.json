@@ -1,9 +1,9 @@
 {
   "$schema": "https://pi.dev/schemas/settings.schema.json",
-  "lastChangelogVersion": "1.10.0",
+  "lastChangelogVersion": "1.11.0",
   "defaultProvider": "anthropic",
-  "defaultModel": "claude-sonnet-5-5",
-  "defaultThinkingLevel": "high",
+  "defaultModel": "claude-sonnet-5-6",
+  "defaultThinkingLevel": "medium",
   "hideThinkingBlock": false,
   "packages": [
     "~/Shop/config/pi",
