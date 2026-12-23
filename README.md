@@ -255,6 +255,7 @@ flowchart TD
 | `data-flow-analysis` | follow one piece of data through the code: every function, branch and shape change | a report with flowchart, call-sequence and data-shape diagrams |
 | `parallel-orchestration` | split a big job into waves of independent tasks, each owning different files, and run them side by side | integrated, verified changes |
 | `ralph-loop` | run the same prompt again and again with a fresh agent, one backlog item per round, e.g. overnight; every round uses the model you have selected (good for a small local model) | commits per item, a log |
+| `debug` | something fails and nobody knows why: reproduce it with one command, narrow it down, prove the cause with a prediction, only then fix it | the cause with evidence, a small fix, a regression test |
 | `cpp-verify` | C++ changes that touch concurrency or a hot path: sanitizers in separate builds (only new findings count), repeated thread-sanitizer runs, benchmarks compared with a significance test | a verdict table: baseline, now, verdict |
 | `learn-mode` | an optional layer for human mode so **you** learn while the AI works: guess before reading the research, explain the riskiest phase before approving, answer three questions after each phase, write the hot-path work packages yourself | `learned.md` |
 | `harness-eval` | measure your own setup instead of believing it: the same small task in two variants of the skills or settings, compared on cost, time and review loops | a results table |
