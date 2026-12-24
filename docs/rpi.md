@@ -150,14 +150,35 @@ keeps public APIs compatible unless you ask for a break, and pins untested behav
 
 For tasks where the idea itself is unknown ("find a faster algorithm for ...", "find a strategy that beats ...").
 Say in the task that it is a discovery task. It runs the [idea-discovery](../pi/skills/idea-discovery/README.md)
-steps first and then builds the winner:
+steps first and then builds the winner.
+
+### Your part, step by step
+
+1. **Start** with the goal, how success is measured, and your limits:
+
+   ```text
+   /rpi human Discovery task: find a faster way to deduplicate our 50 GB log files. Success: at least 30% less
+   wall time than `sort -u` on the sample in data/logs, same output. Limits: 16 GB RAM, no new services.
+   ```
+2. **Correct the frame.** pi shows `discovery/frame.md` and asks. This is your most important moment, because every idea
+   is judged by it. Is the metric what you really want? Are all costs included? When is an idea dead?
+3. **Wait.** pi collects ideas, builds the data, runs the tests and audits what passed. `/rpi status` shows how many ideas
+   were tried and the best corrected p so far.
+4. **Decide at the gate.** Read `discovery/decision.md` first, then `significance.md` and the red team's risks of the
+   chosen idea. Approve it, or ask for another round and say what should be different.
+5. **Go** continues with research, plan and implementation of the winner. **No-go** ends the run; `graveyard.md` keeps what
+   did not work and why.
+
+### What happens in each stage
 
 | Stage | What happens | Who |
 |---|---|---|
 | baseline | `discovery/frame.md`: metric and baseline, test protocol (holdout, costs, sample size, variant budget), kill criteria, rubric, lenses | strategist |
 | discover | dossier (sourced facts, data, prior art) → idea cards from 3-5 lenses → depth round → two screeners → shortlist | gatherers, ideators, strategist, screeners |
-| experiment | one shared data set, audited once and locked (`discovery/data/`) → preregistrations locked (`rpi_config preregister`) → experiments in parallel → audits of every pass → significance after counting every test → red team of ≤ 3 finalists → `discovery/decision.md` → gate `discovery` | worker, screeners, experimenters, experiment auditor, red team, strategist |
+| experiment | one shared data set, audited once and locked (`discovery/data/`) → preregistrations locked (`rpi_config preregister`) → experiments in parallel, each with one run on the locked holdout → audits of every pass → significance after counting every test → red team of ≤ 3 finalists → `discovery/decision.md` → gate `discovery` | worker, screeners, experimenters, experiment auditor, red team, strategist |
 | then | **go** → research / plan / implement build the chosen idea; **no-go** with budget → another round from `discovery/graveyard.md`; **no-go** → done | |
+
+### What keeps the result honest
 
 A result counts only if its test was locked before the experiment ran, the data did not change in between, and every
 pass is audited. The tools check all three.

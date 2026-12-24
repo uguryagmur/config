@@ -33,8 +33,10 @@ dev                      # tmux session "myapp": nvim left, pi right
    (`Tab` = next file, `q` = close). nvim reloads files that pi edited.
 5. **Keep or reject:** in a normal buffer `]h` jumps to the next change, `Space g k` keeps it,
    `Space g x` undoes it. Or tell pi what to redo.
-6. **Commit** when you are happy: `git commit` in a shell pane (`Ctrl+/` `-` opens one).
-7. **Leave:** `Ctrl+/` `d`. Everything keeps running. `dev` in the same folder brings it back.
+6. **Commit** when you are happy: `/commit` in pi writes the messages for you (it does not push), or use `git commit` in
+   a shell pane (`Ctrl+/` `-` opens one).
+7. **See what it cost:** every request ends with a [cost report](pi.md#what-a-request-cost); `/cost` shows the whole session.
+8. **Leave:** `Ctrl+/` `d`. Everything keeps running. `dev` in the same folder brings it back.
 
 ## Which way of working?
 
@@ -43,6 +45,8 @@ Start with the smallest one that fits.
 | Your task | Use | You do |
 |---|---|---|
 | a question, a fix, a change in a few files | just ask pi | review the diff |
+| something fails and you do not know why | `/skill:debug <what fails>` | read the proven cause |
+| check your changes before a commit or merge | `/skill:review-diff` | choose which findings to fix |
 | understand a part of the code properly | `/skill:rpi-research <question>` | read the document |
 | a change you want planned first | `/skill:rpi-plan <task>`, then `/skill:rpi-implement <plan>` | correct the plan |
 | a bigger or risky change | [`/rpi <task>`](rpi.md), human mode | approve the research, the plan and the result |

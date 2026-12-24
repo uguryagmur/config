@@ -58,6 +58,9 @@ that loader. Rail: experiments need `discovery/data/CARD.md`.
 
 ## 5. Discovery: holdout data under lock
 
+**Done**, a bit differently from the plan below: the holdout is not copied but hidden, and the experimenter opens it itself
+with `release_holdout` ([docs](docs/rpi.md#what-keeps-the-result-honest)).
+
 **Why:** "use the holdout once, at the end" is only an instruction today; nothing stops an
 experimenter from tuning on it.
 **How:** the data step (idea 4) writes the holdout rows to `discovery/data/holdout/` and
@@ -67,6 +70,9 @@ holdout into the experiment folder and logs the time. The auditor checks that th
 result was produced after the release.
 
 ## 6. Discovery: multiple-testing correction across the run
+
+**Done**, a bit differently: Holm over the **ideas** decides, because each idea meets the holdout once. Ideas × variants is
+shown next to it as the strict number.
 
 **Why:** the more ideas and parameter variants a run tries, the more likely one of them looks
 good by luck. Each experiment counts its own variants, but nobody counts across the run.
