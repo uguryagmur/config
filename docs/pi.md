@@ -37,7 +37,7 @@ Once per machine: `/login` → Anthropic.
 | `/skill:<name> <request>` | use a skill |
 | `/rpi`, `/orchestra`, `/agents`, `/tps` | the flow, models per role, subagent reports, speed |
 | `/commit [hint]` | commit the current changes, split by topic, brief messages, no push (`pi/prompts/commit.md`) |
-| `/cost` | what this session cost, per role and model |
+| `/cost` | what this session cost, per role, model and subagent call |
 | `/reload` | load changed skills, keys and extensions |
 | `/hotkeys`, `/session` | all active keys / tokens and cost of this session |
 | `!command` / `!!command` | run a shell command, with / without showing the output to the model |
@@ -107,23 +107,37 @@ measured. `/tps` lists all models; `PI_TPS=0` turns it off.
 Every request ends with a report. Only you see it, it is not sent to the model:
 
 ```text
-Cost $0.535 · 3m12s · session $1.05
-who            model                        turns    cost  share
-worker ×2      anthropic/claude-sonnet-5-6     31  $0.275    51%
-main           anthropic/claude-sonnet-5-6     12  $0.142    27%
-cache warming  anthropic/claude-sonnet-5-6      -  $0.091    17%
-scout          qwen-local/qwen4-35b-a3b         7  $0.027     5%
-all subagents                                      $0.302    56%
-output $0.335 · cache read $0.190 · input $0.010
+Cost of this request $0.541 · 3m12s
+who                        model                        turns  tools    cost  share
+worker                     anthropic/claude-sonnet-5-6     31     40  $0.275    51%
+main                       anthropic/claude-sonnet-5-6     12     15  $0.142    26%
+cache warming              anthropic/claude-sonnet-5-6      -      -  $0.091    17%
+scout ×2                   qwen-local/qwen4-35b-a3b         8     11  $0.033     6%
+all subagents                                                         $0.308    57%
+
+every subagent call (3)
+worker#1: fix the parser   anthropic/claude-sonnet-5-6     31     40  $0.275    51%
+  └ scout#1: find callers  qwen-local/qwen4-35b-a3b         7      9  $0.027     5%
+    └ scout#1: deeper      qwen-local/qwen4-35b-a3b         1      2  $0.006     1%
+
+this request                                                          $0.541
+earlier requests (/cost)                                              $0.511
+session = footer                                                       $1.05
+output $0.340 · cache read $0.190 · input $0.011
 ```
 
 - **who:** `main` is your conversation, then one line per subagent role and model (`×2` = two tasks). Subagents of
   subagents have their own line. A wide window also shows the tokens.
+- **turns / tools:** how often the model answered, and how many tool calls it made.
+- **every subagent call:** one line per call, and below it the calls it made itself. Only the first 25 are shown;
+  `Ctrl+O` shows all.
+- **session = footer:** the `$` in the footer counts the whole session. The last lines show how much of it is this request
+  and how much came before; `/cost` splits the whole session.
 - **cache warming:** pi refreshes the provider's prompt cache while a request runs and up to 30 minutes after it, so that
   your next message is cheap and quick. In big conversations this adds up. What it spends while you are away is in
   the next report. `"cacheWarming": "streaming"` in `pi/settings.json` stops it between requests, `"off"` everywhere.
 - **compaction:** the summary pi writes when the conversation gets too long.
-- The `$` in the footer and `/session` include running subagents too, a few seconds behind.
+- While subagents run, the footer and `/session` include them a few seconds behind.
 - `/cost` shows the same table for the whole session. `PI_COST=0` turns the report after each request off.
 - The numbers are list prices times tokens, as pi calculates them; your invoice decides.
 

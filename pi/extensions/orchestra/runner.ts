@@ -15,7 +15,7 @@ import * as path from "node:path";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { Message, Usage } from "@earendil-works/pi-ai";
 import type { AgentDef } from "./agents.ts";
-import { parseNote, SUBAGENT_KIND, UsageLedger } from "./costs.ts";
+import { countToolCalls, type LedgerRow, parseNote, SUBAGENT_KIND, UsageLedger } from "./costs.ts";
 import { isDelta, SpeedMeter } from "./speed.ts";
 import { ASK_MARKER, ENV, emptyUsage, type Mode, oneLine, type UsageStats } from "./shared.ts";
 
@@ -388,7 +388,7 @@ export class ChildAgent {
 					this.resumeIfAnswered();
 					const u = msg.usage;
 					this.usage.turns++;
-					this.spend(u, { provider: msg.provider, model: msg.responseModel ?? msg.model }, 1);
+					this.spend(u, { provider: msg.provider, model: msg.responseModel ?? msg.model }, 1, countToolCalls(msg.content));
 					this.usage.contextTokens = u?.totalTokens ?? this.usage.contextTokens;
 					this.speed.end(u?.output ?? 0);
 					this.model = msg.model ? `${msg.provider}/${msg.model}` : this.model;
@@ -446,8 +446,8 @@ export class ChildAgent {
 		}
 	}
 
-	/** Counts usage in this task's total and in the ledger (role and model default to this task's own). */
-	private spend(u: Usage | undefined, by: { provider?: string; model?: string; role?: string; task?: string; turns?: number } = {}, turns = by.turns ?? 0) {
+	/** Counts usage in this task's total and in the ledger (role, id and model default to this task's own). */
+	private spend(u: Usage | undefined, by: Partial<LedgerRow> = {}, turns = by.turns ?? 0, tools = by.tools ?? 0) {
 		if (!u) return;
 		this.usage.input += u.input ?? 0;
 		this.usage.output += u.output ?? 0;
@@ -456,7 +456,20 @@ export class ChildAgent {
 		this.usage.cost += u.cost?.total ?? 0;
 		const own = this.model ?? this.opts.model ?? "unknown/unknown";
 		const slash = own.indexOf("/");
-		this.ledger.add(by.role ?? this.opts.role.name, by.task ?? this.id, by.provider ?? own.slice(0, slash), by.model ?? own.slice(slash + 1), u, turns);
+		this.ledger.add(
+			{
+				role: by.role ?? this.opts.role.name,
+				task: by.task ?? this.id,
+				// a call of this task: seen from here its parent is the child's main session ("-")
+				parent: by.task ? (by.parent && by.parent !== "-" ? by.parent : this.id) : "-",
+				label: by.label ?? this.opts.label,
+				provider: by.provider ?? own.slice(0, slash),
+				model: by.model ?? own.slice(slash + 1),
+			},
+			u,
+			turns,
+			tools,
+		);
 	}
 
 	private handleUiRequest(rec: any) {

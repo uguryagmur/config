@@ -19,28 +19,35 @@ const usage = (output: number, cacheRead: number) => ({
 // ---- a child's events -> ledger -----------------------------------------------------------
 const child = new ChildAgent({ role: { name: "worker" }, crumb: "main > worker#1", model: "anthropic/claude-sonnet-5-6", task: "t", label: "worker#1" } as any);
 const feed = (rec: any) => (child as any).handleLine(JSON.stringify(rec));
-const assistant = (out: number, model = "claude-sonnet-5-6") => ({ type: "message_end", message: { role: "assistant", provider: "anthropic", model, content: [{ type: "text", text: "hi" }], usage: usage(out, 1000), stopReason: "stop" } });
+const assistant = (out: number, model = "claude-sonnet-5-6") => ({ type: "message_end", message: { role: "assistant", provider: "anthropic", model, content: [{ type: "text", text: "hi" }, { type: "toolCall", name: "bash" }], usage: usage(out, 1000), stopReason: "stop" } });
 feed(assistant(100));
 feed(assistant(50));
-feed({ type: "entry_appended", entry: { type: "usage", kind: "subagent", provider: "qwen-local", model: "qwen", note: "scout abc12345 +7", usage: usage(20, 0) } });
+feed({ type: "entry_appended", entry: { type: "usage", kind: "subagent", provider: "qwen-local", model: "qwen", note: "scout abc12345 +7/9 - scout#1: find callers", usage: usage(20, 0) } });
+feed({ type: "entry_appended", entry: { type: "usage", kind: "subagent", provider: "qwen-local", model: "qwen", note: "scout deep0001 +1/2 abc12345 scout#1: deeper", usage: usage(5, 0) } });
 feed({ type: "entry_appended", entry: { type: "usage", kind: "cache_warm", provider: "anthropic", model: "claude-sonnet-5-6", usage: usage(0, 5000) } });
 feed({ type: "compaction_end", result: { usage: usage(30, 0) } });
 feed({ type: "entry_appended", entry: { type: "custom", customType: "x" } });
-const expected = [usage(100, 1000), usage(50, 1000), usage(20, 0), usage(0, 5000), usage(30, 0)].reduce((s, u) => s + u.cost.total, 0);
+const expected = [usage(100, 1000), usage(50, 1000), usage(20, 0), usage(5, 0), usage(0, 5000), usage(30, 0)].reduce((s, u) => s + u.cost.total, 0);
 ok("task total = messages + nested + cache warming + compaction", near(child.usage.cost, expected), `${child.usage.cost} vs ${expected}`);
 
 const appended: any[] = [];
 const pi: any = { appendUsage: (r: any) => appended.push({ type: "usage", ...r }) };
 c.recordUsage(pi, child.ledger);
-ok("one usage entry per role and model", appended.length === 2, JSON.stringify(appended));
+ok("one usage entry per role and model", appended.length === 3, JSON.stringify(appended));
 ok("nothing is lost on the way to the parent", near(appended.reduce((s, r) => s + r.usage.cost.total, 0), expected));
 const nested = appended.find((r) => r.note.startsWith("scout"));
-ok("a nested subagent keeps its role, task id, model and turns", nested?.note === "scout abc12345 +7" && nested.model === "qwen", JSON.stringify(nested));
+ok("a nested subagent keeps its role, task id, model and turns", nested?.note === `scout abc12345 +7/9 ${child.id} scout#1: find callers` && nested.model === "qwen", JSON.stringify(nested));
 c.recordUsage(pi, child.ledger);
-ok("a second collection adds nothing (no double counting)", appended.length === 2);
+ok("a second collection adds nothing (no double counting)", appended.length === 3);
 feed(assistant(10));
 c.recordUsage(pi, child.ledger);
-ok("later work is added as the difference only", appended.length === 3 && near(appended[2].usage.cost.total, usage(10, 1000).cost.total));
+ok("later work is added as the difference only", appended.length === 4 && near(appended[3].usage.cost.total, usage(10, 1000).cost.total));
+
+const tree = c.callTree(appended);
+ok("every call is listed, with its own calls below it", JSON.stringify(tree.map((x: any) => [x.depth, x.label, x.turns, x.tools])) === JSON.stringify([[0, "worker#1", 3, 3], [1, "scout#1: find callers", 7, 9], [2, "scout#1: deeper", 1, 2]]), JSON.stringify(tree));
+ok("the calls add up to the subagents' cost", near(tree.reduce((s: number, x: any) => s + x.cost, 0), appended.reduce((s, r) => s + r.usage.cost.total, 0)));
+ok("calls whose parent is not in this period are still listed", c.callTree(appended.filter((r) => !r.note.startsWith("worker"))).length === 2);
+ok("notes of the first version still work", c.parseNote("scout abc +7").turns === 7 && c.parseNote("scout abc +7").label === "scout");
 
 // ---- event stream: complete lines, and no long pauses in the UI process -----------------------
 const { lineReader, isUsedEvent } = await import(`${RT}/pkg/extensions/orchestra/runner.ts`);
@@ -109,5 +116,11 @@ for (const width of [40, 70, 95, 140]) {
 	ok(`rendered lines fit ${width} columns`, lines.every((l: string) => l.replace(/\x1b\[[0-9;]*m/g, "").length <= width), lines.join("\n"));
 	if (width >= 95) console.log(lines.join("\n"));
 }
+const flat = c.reportLines(first, 138).table.join("\n");
+ok("the table ends with the footer's total and explains the rest", /this request +\$0\.\d+/.test(flat) && /earlier requests \(\/cost\) +\$0\.5/.test(flat) && flat.includes(`session = footer`) && flat.trimEnd().endsWith(c.money(first.sessionCost)), flat);
+const lots = { ...first, calls: Array.from({ length: 30 }, (_, i) => ({ label: `scout#${i}`, depth: 0, model: "a/b", turns: 1, tools: 0, cost: 0.01, tokens: 1 })) };
+ok("long lists are shortened until expanded", c.reportLines(lots, 138).table.some((l: string) => l.includes("5 more (Ctrl+O)")) && c.reportLines(lots, 138, true).table.some((l: string) => l.includes("scout#29")));
+const { calls: _c, ...old } = first;
+ok("reports saved by the previous version still render", c.reportLines(old, 100).table.length > 3);
 console.log(fail ? `\n${fail} FAILED` : "\nall passed");
 if (fail) process.exit(1);
