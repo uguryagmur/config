@@ -5,6 +5,7 @@
  *   subagent / subagent_continue   run agents (parallel, owned files, questions)  subagent.ts
  *   ask_parent + ownership guard   child side of the protocol                     parent.ts
  *   sandboxed bash                 child side: owned paths writable, network by role  sandbox.ts
+ *   locked holdout                 discovery: hidden until release_holdout        holdout.ts
  *   rpi_* tools + /rpi             research -> plan -> implement flow             rpi.ts
  *   intentional compaction         orchestrator context at N% -> handoff.md       index.ts
  *   ralph_loop                     fresh-context loop over PROMPT.md              ralph.ts
@@ -18,6 +19,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { registerCommands } from "./commands.ts";
 import { contextPressure, loadConfig } from "./config.ts";
 import { registerCosts } from "./costs.ts";
+import { registerHoldout } from "./holdout.ts";
 import { registerChildSide } from "./parent.ts";
 import { registerRalph } from "./ralph.ts";
 import { registerReports } from "./reports.ts";
@@ -68,7 +70,7 @@ export default function orchestra(pi: ExtensionAPI) {
 	}
 
 	registerChildSide(pi, host);
-	registerSandbox(pi);
+	registerHoldout(pi, registerSandbox(pi));
 	registerSubagentTools(pi, host);
 
 	if (top) {

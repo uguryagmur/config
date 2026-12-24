@@ -20,6 +20,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { createBashToolDefinition, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { loadConfig } from "./config.ts";
+import { holdoutLock, type Lock } from "./holdout.ts";
 import { matchesAny, normalizePattern, relativeInside, staticPrefix } from "./ownership.ts";
 import { readIdentity } from "./shared.ts";
 
@@ -34,6 +35,8 @@ export interface SandboxOptions {
 	network: boolean;
 	/** Extra writable directories (absolute, or starting with ~/). */
 	writable: string[];
+	/** Asked before every command: locked holdout data (holdout.ts). */
+	lock?: () => Lock;
 	/** Never treated as ignorable build output, although often gitignored. */
 	artifactsDir: string;
 }
@@ -80,7 +83,6 @@ export class Sandbox {
 			for (const dir of this.ownedDirs(cwd)) bind(dir);
 		}
 		for (const p of o.writable) bind(p.replace(/^~(?=\/|$)/, home));
-		if (!o.network) args.push("--unshare-net");
 		args.push("--chdir", cwd);
 		this.args = args;
 	}
@@ -108,8 +110,15 @@ export class Sandbox {
 		return r.status === 0 ? undefined : (r.error?.message ?? r.stderr.trim()) || `bwrap exited with ${r.status}`;
 	}
 
+	lock(): Lock {
+		return this.o.lock?.() ?? { hidden: [], offline: false };
+	}
+
 	wrap(command: string, shell = "bash"): string {
-		return `exec bwrap ${[...this.args, "--", shell, "-c", command].map(quote).join(" ")}`;
+		const { hidden, offline } = this.lock();
+		const extra = hidden.flatMap((dir) => ["--tmpfs", dir, "--remount-ro", dir]); // an empty folder
+		if (offline || !this.o.network) extra.push("--unshare-net");
+		return `exec bwrap ${[...this.args, ...extra, "--", shell, "-c", command].map(quote).join(" ")}`;
 	}
 
 	/**
@@ -206,15 +215,16 @@ export class Sandbox {
 		const where = this.scratch
 			? `You can change ${this.o.owns?.length ? this.o.owns.join(", ") : "no project files"}; other changes in the project are private to you and dropped when you finish, so builds and tests work normally.`
 			: "You can change the project; the rest of the disk is read-only.";
-		return `Runs in a sandbox. ${where} /tmp and tool caches are writable.${this.scratch ? " Processes left in the background end with the command." : ""} Network: ${this.o.network ? "on" : "off (localhost only inside one command)"}.`;
+		return `Runs in a sandbox. ${where} /tmp and tool caches are writable.${this.scratch ? " Processes left in the background end with the command." : ""} Network: ${!this.o.network ? "off (localhost only inside one command)" : this.lock().offline ? "off until release_holdout" : "on"}.`;
 	}
 }
 
 /** Hints for failures the sandbox causes, so the agent does not hunt for another reason. */
-export function hints(output: string, network: boolean): string[] {
+export function hints(output: string, network: boolean, lock?: Lock): string[] {
 	const out: string[] = [];
+	if (lock?.hidden.length && /holdout/i.test(output)) out.push("data/holdout/ is locked and looks empty to you. An experimenter opens it with release_holdout after choosing its variant on validation.");
 	if (/read-only file system/i.test(output)) out.push("The sandbox made that path read-only for you. If the task needs it, say so in your report or ask_parent.");
-	if (!network && /could not resolve|name resolution|network is unreachable|ENOTFOUND|EAI_AGAIN|failed to connect|could not connect/i.test(output)) out.push("The network is off for your role. If the task needs a download, say so in your report or ask_parent.");
+	if ((!network || lock?.offline) && /could not resolve|name resolution|network is unreachable|ENOTFOUND|EAI_AGAIN|failed to connect|could not connect/i.test(output)) out.push(`The network is off ${network ? "until the holdout is released" : "for your role"}. If the task needs a download, say so in your report or ask_parent.`);
 	return out;
 }
 
@@ -231,9 +241,9 @@ function sweep() {
 }
 
 /** Child side: replaces this subagent's bash tool. */
-export function registerSandbox(pi: ExtensionAPI) {
+export function registerSandbox(pi: ExtensionAPI): () => boolean {
 	const identity = readIdentity();
-	if (identity.depth === 0 || process.env.PI_SANDBOX === "0") return;
+	if (identity.depth === 0 || process.env.PI_SANDBOX === "0") return () => false;
 	let sandbox: Sandbox | undefined;
 
 	pi.on("session_start", async (_event, ctx) => {
@@ -246,7 +256,7 @@ export function registerSandbox(pi: ExtensionAPI) {
 		const network = config.sandbox.network.includes(identity.role ?? "");
 		try {
 			sweep();
-			sandbox = new Sandbox({ cwd: ctx.cwd, owns: identity.owns ?? (canEdit ? undefined : []), network, writable: config.sandbox.writable, artifactsDir: config.artifactsDir });
+			sandbox = new Sandbox({ cwd: ctx.cwd, owns: identity.owns ?? (canEdit ? undefined : []), network, lock: () => holdoutLock(ctx.cwd, config.artifactsDir, identity), writable: config.sandbox.writable, artifactsDir: config.artifactsDir });
 			const problem = sandbox.problem();
 			if (problem) throw new Error(problem);
 		} catch (error) {
@@ -269,7 +279,7 @@ export function registerSandbox(pi: ExtensionAPI) {
 			description: `${bash.description} ${box.describe()}`,
 			execute(id, params, signal, onUpdate, toolCtx) {
 				const run = async () => {
-					const extra = (output: string) => [...box.settle(), ...hints(output, network)].map((n) => `[sandbox] ${n}`).join("\n");
+					const extra = (output: string) => [...box.settle(), ...hints(output, network, box.lock())].map((n) => `[sandbox] ${n}`).join("\n");
 					try {
 						const result = await bash.execute(id, params, signal, onUpdate, toolCtx);
 						const note = extra(result.content.map((c) => (c.type === "text" ? c.text : "")).join("\n"));
@@ -291,6 +301,7 @@ export function registerSandbox(pi: ExtensionAPI) {
 		sandbox?.dispose();
 		sandbox = undefined;
 	});
+	return () => sandbox !== undefined;
 }
 
 /** For /orchestra show. */

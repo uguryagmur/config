@@ -9,7 +9,7 @@ own commit, then mark it done here (with the commit) instead of deleting it.
 | 2 | [Cost breakdown by role](#2-cost-breakdown-by-role) | **done** (`/rpi cost`, `costs.md`) |
 | 3 | [Sandboxed shell for subagents](#3-sandboxed-shell-for-subagents) | **done** (`sandbox.ts`, [docs](docs/pi.md#the-sandbox)) |
 | 4 | [Discovery: one shared, audited data step](#4-discovery-one-shared-audited-data-step) | **done** (`discovery/data/`, `audit-data.md`) |
-| 5 | [Discovery: holdout data under lock](#5-discovery-holdout-data-under-lock) | open |
+| 5 | [Discovery: holdout data under lock](#5-discovery-holdout-data-under-lock) | **done** (`release_holdout`, `holdout.log`; hidden instead of copied) |
 | 6 | [Discovery: multiple-testing correction across the run](#6-discovery-multiple-testing-correction-across-the-run) | **done** (Holm over ideas decides, ideas × variants shown) |
 | 7 | [Prompt templates for daily requests](#7-prompt-templates-for-daily-requests) | **partly done** (`/commit`; the others when needed) |
 | 8 | [A debugging skill](#8-a-debugging-skill) | **done** (`debug`) |

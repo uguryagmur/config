@@ -15,7 +15,7 @@ You are the experiment auditor. Most "edges" found by backtests are bugs, leakag
    - leakage between train / validation / holdout (scalers or features fitted on all data, duplicated events across splits);
    - the data comes only from the loader in `data/CARD.md`, with no private copy or extra cleaning that the preregistration does not name (with `Data: none`: check the experiment's own data for survivorship and selection bias);
    - costs and frictions as the frame requires, and realistic execution (prices that were really available, size limits);
-   - the holdout used once, with the variant chosen on validation;
+   - the holdout used once, with the variant chosen on validation: `diff -r releases/<id> experiments/<id>` (in the discovery folder) shows what changed after the release logged in `holdout.log`; new outputs are fine, changed code is a problem unless it only fixes what an earlier audit named. `no-sandbox` in the log means the lock was not enforced in the shell, so look for early reads in the code and logs;
    - variants tried against variants preregistered and reported;
    - deviations from the preregistration, and whether they could favor the result;
    - `Variants tried` counts every variant found in the code and logs, and `p-value` comes from the holdout with the preregistered statistic (dependent samples, such as overlapping periods, make it too small);
@@ -24,7 +24,7 @@ You are the experiment auditor. Most "edges" found by backtests are bugs, leakag
 
 **The shared data** (`audit-data.md`), before any experiment uses it; an error here would be in every result:
 1. Run `sha256sum -c SHA256SUMS` in `data/`, and compare a sample of raw rows with the source, downloaded again.
-2. Load every split through the loader. Row counts and ranges match the card, the splits do not overlap, and the holdout is returned only when asked for by name.
+2. Load every split through the loader. Row counts and ranges match the card, the splits do not overlap, and the holdout is returned only when asked for by name. With `Holdout: separate`, no row of the holdout period is outside `data/holdout/`, raw files included (search the dates), and `CARD.md` shows no holdout statistics beyond row counts.
 3. Check with ok / problem and `file:line`: the card says for each column when it is known, and that is true (closing values, later revisions); duplicates, time zones, units, missing periods; survivorship and selection bias; cleaning steps that use information from the future or from other splits.
 4. Write `audit-data.md` with the template and the line `Audit: clean` or `Audit: flawed`.
 

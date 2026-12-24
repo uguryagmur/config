@@ -60,6 +60,13 @@ export async function checkData(dir: string, lock: DataLock | undefined): Promis
 		const m = line.match(/^([0-9a-f]{64}) [ *](?:\.\/)?(.+)$/);
 		if (m) sums[m[2]] = m[1];
 	}
+	if (!lock) {
+		// (data locked before the holdout rule existed goes on without it)
+		const holdout = keyLine(card, "Holdout");
+		const separate = Object.keys(sums).some((f) => f.startsWith("holdout/"));
+		if (holdout !== "separate" && holdout !== "none") problems.push('data/CARD.md needs a "Holdout: separate" line, with every holdout row (raw files too) only under data/holdout/, or "Holdout: none" and why the test needs no unseen data');
+		else if (holdout === "separate" && !separate) problems.push('data/CARD.md says "Holdout: separate", but SHA256SUMS lists no file under holdout/');
+	}
 	const loader = keyValue(card, "Loader")?.replace(/^\.\//, "");
 	if (!loader) problems.push('data/CARD.md needs a "Loader: <file>" line: the one module every experiment loads the data with');
 	else if (!sums[loader]) problems.push(`data/SHA256SUMS does not list the loader ${loader}`);

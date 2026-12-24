@@ -87,10 +87,15 @@ Rejected: one line each.
 `data/` holds the raw files as downloaded, cleaned files if needed, one loader and this card. When it is complete, run
 `sha256sum <loader> <every data file> > SHA256SUMS` inside `data/`; paths there are relative to `data/`.
 
+Every row of the holdout period goes **only** into `data/holdout/`, also the raw files: split a download that spans both and
+delete the original, also from `/tmp`. pi hides that folder from experimenters until they have chosen their variant, so
+the loader must work for train and validation without it. Write no holdout statistics into the card except row counts.
+
 ```markdown
 # Data card
 Data: shared             <- required line: "Data: shared", or "Data: none" and why no common data is needed
 Loader: loader.py        <- required line when shared: the only way experiments read the data
+Holdout: separate        <- required line when shared: "Holdout: separate", or "Holdout: none" and why no unseen data is needed
 ## Files                 (file, source URL, retrieved when, period, rows, exact download command)
 ## Columns               (name, meaning, unit, type, **when it is known** relative to the decision)
 ## Cleaning              (each step, and how many rows it changed or dropped)
@@ -121,6 +126,15 @@ Audit: clean             <- required line: "Audit: clean" or "Audit: flawed"
 ## Metrics                 (primary + secondary, with uncertainty)
 ## Pass criteria           (on validation, then holdout)
 ## Kill criteria           (idea-specific + the frame's global ones)
+```
+
+## experiments/<id>/validation.md (experimenter) - before the holdout is released
+
+```markdown
+# Validation: <id>
+Chosen variant: B        <- required line: the one variant that will meet the holdout
+## Numbers               (every variant on train / validation, with uncertainty)
+## Why this one          (by the preregistered criteria)
 ```
 
 ## results-<id>.md (experimenter)

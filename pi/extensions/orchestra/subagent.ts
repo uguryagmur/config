@@ -27,6 +27,7 @@ import {
 	rebasePatterns,
 	relativeInside,
 } from "./ownership.ts";
+import { isReleaseFile } from "./holdout.ts";
 import { recordUsage } from "./costs.ts";
 import { ChildAgent, type ChildStatus, PROVIDER_ERROR, setConcurrencyLimit } from "./runner.ts";
 import { fmtSeconds, fmtTps } from "./speed.ts";
@@ -453,7 +454,7 @@ async function finalText(pi: ExtensionAPI, batch: Batch, mode: Mode): Promise<{ 
 	if (batch.snapshot && batch.snapshotCwds) {
 		const after = await gitSnapshots(pi, batch.snapshotCwds);
 		if (after) {
-			const changed = changedFiles(batch.snapshot, after);
+			const changed = changedFiles(batch.snapshot, after).filter((f) => !isReleaseFile(f));
 			const outside: string[] = [];
 			for (const abs of changed) {
 				const owned = batch.tasks.some((t) => {

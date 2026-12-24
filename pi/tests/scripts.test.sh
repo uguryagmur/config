@@ -101,10 +101,19 @@ ok "shards: without --exact an exclusive directory is granted whole" $([[ $out =
 pr=$skills/idea-discovery/scripts/prereg.sh d=$tmp/disc
 mkdir -p "$d/data"; echo "# prereg" >"$d/prereg-A.md"
 out=$("$pr" seal "$d" A 2>&1); ok "prereg: no lock without the data card" $(($? == 1 ? 0 : 1)) "$out"
-printf 'Data: shared\nLoader: l.py\n' >"$d/data/CARD.md"; echo 1 >"$d/data/l.py"; (cd "$d/data" && sha256sum l.py >SHA256SUMS)
+printf 'Data: shared\nHoldout: separate\nLoader: l.py\n' >"$d/data/CARD.md"; echo 1 >"$d/data/l.py"; (cd "$d/data" && sha256sum l.py >SHA256SUMS)
+out=$("$pr" seal "$d" A 2>&1); ok "prereg: no lock while the holdout is not separate" $([[ $out == *"no file under holdout/"* ]] && echo 0 || echo 1) "$out"
+mkdir -p "$d/data/holdout"; echo h >"$d/data/holdout/h.csv"; (cd "$d/data" && sha256sum l.py holdout/h.csv >SHA256SUMS)
 out=$("$pr" seal "$d" A 2>&1); ok "prereg: no lock without a data audit" $([[ $out == *audit-data.md* ]] && echo 0 || echo 1) "$out"
 echo "Audit: clean" >"$d/audit-data.md"
 "$pr" seal "$d" A >/dev/null 2>&1; ok "prereg: locks with audited data" $?
+printf 'Verdict: pass\n' >"$d/results-A.md"; echo "Audit: clean" >"$d/audit-A.md"
+out=$("$pr" verify "$d" 2>&1); ok "prereg: a pass needs a released holdout" $([[ $? -ne 0 && $out == *"without a logged release"* ]] && echo 0 || echo 1) "$out"
+mkdir -p "$d/experiments/A"; echo v >"$d/experiments/A/validation.md"
+echo "A  2026-01-01T00:00:00Z  $(sha256sum "$d/experiments/A/validation.md" | cut -d' ' -f1)  sandbox" >"$d/holdout.log"
+out=$("$pr" verify "$d" 2>&1); ok "prereg: ... and is fine with one" $? "$out"
+echo v2 >"$d/experiments/A/validation.md"
+out=$("$pr" verify "$d" 2>&1); ok "prereg: a choice changed after the release is found" $([[ $? -ne 0 && $out == *validation.md* ]] && echo 0 || echo 1) "$out"
 echo 2 >"$d/data/l.py"
 out=$("$pr" verify "$d" 2>&1); ok "prereg: verify notices changed data" $([[ $? -ne 0 && $out == *l.py* ]] && echo 0 || echo 1) "$out"
 

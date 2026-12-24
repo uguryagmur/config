@@ -224,6 +224,8 @@ damage your project or home folder. Your own session (`main`) is not sandboxed.
 - The subagent is told when a change was undone or a path is read-only, so it can report it instead of guessing.
 - **Network** only for `gatherer`, `experimenter`, `experiment-auditor`, `worker` and `ralph`. An implementer that needs a
   new dependency has to ask: download it yourself, or add the role to `sandbox.network` in `orchestra.json`.
+- **Experimenters** of a discovery have no network and see an empty holdout folder until they
+  [release it](rpi.md#discovery).
 - **First build:** a subagent that owns only some files does not keep its build output, so a project without an existing
   build folder is built from scratch by each of them. Build once before a big run.
 - It protects against accidents, not attacks: subagents can still read your files.

@@ -19,6 +19,7 @@ import { contextPressure, type Gate, GATES, loadConfig, type OrchestraConfig } f
 import { analyze, formatP } from "../../skills/idea-discovery/scripts/multiple-testing.mjs";
 import { SUBAGENT_KIND } from "./costs.ts";
 import { checkData, type DataLock, dataChanges, frameAlpha, keyLine, significanceProblems } from "./discovery.ts";
+import { holdoutProblems } from "./holdout.ts";
 import { type Mode, oneLine, packageRoot, slugify, timestampId, withSkillPaths } from "./shared.ts";
 
 export type Stage =
@@ -329,6 +330,7 @@ export function discoveryProblems(state: RpiState): string[] {
 		if (!sealed[id]) problems.push(`results-${id}.md has no locked preregistration (rpi_config preregister must come before the experiment)`);
 		const verdict = keyLine(path.join(dir, f), "Verdict");
 		if (verdict !== "pass" && verdict !== "kill") problems.push(`results-${id}.md has no "Verdict: pass" / "Verdict: kill" line`);
+		problems.push(...holdoutProblems(dir, id, verdict));
 		if (verdict === "pass") {
 			const audit = keyLine(path.join(dir, `audit-${id}.md`), "Audit");
 			if (audit !== "clean" && audit !== "flawed") problems.push(`${id} passed but audit-${id}.md (with "Audit: clean|flawed") is missing - every pass is audited`);

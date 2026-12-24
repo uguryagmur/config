@@ -18,6 +18,9 @@ plausible guess, and letting it research in long tool loops is expensive. Ideas 
 - **One data set for all.** One worker downloads and cleans the data and writes one loader, the auditor checks it once, and
   its files are locked with checksums. Otherwise every experimenter cleans on its own: paid several times, not
   comparable, and perhaps only one of them peeks into the future.
+- **The final exam stays closed.** The holdout is the part of the data kept for one last test. pi hides it from the
+  experimenters (empty folder, no network) until they have written down which variant they chose. Then it opens for that idea
+  only, the time is logged, and the auditor compares the code with the copy made at that moment.
 - **Luck is counted.** Test 20 useless ideas and on average one looks significant at 5%. So the p-values are corrected for
   everything tried in all rounds, and "go" is refused when the winner is not significant after that.
 - **Different families check each other.** Gemini audits the experiment code (leakage,
@@ -35,8 +38,9 @@ flowchart TD
     X --> S["5. screen - 2 screeners score on the frame's rubric -> shortlist"]
     S --> DA["6. data - one worker builds one data set and loader, the auditor checks it once"]
     DA --> P["7. preregister + lock: exact test and kill criteria per idea, before any result"]
-    P --> E["8. experiment - experimenters, one folder each, in parallel"]
-    E --> A{"9. audit what passed - experiment auditor: leakage, look-ahead, bugs"}
+    P --> E["8. experiment - experimenters in parallel, on train + validation; choose a variant"]
+    E -->|"release_holdout: logged"| H["one run on the holdout"]
+    H --> A{"9. audit what passed - experiment auditor: leakage, look-ahead, bugs"}
     A -->|flawed| E
     A --> M["10. count every idea and variant tried, correct the p-values"]
     M --> R["red team the finalists (max 3) - red-team role"]

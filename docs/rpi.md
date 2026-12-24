@@ -162,6 +162,19 @@ steps first and then builds the winner:
 A result counts only if its test was locked before the experiment ran, the data did not change in between, and every
 pass is audited. The tools check all three.
 
+**The holdout is locked.** The holdout is the part of the data kept for one final test, for example the last year. It
+only proves something if nobody looked at it before, so pi enforces that:
+
+1. The data worker puts it into `discovery/data/holdout/`. For experimenters that folder is empty and their network is off.
+2. An experimenter tries its variants on the other data and writes the numbers and its choice to `validation.md`.
+3. It calls `release_holdout`. pi logs the time in `discovery/holdout.log`, copies the experiment's code to
+   `discovery/releases/<id>/` and opens the holdout for this idea only.
+4. The auditor compares the code with that copy. "Go" is refused for a pass without a release or with a changed choice.
+
+An idea that already used the holdout gets no second look under a new name (`I-03v2`). Limits: your main session can still
+read the folder, and without a working [sandbox](pi.md#the-sandbox) only the file tools are blocked (the log then says
+`no-sandbox`). Later rounds use the same holdout for new ideas, which is why the ideas are counted:
+
 **Luck is counted too.** The more ideas are tried, the more likely one looks good by accident, so `/rpi` corrects the
 p-values over all rounds (`discovery/significance.md`):
 
@@ -170,7 +183,7 @@ p-values over all rounds (`discovery/significance.md`):
 | Corrected p | corrected for the number of **ideas** (Holm). "Go" is refused above alpha (`Alpha:` in the frame, default 0.05) |
 | Strict p | corrected for every **variant** of every idea. This is the honest number if the holdout was looked at too early |
 
-If only the corrected p passes, the result depends on the holdout having stayed untouched: ask about that at the gate.
+If only the corrected p passes, the result depends on the holdout having stayed untouched: `holdout.log` and the audit show it.
 `/rpi status` shows how much was tried so far. "No-go" is a useful result too.
 
 ## Files of a run
@@ -181,7 +194,7 @@ Everything is in `thoughts/rpi/<run-id>/`:
 |---|---|
 | `task.md` | the task |
 | `research/01-baseline.md` | code map, build/test commands and durations, current test result |
-| `discovery/` | discovery runs: `frame.md`, `dossier-<n>-<topic>.md` → `dossier.md`, `ideas/<role>-<lens>.md` → `ideas.md`, `screen-a.md` / `screen-b.md` → `shortlist.md`, `data/` (`CARD.md`, loader, files, `SHA256SUMS`) + `audit-data.md`, `prereg-<id>.md` + `prereg.lock`, `experiments/<id>/`, `results-`, `audit-`, `redteam-<id>.md`, `significance.md`, `graveyard.md`, and `discovery/decision.md` (go / no-go) |
+| `discovery/` | discovery runs: `frame.md`, `dossier-<n>-<topic>.md` → `dossier.md`, `ideas/<role>-<lens>.md` → `ideas.md`, `screen-a.md` / `screen-b.md` → `shortlist.md`, `data/` (`CARD.md`, loader, files, `SHA256SUMS`) + `audit-data.md`, `prereg-<id>.md` + `prereg.lock`, `experiments/<id>/`, `holdout.log` + `releases/<id>/`, `results-`, `audit-`, `redteam-<id>.md`, `significance.md`, `graveyard.md`, and `discovery/decision.md` (go / no-go) |
 | `research/repo-map.md` | ranked definitions of a large repository (scouts start from it) |
 | `research/02-impact.md` | every reference of the touched symbols, public API, dependency depth |
 | `research/03-probe-<idea>.md` | Mikado probe: prerequisite graph, leaves to start with, surprises |

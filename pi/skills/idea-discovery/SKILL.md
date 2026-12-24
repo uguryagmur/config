@@ -5,18 +5,16 @@ description: Use when the answer is not known yet - finding a strategy, algorith
 
 # Idea discovery
 
-Fix what success means and how it is tested, generate many ideas cheaply, then decide go or no-go from locked and audited experiments.
-
 Inside `/rpi`, follow the stage cards `discover` and `experiment` and lock with `rpi_config` action `preregister`; the steps below are the standalone version. Work in `thoughts/discovery/<date>-<slug>/` (`<dir>`). [references/templates.md](references/templates.md) has the template of every document; its required lines are parsed, so copy them exactly.
 
 ## Steps
 
-1. **Frame:** one `strategist` writes `frame.md` from the goal. Read it, and confirm it with the user if present: corrections are cheapest here.
+1. **Frame:** one `strategist` writes `frame.md` from the goal. Confirm it with the user if present.
 2. **Gather:** 2-4 `gatherer`s in one call, one topic each (data sources; prior art and why it failed; constraints and costs; known inefficiencies), each owning `dossier-<n>-<topic>.md`. One more merges them into `dossier.md` (at most ~60 KB, sources kept).
 3. **Breadth:** in one call, 2-3 `ideator-deepseek` and 1-2 `ideator-gemini`, each with a different lens from the frame, each owning `ideas/<role>-<lens>.md` (5-10 cards).
 4. **Depth:** one `strategist` reads frame, dossier and all cards and writes `ideas.md`: deduplicated, numbered `I-01`.., sharpened, recombined, plus its own ideas.
 5. **Screen:** two `screener`s in one call score `ideas.md` on the frame's rubric (`screen-a.md`, `screen-b.md`). Merge into `shortlist.md`: as many ideas as the frame's experiment budget (usually 4-8), with disagreements and a one-line reason per rejected idea.
-6. **Data:** one `worker` (owns `<dir>/data/**`) builds the one data set all experiments use: raw files, one loader, `CARD.md`, `SHA256SUMS`. One `experiment-auditor` audits it (owns `audit-data.md`). Without common data, `CARD.md` says `Data: none` and why.
+6. **Data:** one `worker` (owns `<dir>/data/**`) builds the one data set all experiments use: raw files, one loader, `CARD.md`, `SHA256SUMS`, holdout rows only in `data/holdout/`. One `experiment-auditor` audits it (owns `audit-data.md`). Without common data, `CARD.md` says `Data: none` and why.
 7. **Preregister:** `screener`s write `prereg-<id>.md` per shortlisted idea, naming files and columns from the data card. Lock them before any experiment runs (refused until the data is audited): `scripts/prereg.sh seal <dir> <id>...`. A wrong test is replaced by a new version (`<id>v2`) or the idea is dropped; a locked file is not edited.
 8. **Experiment:** one `experimenter` per idea in one call, `owns: ["<dir>/experiments/<id>/**", "<dir>/results-<id>.md"]`.
 9. **Audit:** one `experiment-auditor` per `Verdict: pass` (owns `audit-<id>.md`). After `Audit: flawed` the experimenter fixes and re-runs; the holdout result of the flawed run does not count, and the results say so.
@@ -27,7 +25,7 @@ No survivor and rounds left: append the killed ideas and the reasons to `graveya
 
 ## What keeps the result honest
 
-- The holdout is used once per idea, at the end; kill thresholds stay where they were before the data was seen.
+- The holdout is used once per idea, at the end. pi hides it until the experimenter calls `release_holdout`; do not open or quote it yourself. Kill thresholds stay where they were before the data was seen.
 - Every variant tried is reported and counted, because many tries produce a lucky winner.
 - Every number comes from a command whose output is saved in `experiments/<id>/`. Claims about the world cite a source in the dossier.
 - `strategist` and `red-team` can only read and write files: give them paths, not pasted text or search tasks.
