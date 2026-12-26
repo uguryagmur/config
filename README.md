@@ -1,7 +1,7 @@
 # config
 
 My Linux (Fedora) setup for coding in the terminal: **bash + tmux + Neovim + [pi](https://pi.dev)**, with the
-[Zed](https://zed.dev) editor as a graphical alternative and a local Qwen model for the bulk AI work.
+[Zed](https://zed.dev) editor as a graphical alternative and a Qwen model on a friend's server for the bulk AI work.
 
 **New here, or back after a while? Read [docs/getting-started.md](docs/getting-started.md)**: how the tools fit
 together, a first session, and which way of working fits which task.
@@ -15,7 +15,6 @@ together, a first session, and which way of working fits which task.
 | let it do a bigger change, or work overnight | [rpi.md](docs/rpi.md) |
 | choose models, see what they cost | [pi-models.md](docs/pi-models.md) |
 | use a graphical editor instead | [zed.md](docs/zed.md) |
-| run the local model | [qwen.md](docs/qwen.md) |
 | know the shell's prompt, history and aliases | [bash.md](docs/bash.md) |
 | change the terminal's font and colors, see images | [kitty.md](docs/kitty.md) |
 
@@ -27,7 +26,6 @@ together, a first session, and which way of working fits which task.
 | [`nvim/`](nvim), [`kitty/`](kitty) | `~/.config/nvim`, `~/.config/kitty` |
 | [`pi/`](pi) | `~/.pi/agent/*.json`; extensions, skills and roles load from the repo |
 | [`zed/`](zed) | `~/.config/zed/`; the pi skills are linked into `~/.agents/skills/` |
-| [`qwen/`](qwen) | the commands `qwen4-serve`, `qwen4-lan`, `qwen4-models` in `~/.local/bin` |
 | [`install.sh`](install.sh), [`bootstrap.sh`](bootstrap.sh) | everything on a fresh Fedora; `install.sh --links` = only the links |
 
 The installed files are links, so **the repo is the live config**: an edit applies at the next start or reload, and
@@ -43,18 +41,16 @@ git clone git@github.com:uguryagmur/config.git ~/Shop/config
 ```
 
 `install.sh` installs everything this setup needs (it hands over to [`bootstrap.sh`](bootstrap.sh), same options): the
-dnf packages, Rust, pi, this repo, the config links, the Nerd Font, llama.cpp and Zed. `-n` shows every command first.
-The Qwen weights (about 32 GB) are not part of it: `qwen4-serve` fetches them on its first run ([docs/qwen.md](docs/qwen.md)).
+dnf packages, Rust, pi, this repo, the config links, the Nerd Font and Zed. `-n` shows every command first.
 
 | Flag | Effect |
 |---|---|
 | `-y` | no questions (unattended) |
 | `-n` | dry run: print the commands, change nothing |
 | `--no-packages` | skip dnf + rustup, only re-apply the rest |
-| `--no-extras` | skip the font, llama and the other extras |
+| `--no-extras` | skip the font, Zed and the other extras |
 | `--copy` | copy the configs instead of symlinking |
 | `--with-mermaid` | also install mermaid-cli (~1.1 GB; Mermaid pictures in nvim) |
-| `--download-model [QUANT]` | also download the Qwen weights now (default `unsloth`) |
 | `--repo URL` | clone from another URL |
 | `--force` | try on a non-Fedora system |
 | `--links` | (only for `install.sh`) just the config links, nothing else |
@@ -81,7 +77,7 @@ language servers, and pi installs `pi-vim`. Icons need a Nerd Font, which the in
 |---|---|---|
 | Anthropic subscription | `/login` in pi | normal chats, the researcher and the reviewers |
 | Anthropic API key | `pi/scripts/set-api-key.sh anthropic-api` | the `/rpi` orchestrator ([why two](docs/pi-models.md#anthropic-two-logins)) |
-| local Qwen | none: start `qwen4-serve` (downloads the weights on its first run) | most subagents |
+| Qwen (a friend's server) | `pi/scripts/set-api-key.sh qwen-local` | most subagents |
 | DeepInfra (optional) | `pi/scripts/set-api-key.sh deepinfra` | models you pick from it |
 
 ## Cheat sheet

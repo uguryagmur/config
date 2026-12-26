@@ -267,10 +267,9 @@
       ]
     },
     "qwen-local": {
-      "name": "Qwen4 (local llama.cpp)",
-      "baseUrl": "http://127.0.0.1:8080/v1",
+      "name": "Qwen4 (remote, tailnet)",
+      "baseUrl": "https://bobey-zero.tailb6b4fc.ts.net/v1",
       "api": "openai-completions",
-      "apiKey": "local",
       "compat": {
         "supportsDeveloperRole": false,
         "supportsReasoningEffort": false,
@@ -279,7 +278,7 @@
       "models": [
         {
           "id": "qwen4-35b-a3b",
-          "name": "Qwen4 35B-A3B (local)",
+          "name": "Qwen4 35B-A3B (remote)",
           "reasoning": false,
           "input": [
             "text"
@@ -290,7 +289,7 @@
             "cacheRead": 0,
             "cacheWrite": 0
           },
-          "contextWindow": 49152,
+          "contextWindow": 1048576,
           "maxTokens": 8192
         }
       ]

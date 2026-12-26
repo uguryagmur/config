@@ -45,25 +45,28 @@
     "C++": { "format_on_save": "off" }
   },
 
-  // --- Models: the local Qwen server (qwen4-serve, see docs/qwen.md) -------------------------------
-  // Start it first. Zed finds the model by itself; the context is one slot's worth (see docs/qwen.md).
-  // Pick the model once in the Agent Panel: Zed saves it as agent.default_model.
+  // --- Models: the Qwen server pi uses too (a friend's machine on the tailnet) ----------------------
+  // Enter its key once: Agent Panel -> settings -> the "qwen-remote" provider. The window below is what
+  // the server reported; pi asks it at every start, Zed cannot.
   "language_models": {
-    "llama.cpp": {
-      "api_url": "http://127.0.0.1:8080",
-      "context_window": 49152
+    "openai_compatible": {
+      "qwen-remote": {
+        "api_url": "https://bobey-zero.tailb6b4fc.ts.net/v1",
+        "available_models": [
+          { "name": "qwen4-35b-a3b", "display_name": "Qwen4 (remote)", "max_tokens": 1048576, "max_output_tokens": 8192 }
+        ]
+      }
     }
   },
 
   "agent": {
     "default_profile": "write",
-    // Subagents (spawn_agent) run on the local Qwen, like pi's cheap roles. If Zed does not know this
+    // Subagents (spawn_agent) run on Qwen, like pi's cheap roles. If Zed does not know this
     // provider/model id it falls back to the parent thread's model. Roles on Sonnet (reviewers) are
     // not copied: pick Sonnet for the thread when you want it (needs an Anthropic API key in Zed).
-    "subagent_model": { "provider": "llama.cpp", "model": "qwen4-35b-a3b" },
+    "subagent_model": { "provider": "qwen-remote", "model": "qwen4-35b-a3b" },
     "dock": "right",
-    // the local model has 49k tokens of context per request: compact earlier than the default 90%
-    "auto_compact": { "enabled": true, "threshold": "70%" },
+    "auto_compact": { "enabled": true },
 
     // --- Profiles = the pi roles (pi/agents/*.md), by the tools they have ---------------------------
     // Which role maps to which profile: docs/zed.md. Models are not fixed here: pick them in the panel.
@@ -73,28 +76,28 @@
         "tools": { "read_file": true, "grep": true, "find_path": true, "list_directory": true, "diagnostics": true, "terminal": true, "skill": true, "spawn_agent": true },
         "enable_all_context_servers": false,
         "context_servers": {},
-        "default_model": { "provider": "llama.cpp", "model": "qwen4-35b-a3b" }
+        "default_model": { "provider": "qwen-remote", "model": "qwen4-35b-a3b" }
       },
       "researcher": {
         "name": "Researcher (read + shell + write documents)",
         "tools": { "read_file": true, "grep": true, "find_path": true, "list_directory": true, "diagnostics": true, "terminal": true, "write_file": true, "create_directory": true, "skill": true, "spawn_agent": true },
         "enable_all_context_servers": false,
         "context_servers": {},
-        "default_model": { "provider": "llama.cpp", "model": "qwen4-35b-a3b" }
+        "default_model": { "provider": "qwen-remote", "model": "qwen4-35b-a3b" }
       },
       "implementer": {
         "name": "Implementer (everything)",
         "tools": { "read_file": true, "grep": true, "find_path": true, "list_directory": true, "diagnostics": true, "terminal": true, "edit_file": true, "write_file": true, "create_directory": true, "move_path": true, "copy_path": true, "delete_path": true, "skill": true, "spawn_agent": true },
         "enable_all_context_servers": false,
         "context_servers": {},
-        "default_model": { "provider": "llama.cpp", "model": "qwen4-35b-a3b" }
+        "default_model": { "provider": "qwen-remote", "model": "qwen4-35b-a3b" }
       },
       "thinker": {
         "name": "Thinker (read + write documents, no shell)",
         "tools": { "read_file": true, "list_directory": true, "find_path": true, "grep": true, "write_file": true, "create_directory": true, "skill": true },
         "enable_all_context_servers": false,
         "context_servers": {},
-        "default_model": { "provider": "llama.cpp", "model": "qwen4-35b-a3b" }
+        "default_model": { "provider": "qwen-remote", "model": "qwen4-35b-a3b" }
       }
     },
 

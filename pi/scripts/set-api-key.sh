@@ -4,15 +4,16 @@
 # it in the shell history.
 #
 #   pi/scripts/set-api-key.sh anthropic-api      # asks for the key, checks it, saves it
+#   pi/scripts/set-api-key.sh qwen-local         # the remote Qwen server (URL from pi/models.json)
 #   pi/scripts/set-api-key.sh --remove anthropic-api
 #
 # Writes ~/.pi/agent/auth.json (or $PI_CODING_AGENT_DIR/auth.json), mode 600, keeping every
-# other entry (e.g. your Anthropic OAuth login under "anthropic"). anthropic-* and deepinfra
-# keys are checked first with a free request (Anthropic GET /v1/models, DeepInfra GET /v1/me);
-# nothing is billed.
+# other entry (e.g. your Anthropic OAuth login under "anthropic"). anthropic-*, deepinfra and
+# qwen-local keys are checked first with a free request (Anthropic GET /v1/models, DeepInfra
+# GET /v1/me, the Qwen server's GET /v1/models); nothing is billed.
 set -euo pipefail
 
-usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 remove=0
 [[ ${1:-} == --remove ]] && { remove=1; shift; }
 provider=${1:-}
@@ -35,6 +36,12 @@ else
         vendor=DeepInfra
         code=$(printf 'Authorization: Bearer %s\n' "$key" | curl -s -o /dev/null -w '%{http_code}' \
             --max-time 20 -H @- https://api.deepinfra.com/v1/me || true)
+    elif [[ $provider == qwen-local ]]; then
+        vendor="the Qwen server"
+        url=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["providers"]["qwen-local"]["baseUrl"])' \
+            "$(dirname "$(readlink -f "$0")")/../models.json")
+        code=$(printf 'Authorization: Bearer %s\n' "$key" | curl -s -o /dev/null -w '%{http_code}' \
+            --max-time 20 -H @- "$url/models" || true)
     fi
     case $vendor:$code in
         :*) ;;

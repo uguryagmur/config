@@ -1,7 +1,4 @@
-# Machine-local data and secrets (normally outside the repo: QWEN_HOME=~/Shop/qwen, ~/.pi/agent/auth.json)
-qwen/models/
-qwen/tls/
-qwen/lan.conf
+# Machine-local data and secrets (normally outside the repo, e.g. ~/.pi/agent/auth.json)
 *.gguf
 *.key
 *.pem

@@ -387,7 +387,7 @@ Measured on this machine: pi starts in 0.5 s (the extensions are 0.14 s of it) a
 | Letters do not appear while typing | you are in NORMAL mode: `i` |
 | `Shift+Enter` sends the prompt | see [Terminals](#terminals-kitty-vs-the-fedora-terminal-ptyxis). In kitty + tmux restart the tmux server once (`tmux kill-server`, closes all sessions) |
 | `Ctrl+H` deletes, `Ctrl+J` breaks the line | the terminal-keys extension is not loaded: `/reload`, then check `pi list` |
-| Subagents fail at once with a connection error | the local model is not running: `qwen4-serve` |
+| Subagents fail at once with a connection error | the Qwen server is unreachable, or its key is missing ([pi-models.md](pi-models.md#qwen4-remote-server)) |
 | "model not available" | no login for it: `/login`, or choose another model with `/orchestra` |
 | A 400 error after switching to Claude 5.6 | see [Claude 5.6](pi-models.md#claude-56) |
 | A provider's monthly budget is used up | move its roles with `/orchestra`, and park the old values under `"$paused"` in `orchestra.json` |
@@ -406,7 +406,7 @@ Measured on this machine: pi starts in 0.5 s (the extensions are 0.14 s of it) a
 | `pi/orchestra.json` | `~/.pi/agent/orchestra.json` | model per role, limits ([reference](pi-models.md#orchestrajson-reference)) |
 | `pi/models.json` | `~/.pi/agent/models.json` | extra providers: `anthropic-api`, `qwen-local`, `deepinfra` |
 | `pi/keybindings.json` | `~/.pi/agent/keybindings.json` | keys |
-| `pi/` | loaded in place from `~/Shop/config/pi` | extensions (orchestra with the cost report, slow-commands, terminal-keys, tps), skills, roles |
+| `pi/` | loaded in place from `~/Shop/config/pi` | extensions (orchestra with the cost report, context-window, slow-commands, terminal-keys, tps), skills, roles |
 
 These are links, so what pi saves (`/settings`, `/orchestra`) changes the repo: `git diff` shows it. Logins, sessions
 and npm packages in `~/.pi/agent/` stay on the machine. If the repo is not in `~/Shop/config`, change `packages` in
@@ -417,6 +417,6 @@ After changing anything in `pi/`, run both checks. They call no model and need n
 | Command | Checks |
 |---|---|
 | `node pi/scripts/check-sync.mjs` | the `/rpi` flow is described the same everywhere; every skill and role is short, valid and documented; every diagram renders. `--fix` copies the flow diagram into rpi.md |
-| `pi/tests/run.sh` | every `*.test.mts` (the extension's rules) and `*.test.sh` (the helper scripts, `zed/`, `qwen/`) in `pi/tests/` |
+| `pi/tests/run.sh` | every `*.test.mts` (the extension's rules) and `*.test.sh` (the helper scripts, `zed/`) in `pi/tests/` |
 
 How to write skills and prompts: [`AGENTS.md`](../AGENTS.md#writing-for-the-models).

@@ -9,7 +9,7 @@ Which model does what in pi, how to change it, and what it costs. Daily use is i
 | your normal chats | Claude Sonnet 5.6 | high | subscription login (`anthropic`) |
 | the `/rpi` orchestrator | Claude Sonnet 5.6 | high | API key (`anthropic-api`) |
 | `rpi-researcher`, `reviewer` and the three `rpi-*-reviewer`s | Claude Sonnet 5.6 | high | subscription login |
-| every other subagent (scout, planner, implementer, worker, discovery roles) | local Qwen4 35B | off | free, on this PC |
+| every other subagent (scout, planner, implementer, worker, discovery roles) | Qwen4 35B (remote server) | off | free |
 | Ralph loops | the model selected in the session | same | same |
 
 The idea: the bulk work is free, and Sonnet is used where a mistake is expensive or the context is large.
@@ -71,15 +71,16 @@ Anthropic's guides: [prompting Sonnet 5.6](https://platform.claude.com/docs/en/b
 - The `anthropic-api` entries in `pi/models.json` are copies of pi's catalog. After a pi update that
   changes prices or limits, refresh them from `pi-ai`'s `providers/data/anthropic.json`.
 
-## Local model (Qwen4, llama.cpp)
+## Qwen4 (remote server)
 
-Provider `qwen-local`, model `qwen4-35b-a3b`, at `http://127.0.0.1:8080/v1`. Setup, quantizations and sharing are
-in [qwen.md](qwen.md).
+Provider `qwen-local` (the name is historical), model `qwen4-35b-a3b`, at
+`https://bobey-zero.tailb6b4fc.ts.net/v1`: a friend's machine, reached over Tailscale.
 
-- **Start `qwen4-serve` first.** If it is not running, local roles fail with a connection error
-  (there is no fallback for them).
-- **Limits:** 2 requests at a time (more wait), 49 152 tokens of context, 8 192 output tokens, no thinking.
-  Briefs and skills are kept short for this reason. `pi/settings.json` makes pi compact earlier for this model.
+- **Add the key:** `~/Shop/config/pi/scripts/set-api-key.sh qwen-local` (hidden input, checked against the server,
+  stored in `~/.pi/agent/auth.json`). Without it the Qwen roles fail.
+- **Context window:** pi asks the server at every start and uses what it serves (1,048,576 tokens today), else the
+  number in `pi/models.json`. Output is limited to 8,192 tokens, no thinking.
+- **The server must be reachable.** If it is not, Qwen roles fail with a connection error (there is no fallback for them).
 - **Use it for a chat:** `/model`, search "qwen", or `pi --model qwen-local/qwen4-35b-a3b`.
 
 ## DeepInfra
@@ -126,7 +127,7 @@ More steps can be added under `fallbacks` in `orchestra.json` (a chain of at mos
 
 [Idea discovery](../pi/skills/idea-discovery/README.md) was designed for several model families: a very strong
 model (Fable) for the three key decisions, Opus as the red team, Gemini for ideas and audits, a cheap model for the
-rest. Today all of these roles run on the local Qwen. To use the designed setup, set `strategist`, `red-team`,
+rest. Today all of these roles run on Qwen. To use the designed setup, set `strategist`, `red-team`,
 `ideator` and `experiment-auditor` with `/orchestra`.
 
 ## `orchestra.json` reference
@@ -135,10 +136,10 @@ rest. Today all of these roles run on the local Qwen. To use the designed setup,
 |---|---|---|
 | `orchestrator` | `{model: anthropic-api/claude-sonnet-5-6, thinking: high}` | model/thinking of the main session during `/rpi` (falls back to the current model if unavailable); the previous model is restored when the run ends |
 | `providerOutsideRpi` | `{}` (shipped: `{"anthropic-api": "anthropic"}`) | provider swaps for subagents started outside an `/rpi` run |
-| `defaults` | `{}` (shipped: the local Qwen model, thinking off) | fallback for roles without an entry |
+| `defaults` | `{}` (shipped: the Qwen model, thinking off) | fallback for roles without an entry |
 | `roles.<name>` | see `pi/orchestra.json` or `/orchestra show` | `{model: "provider/id", thinking: "off…max"}` per role |
 | `defaultMode` | `human` | mode preselected by `/rpi <task>` |
-| `maxConcurrency` | 4 | subagents running at once (per pi process); the local Qwen server serves 2 at a time, the rest queue |
+| `maxConcurrency` | 4 | subagents running at once (per pi process); the Qwen server may serve fewer at once, the rest queue |
 | `maxParallelTasks` | 8 | tasks per `subagent` call |
 | `maxDepth` | 2 | main → subagent → sub-subagent |
 | `questionTimeoutMinutes` | `{auto: 20, human: 240}` | how long a subagent waits for an answer |

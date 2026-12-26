@@ -81,7 +81,7 @@ export function outsideRpiModel(config: OrchestraConfig, model: string | undefin
  * the user's role entry in orchestra.json > agent file > user defaults > inherit.
  *
  * `inherit`: the task follows the model and thinking level of the current session (Ralph
- * loops: a small local model must stay the same in every iteration); only an explicit
+ * loops: a small model must stay the same in every iteration); only an explicit
  * request from the chat changes that, orchestra.json roles and defaults are not consulted.
  */
 export function resolveModel(

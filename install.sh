@@ -2,13 +2,13 @@
 # Set up this machine from the repo.
 #
 #   ./install.sh            EVERYTHING on a fresh Fedora (asks first; -y = no questions):
-#                           dnf packages (nvim, gcc, clang, llvm, ...), Rust, pi, Nerd Font, llama, Zed,
+#                           dnf packages (nvim, gcc, clang, llvm, ...), Rust, pi, Nerd Font, Zed,
 #                           then the config links below. Same as ./bootstrap.sh.
 #   ./install.sh -n         dry run: print what it would do, change nothing
-#   ./install.sh --links    only the config links (bashrc, tmux, nvim, kitty, pi, zed, qwen scripts):
+#   ./install.sh --links    only the config links (bashrc, tmux, nvim, kitty, pi, zed):
 #                           the repo becomes the live config (edit files here, changes apply
 #                           immediately). Add --copy to copy instead of linking.
-#   other options           (-y, --no-packages, --no-extras, --with-mermaid, --download-model [QUANT],
+#   other options           (-y, --no-packages, --no-extras, --with-mermaid,
 #                           --copy, --force) go to bootstrap.sh: see ./bootstrap.sh --help
 #
 # Anything already in place is moved to ~/.config-backup/<date-time>/ first. Re-running is safe.
@@ -84,19 +84,6 @@ if [[ -L $HOME/.local/bin/pi-latex ]]; then
     echo "link    $HOME/.local/bin/pi-latex-display"
 fi
 
-# Local Qwen model (qwen/, docs/qwen.md): commands on PATH, and the scripts and tools in the data
-# folder (models/ and tls/ stay there, outside the repo; the weights are far too big for git)
-qwen_home=${QWEN_HOME:-$HOME/Shop/qwen}
-install_one qwen/qwen4-serve.sh  "$HOME/.local/bin/qwen4-serve"
-install_one qwen/qwen4-lan.sh    "$HOME/.local/bin/qwen4-lan"
-install_one qwen/qwen4-models.sh "$HOME/.local/bin/qwen4-models"
-install_one qwen/install-llama.sh "$HOME/.local/bin/install-llama"
-if [[ -d $qwen_home ]]; then
-    for f in qwen4-serve.sh qwen4-lan.sh qwen4-models.sh install-llama.sh tools; do
-        install_one "qwen/$f" "$qwen_home/$f"
-    done
-fi
-
 # Zed (docs/zed.md): settings, keymap and personal instructions are links into the repo; the skills
 # are the SAME SKILL.md folders as pi's, linked one by one into ~/.agents/skills (Zed's flat skills
 # folder). Skills that need pi's own tools (zed/pi-only-skills) are not linked: pi runs them inside
@@ -118,8 +105,8 @@ for link in "$HOME"/.agents/skills/*; do
 done
 
 # Optional extras (not required; the docs say what they add)
-for c in mmdc magick latex2text llama zed; do
-    command -v $c >/dev/null 2>&1 || echo "optional $c not installed (see docs/kitty.md, docs/nvim.md, docs/qwen.md, docs/zed.md; ./install.sh installs llama and zed)"
+for c in mmdc magick latex2text zed; do
+    command -v $c >/dev/null 2>&1 || echo "optional $c not installed (see docs/kitty.md, docs/nvim.md, docs/zed.md; ./install.sh installs zed)"
 done
 
 cat <<'EOF'

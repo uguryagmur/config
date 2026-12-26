@@ -5,27 +5,23 @@
 #   ./bootstrap.sh -y           no questions (unattended)
 #   ./bootstrap.sh -n           dry run: print the commands, change nothing
 #   ./bootstrap.sh --no-packages   skip dnf and rustup
-#   ./bootstrap.sh --no-extras  skip the font, llama, Zed and the other extras
+#   ./bootstrap.sh --no-extras  skip the font, Zed and the other extras
 #   ./bootstrap.sh --copy       copy the configs instead of symlinking them
 #   ./bootstrap.sh --force      continue on a non-Fedora system
 #   ./bootstrap.sh --repo URL   clone from another URL
 #   ./bootstrap.sh --with-mermaid  also install mermaid-cli (~1.1 GB, images/Mermaid in nvim)
-#   ./bootstrap.sh --download-model [QUANT]  also fetch the Qwen weights now (default QUANT unsloth,
-#                               ~32 GB); without it qwen4-serve downloads them on its first run
 #
 # What it does, in order:
 #   1. checks it is Fedora and finds sudo
 #   2. installs the packages (dnf): nvim, tmux, kitty, gcc, clang, llvm, lld, lldb, gdb, rr, cmake,
 #      ninja, ccache, perf, rustup, node, tree-sitter, ripgrep, fd, fzf, wl-clipboard, ImageMagick,
-#      Vulkan drivers and bubblewrap (for llama), ...
+#      bubblewrap (the sandbox of pi's subagents), ...
 #   3. installs a Rust toolchain via rustup (no PATH changes: the bashrc does it)
 #   4. installs pi (https://pi.dev) when missing
 #   5. clones this repo to ~/Shop/config if needed
 #   6. runs install.sh --links -> symlinks bashrc, tmux.conf, nvim, kitty, pi, zed (+ the shared skills
-#      in ~/.agents/skills), qwen scripts
-#   7. extras: a Nerd Font for kitty (JetBrainsMono, ~7 MB), llama (llama.cpp, prebuilt binary
-#      from llama.app, ~60 MB), the Zed editor (`curl -f https://zed.dev/install.sh | sh`, ~95 MB), pylatexenc (LaTeX fallback converter), mermaid-cli (--with-mermaid)
-#      (the Qwen weights are fetched by qwen4-serve on its first run, or now with --download-model)
+#      in ~/.agents/skills)
+#   7. extras: a Nerd Font for kitty (JetBrainsMono, ~7 MB), the Zed editor (`curl -f https://zed.dev/install.sh | sh`, ~95 MB), pylatexenc (LaTeX fallback converter), mermaid-cli (--with-mermaid)
 #   8. prints what was installed and what to do next
 #
 # Everything is idempotent: running it again only fixes what is missing.
@@ -34,7 +30,7 @@ set -euo pipefail
 repo_url=${REPO_URL:-git@github.com:uguryagmur/config.git}
 repo_url_https=${REPO_URL_HTTPS:-https://github.com/uguryagmur/config.git}
 canonical_repo=$HOME/Shop/config
-# tools installed for this user (llama, pi, qwen4-serve) live here; the bashrc puts it on PATH
+# tools installed for this user (pi, zed) live here; the bashrc puts it on PATH
 export PATH="$HOME/.local/bin:$PATH"
 
 assume_yes=false
@@ -42,8 +38,6 @@ dry_run=false
 do_packages=true
 do_extras=true
 with_mermaid=false
-download_model=false
-model_quant=unsloth
 copy_mode=false
 force=false
 
@@ -60,8 +54,6 @@ while (($#)); do
         --no-packages)     do_packages=false ;;
         --no-extras)       do_extras=false ;;
         --with-mermaid)    with_mermaid=true ;;
-        --download-model)  download_model=true
-                           if [[ ${2:-} && ${2:-} != -* ]]; then model_quant=$2; shift; fi ;;
         --copy)            copy_mode=true ;;
         --force)           force=true ;;   # continue on a non-Fedora system
         --repo)            repo_url=${2:?--repo needs a URL}; shift ;;
@@ -125,8 +117,7 @@ packages=(
     rustup                       # rustup-init; the toolchain itself comes next
     # assorted runtime needs of the configs
     python3 python3-pip ImageMagick fontconfig zstd openssl
-    # local LLM (qwen/): Vulkan GPU drivers + tools, sandbox, LAN sharing (firewalld, NetworkManager)
-    mesa-vulkan-drivers vulkan-loader vulkan-tools bubblewrap firewalld NetworkManager
+    bubblewrap                   # sandbox for pi's subagents
 )
 
 if $do_packages; then
@@ -244,12 +235,6 @@ if $do_extras; then
     elif have curl && ask "Install the JetBrainsMono Nerd Font for kitty (~7 MB)?"; then
         run "$repo_dir/kitty/scripts/install-nerd-font.sh" || warn "font install failed; retry: kitty/scripts/install-nerd-font.sh"
     fi
-    # llama (llama.cpp): `llama serve` for the local Qwen model (qwen/, docs/qwen.md)
-    if [[ -x $HOME/.local/bin/llama ]]; then
-        info "llama: already installed"
-    elif have curl && ask "Install llama (llama.cpp prebuilt binary, ~60 MB, from llama.app)?"; then
-        run "$repo_dir/qwen/install-llama.sh" || warn "llama install failed; retry: qwen/install-llama.sh"
-    fi
     # Zed editor (docs/zed.md): same skills and the pi agent inside the editor
     if [[ -x $HOME/.local/bin/zed ]]; then
         info "zed: already installed"
@@ -278,13 +263,6 @@ if $do_extras; then
     fi
 fi
 
-if $download_model; then # asked for by flag, so also with --no-extras
-    info "fetching the Qwen weights (QUANT=$model_quant)"
-    run env QWEN_HOME="${QWEN_HOME:-$HOME/Shop/qwen}" "$repo_dir/qwen/qwen4-models.sh" download "$model_quant" || warn "weights download failed; qwen4-serve retries on its first run"
-else
-    info "Qwen weights: not downloaded now; the first qwen4-serve run fetches them (~32 GB, or: ./install.sh --download-model)"
-fi
-
 # ---- 7. verification ---------------------------------------------------------
 step "Installed"
 version_of() {
@@ -298,7 +276,7 @@ version_of() {
         printf '    %-8s \033[1;31mmissing\033[0m\n' "$cmd"
     fi
 }
-for cmd in nvim tmux kitty gcc g++ clang clangd lld gdb cmake ninja perf rustc cargo node npm pi llama zed; do
+for cmd in nvim tmux kitty gcc g++ clang clangd lld gdb cmake ninja perf rustc cargo node npm pi zed; do
     version_of "$cmd"
 done
 
@@ -307,7 +285,7 @@ for f in "$HOME/.bashrc" "$HOME/.tmux.conf" "$HOME/.config/nvim" \
          "$HOME/.config/kitty" "$HOME/.pi/agent/settings.json" \
          "$HOME/.pi/agent/keybindings.json" "$HOME/.pi/agent/orchestra.json" \
          "$HOME/.pi/agent/models.json" "$HOME/.config/zed/settings.json" "$HOME/.agents/skills/rpi-plan" \
-         "$HOME/.local/bin/pi-latex" "$HOME/.local/bin/qwen4-serve"; do
+         "$HOME/.local/bin/pi-latex"; do
     if [[ -L $f ]]; then
         printf '    %-34s -> %s\n' "${f/#$HOME/~}" "$(readlink -- "$f")"
     elif [[ -e $f ]]; then
@@ -324,8 +302,8 @@ Next:
   1. open a new terminal (bash, tmux and kitty pick up the new configs)
   2. nvim: plugins, treesitter parsers and LSP servers install on first start
   3. pi: run it once, log in (/login), then /orchestra to check the subagent models
-  4. Zed: open `zed`, then the Agent Panel: pick the llama.cpp model once, or the pi-acp agent for pi inside Zed
-  5. local model: qwen4-serve  (first run downloads the weights, ~32 GB; pi uses http://127.0.0.1:8080)
+  4. Zed: open `zed`, then the Agent Panel: enter the key of the qwen-remote provider, or use the pi-acp agent for pi inside Zed
+  5. Qwen (most subagents): pi/scripts/set-api-key.sh qwen-local
   6. perf for your own user needs a lower paranoid setting (optional):
        sudo sysctl kernel.perf_event_paranoid=1
 EOF

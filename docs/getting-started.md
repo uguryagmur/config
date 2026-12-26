@@ -2,7 +2,7 @@
 
 How the tools fit together and how to get through a normal day with them. Each tool has its own
 document for everything else: [tmux](tmux.md) · [nvim](nvim.md) · [pi](pi.md) · [Zed](zed.md) ·
-[bash](bash.md) · [kitty](kitty.md) · [local Qwen](qwen.md).
+[bash](bash.md) · [kitty](kitty.md).
 
 ## Who does what
 
@@ -81,13 +81,13 @@ Rules that apply to every session in a project belong into its `AGENTS.md`, not 
 
 ## Before a session with subagents
 
-Most subagents run on the local Qwen model, so start its server in a spare tmux window:
+Most subagents run on the Qwen server of a friend, reached over Tailscale. Store its API key once (hidden input):
 
 ```bash
-qwen4-serve              # Ctrl+C stops it; details in qwen.md
+~/Shop/config/pi/scripts/set-api-key.sh qwen-local
 ```
 
-Without it those subagents fail with a connection error. `/orchestra show` in pi lists which model each
+Without the key, or if the server is unreachable, those subagents fail. `/orchestra show` in pi lists which model each
 role uses; [pi-models.md](pi-models.md) explains the choice and the cost.
 
 ## When you are lost
@@ -103,4 +103,4 @@ role uses; [pi-models.md](pi-models.md) explains the choice and the cost.
 | pi changed something you do not want | `Space g x` on the change in nvim, or ask pi to undo it |
 | A skill, key or setting you edited has no effect | pi: `/reload`. tmux: `Ctrl+/` `r`. bash: a new terminal |
 
-More: [pi troubleshooting](pi.md#troubleshooting) · [Qwen troubleshooting](qwen.md#troubleshooting).
+More: [pi troubleshooting](pi.md#troubleshooting).

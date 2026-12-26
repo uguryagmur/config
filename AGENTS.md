@@ -1,7 +1,7 @@
 # AGENTS.md - working on this repository
 
 This repo is the **live configuration** of one Fedora machine: bash, tmux, Neovim, kitty, Zed,
-a local Qwen model and pi (pi.dev). `install.sh` symlinks the files into `$HOME`, so **an edit
+pi (pi.dev). `install.sh` symlinks the files into `$HOME`, so **an edit
 here changes the running setup immediately**.
 
 ## Ground rules
@@ -26,17 +26,16 @@ here changes the running setup immediately**.
 | `tmux.conf` | prefix `Ctrl+/`, extended keys for pi, passthrough for images | `~/.tmux.conf` |
 | `nvim/` | Neovim 0.12, plugins via `vim.pack` (lockfile `nvim-pack-lock.json`); `nvim/scripts/` has helper commands (`pi-latex`) | `~/.config/nvim`, `~/.local/bin/` |
 | `kitty/` | looks like Ptyxis; Nerd Font fetched by `scripts/install-nerd-font.sh`; Shift+Enter mapping | `~/.config/kitty` |
-| `pi/` | pi package: `extensions/` (orchestra, slow-commands, terminal-keys, tps), `skills/`, `prompts/`, `agents/`, `scripts/`, `tests/` | listed in `pi/settings.json` |
+| `pi/` | pi package: `extensions/` (orchestra, context-window, slow-commands, terminal-keys, tps), `skills/`, `prompts/`, `agents/`, `scripts/`, `tests/` | listed in `pi/settings.json` |
 | `pi/{settings,keybindings,orchestra,models}.json` | pi configuration. `models.json` adds the providers `anthropic-api`, `qwen-local` and `deepinfra` (managed by `pi/scripts/deepinfra-models.mjs`); keys live only in `~/.pi/agent/auth.json` | `~/.pi/agent/` |
 | `zed/` | `settings.json`, `keymap.json`, personal `AGENTS.md`, `install-zed.sh`, `pi-only-skills`; the pi skills are linked into `~/.agents/skills/` | `~/.config/zed/` |
-| `qwen/` | local Qwen on llama.cpp: server, downloader, LAN sharing. Weights and TLS keys live in `~/Shop/qwen` (`QWEN_HOME`) | `~/.local/bin` |
 | `install.sh`, `bootstrap.sh` | everything on a fresh Fedora; `install.sh --links` = only the symlinks (backups in `~/.config-backup/<ts>/`), idempotent | - |
 | `docs/` | for the owner: `getting-started.md`, then one document per tool (pi has three: `pi.md`, `rpi.md`, `pi-models.md`) | - |
 
 ## Writing for the models
 
 Skills, stage cards and role prompts run on Claude 5.6 (orchestrator, researcher, reviewers) and
-on the local Qwen (most other roles, see `pi/orchestra.json`).
+on Qwen (most other roles, see `pi/orchestra.json`).
 
 - Say what to achieve, which facts the model cannot know (script usage, paths, formats the
   extension parses, non-obvious failure modes) and what "done" means. Leave the method to the model.
@@ -44,7 +43,7 @@ on the local Qwen (most other roles, see `pi/orchestra.json`).
   model's own writing harder to read.
 - One home per rule; link to it. Planning rules live in `rpi-plan/SKILL.md`, orthogonality in
   `parallel-orchestration/SKILL.md`, probing in `mikado-probe/SKILL.md`.
-- Keep numbered steps and checklists for roles that run on the local model, and for fragile sequences.
+- Keep numbered steps and checklists for roles that run on Qwen, and for fragile sequences.
 - Do not ask for reasoning in the output (Claude 5.6 can refuse it). Control depth with the thinking level.
 - Add a rule only for a behavior you have seen. Remove it when it no longer changes what a model does.
 
@@ -80,7 +79,7 @@ Diagrams: `flowchart TD` (LR gets too wide for a terminal), quoted labels, check
 | pi package | `node pi/scripts/check-sync.mjs` and `pi/tests/run.sh` (mock `ExtensionAPI`, scratch git repos, no model calls). Add a test for every new rail or guard |
 | extension types | a scratch `tsconfig.json` with `paths` → `~/.pi/agent/install/releases/<version>/node_modules/*`, `moduleResolution: bundler`, `allowImportingTsExtensions` |
 | real pi behavior | `PI_CODING_AGENT_DIR=<scratch>` with a scratch `settings.json` (`packages` → the repo), `pi --no-session`, cheapest model, isolated tmux server |
-| `qwen/`, `zed/` | `pi/tests/qwen.test.sh` (fake Hugging Face; never download real weights), `pi/tests/zed.test.sh` (never open Zed windows on the owner's desktop) |
+| `zed/` | `pi/tests/zed.test.sh` (never open Zed windows on the owner's desktop) |
 | bash | `bash -n bashrc`; interactive: `bash --rcfile bashrc -i` |
 | tmux | `tmux -L test -f tmux.conf new-session -d`, then `show -gv <option>`; never the default server |
 | nvim | `nvim --headless -u nvim/init.lua ...`; plugin installs change the lockfile (intended, review it) |

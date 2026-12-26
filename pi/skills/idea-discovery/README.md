@@ -63,7 +63,7 @@ flowchart TD
 | red team | `red-team` (read + write only) | Opus 5.6 | adversarial reasoning on a short dossier |
 | orchestrator | the main session | Sonnet 5.6 recommended | follows the steps; the hard calls are delegated |
 
-The shipped `orchestra.json` runs all of these roles on the local Qwen, which costs nothing; with the designed
+The shipped `orchestra.json` runs all of these roles on Qwen, which costs nothing; with the designed
 models one round costs roughly $11-13, about a third of it Fable. Inside `/rpi`, use task size `discovery`: the same steps with rails (locked preregistrations, required audits, a go/no-go
 gate) and the chosen idea is then built by the normal research → plan → implement flow.
 

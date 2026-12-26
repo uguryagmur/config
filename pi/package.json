@@ -2,13 +2,14 @@
   "name": "uguryagmur-pi-config",
   "version": "1.0.0",
   "private": true,
-  "description": "Personal pi setup: orchestra extension (subagents, question escalation, file ownership, rpi-flow, ralph), terminal-keys extension (Ctrl+H/J in VTE terminals), tps extension (tokens/s in the footer), slow-commands extension (reminder for Opus 5.6) and skills",
+  "description": "Personal pi setup: orchestra extension (subagents, question escalation, file ownership, rpi-flow, ralph), terminal-keys extension (Ctrl+H/J in VTE terminals), tps extension (tokens/s in the footer), slow-commands extension (reminder for Opus 5.6), context-window extension (asks the Qwen server for its window) and skills",
   "keywords": [
     "pi-package"
   ],
   "license": "MIT",
   "pi": {
     "extensions": [
+      "./extensions/context-window.ts",
       "./extensions/orchestra/index.ts",
       "./extensions/slow-commands.ts",
       "./extensions/terminal-keys.ts",

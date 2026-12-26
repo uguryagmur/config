@@ -10,7 +10,7 @@ feature: just ask pi, that is faster and cheaper ([which way of working?](gettin
 
 ## A run, step by step
 
-1. **Prepare:** commit or stash your work, and start `qwen4-serve` (most subagents run on it).
+1. **Prepare:** commit or stash your work, and check that the Qwen server is reachable (most subagents run on it).
 2. **Start:** `/rpi human Add CSV export to the report page. Keep the JSON API unchanged. Done when ...`
    The more precise the task and the way to verify it, the better the run.
 3. **Watch or leave.** The widget above the editor shows the stage. `/rpi status` explains it, `Alt+A` opens the
@@ -58,7 +58,6 @@ Loops you ask for at a gate do not count against the review budgets.
 ## Overnight
 
 ```bash
-qwen4-serve               # in its own tmux window
 dev ~/Projects/app
 # in pi:  /orchestra show     which models, what will it cost?
 # in pi:  /rpi auto <detailed task, including how to verify it>
