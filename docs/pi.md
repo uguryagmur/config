@@ -144,15 +144,16 @@ output $0.340 · cache read $0.190 · input $0.011
 ## Before pi starts working
 
 pi may not change files or start subagents before it has four things: the **goal**, the **reason** for it, the
-**definition of done** and the **limits**. It takes what your request or the repository clearly says, tells you what it
-assumed, and asks you for the rest. You see the result as a `task_brief` block; press `Esc` `Esc` if it got something
+**definition of done** and the **limits**. For the last three it has to quote the words they come from (your request,
+your answer, a project file), and the extension looks for that quote; without one it has to ask you. Models otherwise
+fill such gaps with something plausible and do not say so. You see the result as a `task_brief` block; press `Esc` `Esc` if it got something
 wrong. Plain questions are answered directly.
 
 - Writing all four yourself saves the question: *"Add a `--quiet` flag (our CI logs are unreadable). Done when `--quiet`
   prints only errors and the tests pass. Do not change the JSON output."*
 - Subagents do the same and ask the agent that started them. In unattended runs (`/rpi auto`, Ralph) nobody can
   answer, so they assume the option that is easiest to undo and say so.
-- The extension checks that each point is there, not that it is right. Shell commands are not blocked, because reading
+- The extension checks that the quote exists, not that it was understood rightly. Shell commands are not blocked, because reading
   the project needs them.
 - `PI_BRIEF=0 pi` turns the check off.
 

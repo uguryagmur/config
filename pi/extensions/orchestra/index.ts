@@ -75,7 +75,11 @@ export default function orchestra(pi: ExtensionAPI) {
 
 	registerChildSide(pi, host);
 	let taskReport: ReturnType<typeof registerTaskReport> | undefined;
-	const brief = registerBrief(pi, { recorded: (ctx) => taskReport?.started(ctx) });
+	const brief = registerBrief(pi, {
+		recorded: (ctx) => taskReport?.started(ctx),
+		// a subagent can always ask its parent; the session at the top only with somebody in front of it
+		canAsk: (ctx) => (identity.autoAnswer ? false : !top || (ctx.hasUI && host.mode(ctx) !== "auto")),
+	});
 	registerHoldout(pi, registerSandbox(pi));
 	registerSubagentTools(pi, host);
 

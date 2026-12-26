@@ -3,10 +3,13 @@
  * the definition of done and the limits of its task, asking for whatever is missing.
  *
  * `task_brief` records the four; a tool_call guard blocks edit/write/subagent/ralph_loop until then.
- * A new message from the user starts a new task, so the brief is dropped with it. The extension can
- * only check that each point is there; whether it is true is the model's job, which is why it has to
- * name what it inferred under `assumed`. `bash` is not blocked: reading the project needs it.
- * PI_BRIEF=0 turns the guard off.
+ * A new message from the user starts a new task, so the brief is dropped with it.
+ *
+ * A model fills an empty field with something plausible (seen: a reason and limits nobody gave), so
+ * reason, done and limits each need a quote, and the quote has to be found in what others said or in
+ * the project: user messages, the task, answers, files read. The model's own text does not count.
+ * Without a quote it has to ask; only when nobody can answer is the point recorded as assumed.
+ * `bash` is not blocked: reading the project needs it. PI_BRIEF=0 turns the guard off.
  */
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
@@ -23,6 +26,15 @@ export interface Brief {
 
 export const GUARDED_TOOLS = ["edit", "write", "subagent", "ralph_loop"];
 
+/** Points that need a source. The goal is the request itself, so it needs none. */
+const QUOTED = ["reason", "done", "limits"] as const;
+type Quotes = Record<(typeof QUOTED)[number], string>;
+const NAMES = { reason: "reason", done: "definition of done", limits: "limits" };
+/** Shorter fragments ("yes", "file") are found anywhere and support nothing. */
+const MIN_QUOTE = 8;
+/** Tool results that repeat what the model itself wrote. */
+const OWN_RESULTS = new Set(["task_brief", "task_report", "edit", "write"]);
+
 /** Answers that only say the point is missing. */
 const PLACEHOLDER = /^(\?+|-+|tbd|todo|unknown|unclear|none|n\/?a|not (given|stated|specified|provided))\.?$/i;
 
@@ -37,13 +49,56 @@ export function missingPoints(b: Brief): string[] {
 	];
 }
 
+const squash = (s: string) => s.replace(/[`*"']/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+const textOf = (content: unknown): string =>
+	typeof content === "string" ? content : Array.isArray(content) ? content.map((c) => (c?.type === "text" ? c.text : "")).join("\n") : "";
+
+/**
+ * Everything in the session that the agent did not write itself. A question the agent asked counts
+ * once somebody answered it, because "yes" agrees to the words of the question.
+ */
+export function sources(entries: readonly any[], contextFiles: string[] = []): string {
+	const out = [...contextFiles];
+	const asked = new Map<string, string>();
+	for (const e of entries) {
+		if (e.type === "custom_message") out.push(textOf(e.content));
+		if (e.type !== "message") continue;
+		const m = e.message;
+		if (m.role === "user") out.push(textOf(m.content));
+		if (m.role === "assistant") {
+			for (const c of Array.isArray(m.content) ? m.content : []) {
+				if (c.type === "toolCall" && c.name === "ask_parent") asked.set(c.id, [c.arguments?.question, ...(c.arguments?.options ?? [])].join("\n"));
+			}
+		}
+		if (m.role === "toolResult" && !m.isError && !OWN_RESULTS.has(m.toolName)) {
+			if (m.toolName === "ask_parent") {
+				if (m.details?.answeredBy === "timeout" || m.details?.answeredBy === "auto") continue;
+				out.push(asked.get(m.toolCallId) ?? "");
+			}
+			out.push(textOf(m.content));
+		}
+	}
+	return squash(out.join("\n"));
+}
+
+/** The quoted points that nothing supports. */
+export const unsupported = (quotes: Quotes, haystack: string) =>
+	QUOTED.filter((k) => {
+		const q = squash(quotes[k] ?? "");
+		return q.length < MIN_QUOTE || !haystack.includes(q);
+	});
+
 export interface BriefHooks {
+	/** False when no user or parent agent will answer a question (unattended runs). */
+	canAsk?: (ctx: ExtensionContext) => boolean;
 	/** Called for every brief the agent records, before the tool returns. */
 	recorded?: (ctx: ExtensionContext) => Promise<void> | void;
 }
 
 export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 	let brief: Brief | undefined;
+	let contextFiles: string[] = [];
 
 	pi.registerTool({
 		name: "task_brief",
@@ -52,14 +107,22 @@ export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 			"Record what the current task is before changing anything: its goal, the reason for it, the definition of done and the limits. edit, write, subagent and ralph_loop are refused until this is recorded.",
 		promptSnippet: "State goal, reason, definition of done and limits before starting to work",
 		promptGuidelines: [
-			"Before you change files, delegate or start a loop, check that the task gives you four things: the goal, the reason for it, how to tell it is done, and the limits (what must not change or happen). They decide the small choices you make on the way, and the final report is measured against them. Record them with task_brief. Take a point from the request, the task documents or the repository only when it is clearly there, and name it under `assumed`. For anything still missing, ask first with ask_parent: one question for all gaps, each with your proposed answer. When nobody can answer, assume the option that is easiest to undo and name it under `assumed`. A question that only needs an answer needs no brief.",
+			"Before you change files, delegate or start a loop, check that you were given four things: the goal, the reason for it, how to tell it is done, and the limits (what must not change or happen). They decide the small choices you make on the way, and the final report is measured against them. Record them with task_brief, quoting for reason, done and limits the words that state them: from the request, your brief, an answer, or a project file you read. A plausible guess is not one of those, and the quote is checked. For everything that has no quote, ask before you start: one ask_parent question that names every gap, each with your proposed answer. A question that only needs an answer needs no brief.",
 		],
 		parameters: Type.Object({
 			goal: Type.String({ description: "What has to be achieved, one sentence" }),
 			reason: Type.String({ description: "Why it is wanted: the problem it solves" }),
 			done: Type.Array(Type.String(), { description: "Definition of done: one checkable statement per item" }),
 			limits: Type.Array(Type.String(), { description: "What must not change or happen, and the budget if there is one" }),
-			assumed: Type.Array(Type.String(), { description: "Every point above that you inferred, and from what. [] if all were given" }),
+			quotes: Type.Object(
+				{
+					reason: Type.String({ description: 'Verbatim words that state the reason; "" if nobody did' }),
+					done: Type.String({ description: 'Verbatim words that state when it is done; "" if nobody did' }),
+					limits: Type.String({ description: 'Verbatim words that state the limits; "" if nobody did' }),
+				},
+				{ description: "Copied from the request, your brief, an answer or a project file, never your own words" },
+			),
+			assumed: Type.Array(Type.String(), { description: "Other things you inferred that the user should know. [] if none" }),
 		}),
 		renderCall(args, theme) {
 			let text = `${theme.fg("toolTitle", theme.bold("task_brief "))}${theme.fg("accent", oneLine(args.goal ?? "", 90))}`;
@@ -68,7 +131,7 @@ export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 			return new Text(text, 0, 0);
 		},
 		async execute(_id, params, _signal, _onUpdate, ctx) {
-			const next = params as Brief;
+			const { quotes, ...next } = params as Brief & { quotes: Quotes };
 			const missing = missingPoints(next);
 			if (missing.length) {
 				return {
@@ -76,6 +139,18 @@ export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 					details: { missing },
 					isError: true,
 				};
+			}
+			const open = unsupported(quotes, sources(ctx.sessionManager.getBranch(), contextFiles));
+			if (open.length) {
+				const names = open.map((k) => NAMES[k]).join(", ");
+				if (hooks.canAsk?.(ctx) ?? true) {
+					return {
+						content: [{ type: "text" as const, text: `Not recorded: nothing that was said or read supports the ${names}. Ask for ${open.length > 1 ? "all of them in ONE ask_parent question" : "it with ask_parent"}, with your proposed answer, then call task_brief again and quote the answer (or your proposal, once accepted). If a project file does state it, read that file and quote it.` }],
+						details: { missing: open },
+						isError: true,
+					};
+				}
+				next.assumed = [...next.assumed, ...open.map((k) => `${NAMES[k]} (nobody could be asked): ${[next[k]].flat().join("; ")}`)];
 			}
 			brief = next;
 			await hooks.recorded?.(ctx);
@@ -99,6 +174,7 @@ export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 	};
 	pi.on("before_agent_start", async (event) => {
 		if (event.messageType === "user") drop();
+		contextFiles = (event.systemPromptOptions?.contextFiles ?? []).map((f) => f.content);
 	});
 	pi.on("session_start", async () => drop());
 
