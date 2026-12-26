@@ -12,6 +12,7 @@
  *   ralph_loop                     fresh-context loop over PROMPT.md              ralph.ts
  *   /orchestra                     models & thinking per role                     commands.ts
  *   /cost + report per request     who spent what, subagents included             costs.ts
+ *   task_report                    goals, files, pictures, needs, problems        report.ts
  *
  * Docs: ~/Shop/config/docs/pi.md (daily use), rpi.md (the flow), pi-models.md (orchestra.json)
  */
@@ -24,6 +25,7 @@ import { registerCosts } from "./costs.ts";
 import { registerHoldout } from "./holdout.ts";
 import { registerChildSide } from "./parent.ts";
 import { registerRalph } from "./ralph.ts";
+import { registerTaskReport } from "./report.ts";
 import { registerReports } from "./reports.ts";
 import { loadState, RPI_TOOLS, type RpiState, registerRpi, renderWidget, saveState, summary } from "./rpi.ts";
 import { registerSandbox } from "./sandbox.ts";
@@ -72,7 +74,8 @@ export default function orchestra(pi: ExtensionAPI) {
 	}
 
 	registerChildSide(pi, host);
-	registerBrief(pi);
+	let taskReport: ReturnType<typeof registerTaskReport> | undefined;
+	const brief = registerBrief(pi, { recorded: (ctx) => taskReport?.started(ctx) });
 	registerHoldout(pi, registerSandbox(pi));
 	registerSubagentTools(pi, host);
 
@@ -89,6 +92,8 @@ export default function orchestra(pi: ExtensionAPI) {
 		registerRalph(pi);
 		registerCommands(pi);
 		registerCosts(pi, () => collectUsage(pi));
+		// after registerCosts: the task report is drawn below the costs
+		taskReport = registerTaskReport(pi, { brief: brief.current, busy: () => rpi?.status === "active" || batchLines().length > 0 });
 		registerReports(pi, () => (rpi ? rpi.runDir : undefined));
 
 		// Restore the flow this session was working on (resume, reload, fork).

@@ -133,7 +133,7 @@ export function childPrompt(o: { def: AgentDef; crumb: string; depth: number; mo
 <orchestra_protocol>
 You are a subagent in a multi-agent run.
 - Role: ${o.def.name}. Position: ${o.crumb} (depth ${o.depth}). Mode: ${o.mode === "auto" ? "fully automated - no human is watching" : "a human reviews the results"}.
-- Your parent sees ONLY your final message. Give the report your role defines: outcome first, exact paths (path:line), the commands you ran and their results, and anything that failed, that you assumed or that you did not check. Put long material in a file you own and name the path.
+- Your parent sees ONLY your final message. Give the report your role defines: outcome first, then each item of your definition of done with ✅ or ❌, exact paths (path:line) with one line per changed file, the commands you ran and their results, and what you assumed or did not check. End with two short lists, "Needed from you" and then "What went wrong" (each with its cause), writing "nothing" when empty, because your parent reads the end first. Put long material in a file you own and name the path.
 - File ownership: ${ownership}
 - Before you change files or delegate, record the goal, reason, definition of done and limits of your task with task_brief. If one is missing and the documents you were given do not clearly settle it, call ask_parent for it first (one question for all gaps).
 - Questions: settle small choices yourself. When a decision changes the outcome and the code, task and documents do not answer it, call ask_parent with a precise question, what you found, and the options with your recommendation.

@@ -103,4 +103,4 @@ Before phase 1, if nothing outside the artifacts directory is uncommitted, switc
 
 ## Final report (stage done)
 
-The outcome in two sentences; what changed (files, phases); how to verify it by hand; decisions and assumptions; known issues and anything not checked; the AGENTS.md proposal (`/skill:project-context` applies it); branch, commits and artifacts path; the cost table from the `done` transition.
+File it with `task_report` (goals, files, needs, problems). Your answer adds what the report has no place for: how to verify by hand, decisions and assumptions, the AGENTS.md proposal (`/skill:project-context` applies it), branch, commits and artifacts path, and the cost table from the `done` transition.

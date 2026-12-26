@@ -35,7 +35,8 @@ dev                      # tmux session "myapp": nvim left, pi right
    `Space g x` undoes it. Or tell pi what to redo.
 6. **Commit** when you are happy: `/commit` in pi writes the messages for you (it does not push), or use `git commit` in
    a shell pane (`Ctrl+/` `-` opens one).
-7. **See what it cost:** every request ends with a [cost report](pi.md#what-a-request-cost); `/cost` shows the whole session.
+7. **Read the end of the answer:** what pi [needs from you and what went wrong](pi.md#what-you-get-at-the-end) are
+   last. Above them are the goals, the changed files and the [cost](pi.md#what-a-request-cost); `/cost` shows the whole session.
 8. **Leave:** `Ctrl+/` `d`. Everything keeps running. `dev` in the same folder brings it back.
 
 ## Which way of working?
