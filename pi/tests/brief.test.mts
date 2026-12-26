@@ -30,6 +30,7 @@ const good = { goal: "add --quiet", reason: "CI logs are unreadable", done: ["on
 for (const t of ["edit", "write", "subagent", "ralph_loop"]) ok(`${t} is refused without a brief`, (await call(t))?.block === true);
 for (const t of ["read", "bash", "ask_parent", "task_brief"]) ok(`${t} works without a brief`, (await call(t)) === undefined);
 
+ok("calls beside task_brief wait for it", tool.executionMode === "sequential");
 ok("a handoff can be written without a brief", (await call("write", "thoughts/handoffs/2026-01-01-x.md")) === undefined);
 ok("nothing else near it", (await call("write", "thoughts/handoffs/../plan.md"))?.block === true && (await call("write", "src/handoffs/x.md"))?.block === true);
 
@@ -60,13 +61,24 @@ canAsk = true;
 
 const entry = (message: any) => ({ type: "message", message });
 const asked = entry({ role: "assistant", content: [{ type: "text", text: "the logs are probably too noisy" }, { type: "toolCall", id: "q1", name: "ask_parent", arguments: { question: "Is the reason noisy CI logs?", options: ["yes"] } }] });
-const answer = (text: string, details = {}) => entry({ role: "toolResult", toolName: "ask_parent", toolCallId: "q1", content: [{ type: "text", text }], details });
+const answer = (text: string, details = { answeredBy: "user" }) => entry({ role: "toolResult", toolName: "ask_parent", toolCallId: "q1", content: [{ type: "text", text }], details });
 const q = { reason: "the reason noisy CI logs", done: "the reason noisy CI logs", limits: "the reason noisy CI logs" };
 ok("the agent's own text is no source", unsupported({ ...q, reason: "probably too noisy" }, sources([asked])).includes("reason"));
 ok("its question is one once answered", unsupported(q, sources([asked, answer("yes")])).length === 0);
 ok("but not when nobody answered", unsupported(q, sources([asked, answer("decide yourself", { answeredBy: "auto" })])).length === 3);
 ok("files it read and the project's context files are sources", unsupported({ reason: "text of a file", done: "rule in AGENTS", limits: "rule in AGENTS" }, sources([entry({ role: "toolResult", toolName: "read", content: [{ type: "text", text: "text of a file" }] })], ["a rule in AGENTS.md"])).length === 0);
 ok("what it wrote with write is not", unsupported(q, sources([entry({ role: "toolResult", toolName: "write", content: [{ type: "text", text: "the reason noisy CI logs" }] })])).length === 3);
+
+for (const by of ["timeout", "dismissed", "self"]) ok(`a question answered by ${by} supports nothing`, unsupported(q, sources([asked, answer("decide yourself", { answeredBy: by })])).length === 3);
+branch = [user(REQUEST), asked, answer("no answer", { answeredBy: "timeout" })];
+r = await record({ ...good, quotes: { ...good.quotes, limits: "" } });
+ok("after an unanswered question it records the point as assumed", !r.isError && /nobody could be asked/.test(brief.current()!.assumed.join()), r.content[0].text);
+branch = [...branch, user(REQUEST)];
+ok("a new message can be asked about again", (await record({ ...good, quotes: { ...good.quotes, limits: "" } })).isError);
+await handlers.before_agent_start({ messageType: "user", systemPrompt: "x\n- File ownership: You may modify ONLY: src/a.ts.\ny" });
+ok("a subagent's ownership line is a limit it can quote", !(await record({ ...good, quotes: { ...good.quotes, limits: "modify ONLY: src/a.ts" } })).isError);
+branch = [user(REQUEST)];
+await handlers.before_agent_start({ messageType: "user" });
 
 process.env.PI_BRIEF = "0";
 ok("PI_BRIEF=0 turns the check off", (await call("edit")) === undefined);

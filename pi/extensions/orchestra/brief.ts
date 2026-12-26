@@ -56,6 +56,19 @@ const squash = (s: string) => s.replace(/[`*"']/g, "").replace(/\s+/g, " ").trim
 const textOf = (content: unknown): string =>
 	typeof content === "string" ? content : Array.isArray(content) ? content.map((c) => (c?.type === "text" ? c.text : "")).join("\n") : "";
 
+const ANSWERED = new Set(["user", "parent"]);
+
+/** A question since the last message of the user got no answer (timeout, dismissed, nobody there): asking again is pointless. */
+export function unanswered(entries: readonly any[]): boolean {
+	let result = false;
+	for (const e of entries) {
+		const m = e.type === "message" ? e.message : undefined;
+		if (m?.role === "user") result = false;
+		if (m?.role === "toolResult" && m.toolName === "ask_parent" && m.details?.answeredBy) result = !ANSWERED.has(m.details.answeredBy);
+	}
+	return result;
+}
+
 /**
  * Everything in the session that the agent did not write itself. A question the agent asked counts
  * once somebody answered it, because "yes" agrees to the words of the question.
@@ -75,7 +88,7 @@ export function sources(entries: readonly any[], contextFiles: string[] = []): s
 		}
 		if (m.role === "toolResult" && !m.isError && !OWN_RESULTS.has(m.toolName)) {
 			if (m.toolName === "ask_parent") {
-				if (m.details?.answeredBy === "timeout" || m.details?.answeredBy === "auto") continue;
+				if (!ANSWERED.has(m.details?.answeredBy)) continue;
 				out.push(asked.get(m.toolCallId) ?? "");
 			}
 			out.push(textOf(m.content));
@@ -109,10 +122,14 @@ function isHandoff(input: unknown, ctx: ExtensionContext): boolean {
 export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 	let brief: Brief | undefined;
 	let contextFiles: string[] = [];
+	/** A subagent's file ownership: a limit it was given in its system prompt. */
+	let ownership = "";
 
 	pi.registerTool({
 		name: "task_brief",
 		label: "Task brief",
+		// calls of the same turn wait: the report's "before" snapshot must not see their changes
+		executionMode: "sequential",
 		description:
 			"Record what the current task is before changing anything: its goal, the reason for it, the definition of done and the limits. edit, write, subagent and ralph_loop are refused until this is recorded.",
 		promptSnippet: "State goal, reason, definition of done and limits before starting to work",
@@ -145,15 +162,15 @@ export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 			const missing = missingPoints(next);
 			if (missing.length) {
 				return {
-					content: [{ type: "text" as const, text: `Not recorded: ${missing.join(", ")} missing. Ask for ${missing.length > 1 ? "them" : "it"} with ask_parent (your proposed answer included), then call task_brief again.` }],
+					content: [{ type: "text" as const, text: `Not recorded: ${missing.join(", ")} missing. Ask for ${missing.length > 1 ? "them" : "it"} with ask_parent (your proposed answer included), then call task_brief again. If someone said there are none, write that out, e.g. "no limits (user)".` }],
 					details: { missing },
 					isError: true,
 				};
 			}
-			const open = unsupported(quotes, sources(ctx.sessionManager.getBranch(), contextFiles));
+			const open = unsupported(quotes, sources(ctx.sessionManager.getBranch(), [...contextFiles, ownership]));
 			if (open.length) {
 				const names = open.map((k) => NAMES[k]).join(", ");
-				if (hooks.canAsk?.(ctx) ?? true) {
+				if ((hooks.canAsk?.(ctx) ?? true) && !unanswered(ctx.sessionManager.getBranch())) {
 					return {
 						content: [{ type: "text" as const, text: `Not recorded: nothing that was said or read supports the ${names}. Ask for ${open.length > 1 ? "all of them in ONE ask_parent question" : "it with ask_parent"}, with your proposed answer, then call task_brief again and quote the answer (or your proposal, once accepted). If a project file does state it, read that file and quote it.` }],
 						details: { missing: open },
@@ -186,6 +203,7 @@ export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 	pi.on("before_agent_start", async (event) => {
 		if (event.messageType === "user") drop();
 		contextFiles = (event.systemPromptOptions?.contextFiles ?? []).map((f) => f.content);
+		ownership = event.systemPrompt?.match(/^- File ownership: .*$/m)?.[0] ?? "";
 	});
 	pi.on("session_start", async () => drop());
 

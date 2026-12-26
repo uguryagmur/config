@@ -174,7 +174,10 @@ export async function gitSnapshot(pi: ExtensionAPI, cwd: string): Promise<Map<st
 		if (entry.length < 4) continue;
 		const status = entry.slice(0, 2);
 		const file = path.join(root, entry.slice(3));
-		if (status.startsWith("R") || status.startsWith("C")) i++; // skip the "from" path
+		if (status.startsWith("R") || status.startsWith("C")) {
+			i++; // the "from" path: a rename removed it
+			if (status.startsWith("R")) snapshot.set(path.join(root, parts[i]), "<deleted>");
+		}
 		try {
 			const stat = fs.statSync(file);
 			snapshot.set(file, stat.isFile() ? createHash("sha1").update(fs.readFileSync(file)).digest("hex") : "dir");

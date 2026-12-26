@@ -8,6 +8,7 @@
  * Top-level session only; subagents report in their final message.
  */
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { StringEnum } from "@earendil-works/pi-ai";
@@ -64,6 +65,32 @@ export async function loadMermaid() {
 const unfence = (s: string) => s.trim().replace(/^```(?:mermaid)?\s*\n/, "").replace(/\n```$/, "");
 
 // ── drawing ──────────────────────────────────────────────────────────────────
+
+/** Larger untracked files are listed without a line count. */
+const MAX_COUNTED = 1_000_000;
+
+/** The line count of a new text file; undefined for binary, huge or unreadable ones. */
+function newLines(file: string): number | undefined {
+	try {
+		const stat = fs.statSync(file);
+		if (!stat.isFile() || stat.size > MAX_COUNTED) return undefined;
+		const text = fs.readFileSync(file, "utf8");
+		if (text.includes("\0")) return undefined;
+		return text ? text.replace(/\n$/, "").split("\n").length : 0;
+	} catch {
+		return undefined;
+	}
+}
+
+/** The same file has one name, however it was written: `@x`, `~/x`, relative, through a symlink. */
+function real(cwd: string, file: string): string {
+	const full = path.resolve(cwd, file.replace(/^@/, "").replace(/^~(?=\/|$)/, os.homedir()));
+	try {
+		return fs.realpathSync(full);
+	} catch {
+		return full;
+	}
+}
 
 /** Files listed until the report is expanded (Ctrl+O). */
 const MAX_FILES = 20;
@@ -131,8 +158,12 @@ export interface ReportHooks {
 
 export function registerTaskReport(pi: ExtensionAPI, hooks: ReportHooks) {
 	/** What the project looked like when the task was recorded. */
-	let start: { cwd: string; head?: string; snapshot?: Map<string, string> } | undefined;
+	let start: { cwd: string; head?: string; base?: string; snapshot?: Map<string, string> } | undefined;
 	let pending: TaskReport | undefined;
+	/** The agent's line per file of the pending report. */
+	let described: { path: string; change: string }[] = [];
+	/** Files written with edit/write: git sees none of an ignored file, or of a folder without git. */
+	const touched = new Set<string>();
 	let delegated = false;
 	let reminded = false;
 	/** The brief of the unreported work; a new user message drops the live one. */
@@ -145,43 +176,50 @@ export function registerTaskReport(pi: ExtensionAPI, hooks: ReportHooks) {
 
 	const reset = () => {
 		start = pending = last = undefined;
+		described = [];
+		touched.clear();
 		delegated = reminded = false;
 	};
 
-	/** Files changed since the brief, with line counts against the commit of that moment. */
+	/** Files changed since the brief, with line counts against the state of that moment. */
 	async function changes(): Promise<FileRow[]> {
-		if (!start?.snapshot) return [];
-		const root = (await git(start.cwd, "rev-parse", "--show-toplevel"))?.trim();
-		if (!root) return [];
-		const after = await gitSnapshot(pi, start.cwd);
-		const files = new Set(after ? changedFiles(start.snapshot, after) : []);
+		if (!start) return [];
+		const files = new Set(touched);
 		const counts = new Map<string, [number, number]>();
-		if (start.head) {
+		const untracked = new Set<string>();
+		const root = start.snapshot && (await git(start.cwd, "rev-parse", "--show-toplevel"))?.trim();
+		if (root) {
+			const list = async (...args: string[]) => (await git(root, ...args))?.split("\0").filter(Boolean) ?? [];
+			const after = await gitSnapshot(pi, start.cwd);
+			for (const f of after ? changedFiles(start.snapshot!, after) : []) files.add(f);
 			// committed during the task: gone from `git status`, but still a change
-			for (const f of (await git(root, "diff", "--name-only", "-z", start.head, "HEAD"))?.split("\0").filter(Boolean) ?? []) files.add(path.join(root, f));
-			for (const line of (await git(root, "diff", "--numstat", "--no-renames", "-z", start.head))?.split("\0") ?? []) {
+			if (start.head) for (const f of await list("diff", "--name-only", "--no-renames", "-z", start.head, "HEAD")) files.add(path.join(root, f));
+			// binary files show as "-" and stay without a count
+			for (const line of start.base ? await list("diff", "--numstat", "--no-renames", "-z", start.base) : []) {
 				const m = line.match(/^(\d+)\t(\d+)\t(.+)$/s);
 				if (m) counts.set(path.join(root, m[3]), [Number(m[1]), Number(m[2])]);
 			}
+			for (const f of await list("ls-files", "--others", "--exclude-standard", "-z")) untracked.add(path.join(root, f));
 		}
 		return [...files].sort().map((file) => {
 			let [added, removed] = counts.get(file) ?? [undefined, undefined];
-			if (added === undefined && fs.existsSync(file) && fs.statSync(file).isFile()) {
-				const text = fs.readFileSync(file, "utf8"); // untracked: every line is new
-				[added, removed] = [text ? text.replace(/\n$/, "").split("\n").length : 0, 0];
+			if (added === undefined && untracked.has(file)) {
+				added = newLines(file);
+				removed = added === undefined ? undefined : 0;
 			}
 			return { path: file, added, removed };
 		});
 	}
 
 	const relative = (cwd: string, file: string) => {
-		const rel = path.relative(cwd, file);
+		const rel = path.relative(real(cwd, "."), file);
 		return rel.startsWith("..") ? file : rel;
 	};
 
 	/** git's list, with the agent's one-line description per file; described files git does not know stay. */
-	function merge(cwd: string, changed: FileRow[], described: { path: string; change: string }[]): FileRow[] {
-		const notes = new Map(described.map((d) => [path.resolve(cwd, d.path), d.change]));
+	function merge(cwd: string, changed: FileRow[], lines: { path: string; change: string }[]): FileRow[] {
+		// a rename written as "old -> new" describes the new path
+		const notes = new Map(lines.map((d) => [real(cwd, d.path.split(/\s+(?:->|→)\s+/).pop()!), d.change]));
 		const rows = changed.map((f) => {
 			const change = notes.get(f.path);
 			notes.delete(f.path);
@@ -206,7 +244,7 @@ export function registerTaskReport(pi: ExtensionAPI, hooks: ReportHooks) {
 			"Report a finished (or stopped) task to the user: each item of the definition of done, what changed per file, pictures, what you need from the user and what went wrong. The user sees it after your answer.",
 		promptSnippet: "Report goals, changed files, open questions and problems at the end of a task",
 		promptGuidelines: [
-			"When a task changed files or ran subagents, call task_report before your final answer, also when you stop unfinished. It is what the user reads, so write short plain lines and be exact: an item is `done` only if you checked it, and its note says how. Under `needs` put every decision, approval or action you expect from them; under `problems` what failed, was skipped or surprised you, with the cause. When a picture explains the change better than words (a flow, a structure, before and after), pass a small Mermaid `flowchart TD` as `diagram`; for something richer write a self-contained HTML page under thoughts/reports/ and pass it in `pages`. After the call answer in one or two sentences without repeating the report.",
+			"When a task changed files or ran subagents, call task_report before your final answer, also when you stop unfinished. It is what the user reads, so write short plain lines and be exact: an item is `done` only if you checked it, and its note says how. Under `needs` put every decision, approval or action you expect from them; under `problems` what failed, was skipped or surprised you, with the cause. When a picture explains the change better than words (a flow, a structure, before and after), pass a small Mermaid `flowchart TD` as `diagram`; for something richer write a self-contained HTML page under thoughts/reports/ and pass it in `pages`. After the call, answer only with what the report has no place for (findings, a cause, or the format a skill or the user asked for), briefly, without repeating the report.",
 		],
 		parameters: Type.Object({
 			goals: Type.Array(
@@ -244,6 +282,7 @@ export function registerTaskReport(pi: ExtensionAPI, hooks: ReportHooks) {
 			if (absent.length) return reply(`Page not found: ${absent.join(", ")}. Write it first.`, true);
 
 			const cwd = start?.cwd ?? ctx.cwd;
+			described = params.files;
 			pending = {
 				goal: brief.goal,
 				goals: brief.done.map((text, i) => ({ text, status: given.get(i + 1)!.status as Status, note: given.get(i + 1)!.note })),
@@ -256,7 +295,7 @@ export function registerTaskReport(pi: ExtensionAPI, hooks: ReportHooks) {
 			};
 			// Without pi's screen (print mode, RPC clients) nothing draws the entry: the answer carries it.
 			if (ctx.mode !== "tui") return reply(`Nothing can draw the report here: give it to the user as your answer.\n${reportText(pending, 100).join("\n")}`);
-			return reply("Filed. The user sees it below your answer: answer in one or two sentences and do not repeat it.");
+			return reply("Filed. The user sees it below your answer: do not repeat it, answer only with what it has no place for.");
 		},
 	});
 
@@ -264,9 +303,15 @@ export function registerTaskReport(pi: ExtensionAPI, hooks: ReportHooks) {
 		if (event.toolName === "subagent" || event.toolName === "ralph_loop") delegated = true;
 	});
 
+	pi.on("tool_result", async (event, ctx) => {
+		const file = (event.input as { path?: unknown }).path;
+		if ((event.toolName === "edit" || event.toolName === "write") && !event.isError && typeof file === "string") touched.add(real(ctx.cwd, file));
+	});
+
 	// The agent is about to stop after doing work without a report: ask once.
 	pi.on("agent_before_settle", async (event, ctx) => {
-		if (ctx.mode !== "tui" || pending || reminded || !hooks.brief() || hooks.busy?.()) return;
+		// not after an error or Esc: that would send one more request to a failing model
+		if (event.outcome !== "completed" || ctx.mode !== "tui" || pending || reminded || !hooks.brief() || hooks.busy?.()) return;
 		if (!delegated && !(await changes()).length) return;
 		reminded = true;
 		return {
@@ -278,6 +323,8 @@ export function registerTaskReport(pi: ExtensionAPI, hooks: ReportHooks) {
 	// Registered after the cost report's handler, so the report is drawn below the costs.
 	pi.on("agent_settled", async (event, ctx) => {
 		if (ctx.mode !== "tui") return reset();
+		// work may have gone on after task_report
+		if (pending && !pending.missing) pending.files = merge(start!.cwd, await changes(), described);
 		if (!pending) {
 			// stopped with Esc, or waiting for something: keep the starting point for the next run
 			if (event.aborted || hooks.busy?.()) return;
@@ -298,8 +345,12 @@ export function registerTaskReport(pi: ExtensionAPI, hooks: ReportHooks) {
 		async started(ctx: ExtensionContext) {
 			last = hooks.brief();
 			if (start) return;
-			const head = (await git(ctx.cwd, "rev-parse", "HEAD"))?.trim();
-			start = { cwd: ctx.cwd, head, snapshot: await gitSnapshot(pi, ctx.cwd) };
+			const hash = async (...args: string[]) => (await git(ctx.cwd, ...args))?.trim() || undefined;
+			// a repo without a commit is compared with the empty tree
+			const head = (await hash("rev-parse", "HEAD")) ?? (await hash("hash-object", "-t", "tree", "/dev/null"));
+			// `stash create` records uncommitted work as a commit and changes nothing: earlier edits are not counted
+			const base = (await hash("stash", "create")) ?? head;
+			start = { cwd: ctx.cwd, head, base, snapshot: await gitSnapshot(pi, ctx.cwd) };
 		},
 	};
 }
