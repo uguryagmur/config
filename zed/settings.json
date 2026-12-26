@@ -66,9 +66,7 @@
     "auto_compact": { "enabled": true, "threshold": "70%" },
 
     // --- Profiles = the pi roles (pi/agents/*.md), by the tools they have ---------------------------
-    // pi roles -> profile: scout, reviewer = scout; rpi-researcher, rpi-planner, *-reviewers, data-flow-tracer,
-    // gatherer = researcher; rpi-implementer, worker, mikado-prober, ralph, experimenter = implementer;
-    // strategist, red-team, ideator-*, screener = thinker (no shell). Models are not fixed here: pick them in the panel.
+    // Which role maps to which profile: docs/zed.md. Models are not fixed here: pick them in the panel.
     "profiles": {
       "scout": {
         "name": "Scout (read + shell)",
@@ -115,7 +113,8 @@
           ],
           "always_confirm": [
             { "pattern": "\\bgit\\s+(commit|push|reset|clean|checkout|rebase|merge|stash)\\b" },
-            { "pattern": "\\bsudo\\b" }
+            { "pattern": "\\bsudo\\b" },
+            { "pattern": "\\bfind\\b.*\\s-(delete|exec|execdir)\\b" }
           ],
           "always_deny": [
             { "pattern": "\\brm\\s+-[a-z]*r[a-z]*f?\\s+(/|~|\\$HOME)(\\s|$)" },

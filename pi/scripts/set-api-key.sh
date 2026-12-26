@@ -12,7 +12,7 @@
 # nothing is billed.
 set -euo pipefail
 
-usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 remove=0
 [[ ${1:-} == --remove ]] && { remove=1; shift; }
 provider=${1:-}

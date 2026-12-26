@@ -27,7 +27,6 @@ export interface ChildQuestion {
 	context?: string;
 	options?: string[];
 	from: string;
-	askedAt: number;
 }
 
 export interface ChildOptions {
@@ -47,7 +46,6 @@ export interface ChildOptions {
 	sessionDir?: string;
 	approveProject: boolean;
 	delegate: boolean;
-	questionTimeoutMs: number;
 	taskTimeoutMs: number;
 	autoAnswer?: string;
 	/** Extra CLI args, e.g. ["-e", <this extension>] when the parent loaded it with -e. */
@@ -389,7 +387,6 @@ export class ChildAgent {
 					const u = msg.usage;
 					this.usage.turns++;
 					this.spend(u, { provider: msg.provider, model: msg.responseModel ?? msg.model }, 1, countToolCalls(msg.content));
-					this.usage.contextTokens = u?.totalTokens ?? this.usage.contextTokens;
 					this.speed.end(u?.output ?? 0);
 					this.model = msg.model ? `${msg.provider}/${msg.model}` : this.model;
 					this.stopReason = msg.stopReason;
@@ -488,7 +485,6 @@ export class ChildAgent {
 				context: typeof payload.context === "string" ? payload.context : undefined,
 				options: Array.isArray(payload.options) ? payload.options.map(String) : undefined,
 				from: String(payload.from ?? this.opts.crumb),
-				askedAt: Date.now(),
 			};
 			this.status = "waiting";
 			this.activity = `waiting for answer: ${oneLine(this.question.question, 60)}`;

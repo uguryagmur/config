@@ -108,19 +108,13 @@ Settings of the other commands:
 | `QWEN_FREE_GB_MARGIN` | `qwen4-models` | free space required on top of the download (default 5 GB) |
 | `HF_ENDPOINT`, `HF_TOKEN` | `qwen4-models` | another Hugging Face mirror (default `https://huggingface.co`); an access token for private repos |
 | `LAN_PORT` (8443), `PORT` (8080) | `qwen4-lan` | the HTTPS port on the Wi-Fi and the loopback llama port behind it |
-| `HOME_CONN` | `qwen4-lan`, `lan-firewall-setup.sh` | the home Wi-Fi connection (see above) |
+| `HOME_CONN` | `qwen4-lan`, `lan-firewall-setup.sh` | the home Wi-Fi connection (see below) |
 | `FORCE_UPDATE=1`, `LLAMA_VERSION` | `install-llama` | reinstall / pin a llama release (`--update` sets the first) |
 
-## With pi
+## With pi and Zed
 
-`pi/models.json` has the provider `qwen-local` (`http://127.0.0.1:8080/v1`, model `qwen4-35b-a3b`,
-49 152 tokens of context, no reasoning, cost 0); `pi/orchestra.json` puts most roles on it
-([pi-models.md](pi-models.md#local-model-qwen4-llamacpp)). Start `qwen4-serve` before `/rpi`.
-Ralph loops use the model you select with `/model`.
-
-## With Zed
-
-`zed/settings.json` has the provider `llama.cpp` pointing at `http://127.0.0.1:8080` with a 49 152-token context; start `qwen4-serve`, then pick the model once in Zed's Agent Panel ([zed.md](zed.md#models)).
+pi's provider and roles: [pi-models.md](pi-models.md#local-model-qwen4-llamacpp). Zed's provider: [zed.md](zed.md#models).
+Both need `qwen4-serve` running.
 
 ## Security
 

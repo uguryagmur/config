@@ -175,7 +175,7 @@ The model of each role: [pi-models.md](pi-models.md#what-runs-where).
 | `rpi-researcher`, `rpi-planner` | write the research and the plan | only their document |
 | `rpi-implementer` | implements one work package | only its files |
 | `rpi-research-reviewer`, `rpi-plan-reviewer`, `rpi-implement-reviewer` | check the research, the plan, each phase | only their review |
-| `strategist`, `gatherer`, `ideator-deepseek`, `ideator-gemini`, `screener`, `experimenter`, `experiment-auditor`, `red-team` | [idea discovery](../pi/skills/idea-discovery/README.md) | only their files |
+| `strategist`, `gatherer`, `ideator`, `screener`, `experimenter`, `experiment-auditor`, `red-team` | [idea discovery](../pi/skills/idea-discovery/README.md) | only their files |
 
 Your own role: `~/.pi/agent/agents/<name>.md`, or `.pi/agents/<name>.md` in a trusted project, in the format of
 [`pi/agents/`](../pi/agents). The same name replaces a built-in role.
@@ -237,7 +237,32 @@ damage your project or home folder. Your own session (`main`) is not sandboxed.
 A skill is a set of instructions for one kind of work. pi loads one when your request matches its description; you
 can also start it with `/skill:<name> <request>`. Each folder in [`pi/skills/`](../pi/skills) has a `README.md` for you
 (what it does and why, with a diagram) and a short `SKILL.md` for the model. [Zed](zed.md) uses the same skills.
-What they do in plain words is in the [root README](../README.md#pi-skills-explained).
+How they fit together - `/rpi` runs the whole chain, every skill also works on its own:
+
+```mermaid
+flowchart TD
+    T(["task"]) --> BL["baseline: size, build + test today"]
+    T -.->|"answer unknown: find a strategy / approach"| ID["idea-discovery: frame, many ideas, locked tests, experiments, audit, red team, go / no-go"]
+    ID -.->|"go: build it"| R
+    BL -.->|"big repo"| RM["repo-map: the most-used definitions, ranked"]
+    RM -.-> R
+    BL --> R["rpi-research: how the code works today, ideas"]
+    R -.->|"risky move / cut / API change"| MP["mikado-probe: try it in a throwaway copy, map what breaks"]
+    R -.->|"how does data move?"| DF["data-flow-analysis: trace + diagrams"]
+    MP & DF -.-> R
+    R --> P["rpi-plan: phases, parallel work packages, tests"]
+    P -.->|"untested behavior touched"| CT["characterization-tests: pin today's behavior first (phase 0)"]
+    CT -.-> P
+    P -.->|"before approving"| AN["rpi-analyze: requirements traced to phases and tests, no contradictions"]
+    AN -.-> P
+    P --> I["rpi-implement: phase by phase, reviewed"]
+    I -.->|"many independent edits"| PO["parallel-orchestration: split into orthogonal waves"]
+    I -.->|"same edit at many call sites"| LSC["large-scale-change: codemod, expand, shards, contract"]
+    I -.->|"C++ concurrency or hot path"| CV["cpp-verify: sanitizers, benchmark compare"]
+    I --> D(["done"])
+    D -.->|"lessons learned"| PC["project-context: short, verified AGENTS.md block for the project"]
+    RL["ralph-loop: same prompt in a loop, unattended, for a backlog"]
+```
 
 | Skill | Ask for it when | You get |
 |---|---|---|
@@ -261,9 +286,7 @@ What they do in plain words is in the [root README](../README.md#pi-skills-expla
 | `review-diff` | "review my changes" before a commit or merge | confirmed findings only; you choose what to fix |
 | `characterization-tests` | you change code without tests | tests that record today's behavior |
 | `cpp-verify` | C++ threads, memory or hot paths change | sanitizer and benchmark verdicts against the old version |
-| `harness-eval` | you want to know if a skill or setting pays off | a cost and quality comparison |
-| **Learn and keep** | | |
-| `learn-mode` | you want to learn while pi works | questions at the gates, `learned.md` |
+| **Keep** | | |
 | `project-context` | a project has no or an old `AGENTS.md` | a short, checked block (shown as a diff) |
 
 Results go to `thoughts/` in the project. Commit it as documentation, or add it to `.gitignore`.
@@ -345,18 +368,6 @@ After changing anything in `pi/`, run both checks. They call no model and need n
 | Command | Checks |
 |---|---|
 | `node pi/scripts/check-sync.mjs` | the `/rpi` flow is described the same everywhere; every skill and role is short, valid and documented; every diagram renders. `--fix` copies the flow diagram into rpi.md |
-| `pi/tests/run.sh` | the extension's rules (`rpi.test.mts`, `costs.test.mts`, `sandbox.test.mts`, `slow-commands.test.mts`, `tps.test.mts`) and the helper scripts below |
-
-| Bash test | Script it covers |
-|---|---|
-| `scripts.test.sh` | `golden.sh` (a case recorded elsewhere must fail in a changed checkout), `verify-context.sh`, `repo-map.mjs` (JSON through a pipe, C++ headers, excludes), `shards.mjs --exact` |
-| `test-integrity.test.sh` | `rpi-implement/scripts/test-integrity.sh` (skipped, disabled, removed tests) |
-| `probe-worktree.test.sh` | `mikado-probe/scripts/probe-worktree.sh` (worktree, out-of-tree build dir) |
-| `wp-worktree.test.sh` | `parallel-orchestration/scripts/wp-worktree.sh` (a worktree per work package, ordered merge, conflicts) |
-| `ralph-sh.test.sh` | `ralph-loop/scripts/ralph.sh` with a stub `pi` (marker, limit, STOP, `--protect`) |
-| `cpp-verify.test.sh` | `cpp-verify/scripts/*` (the sanitizer builds are skipped when `cmake` is missing) |
-| `harness-eval.test.sh` | `harness-eval/scripts/harness-eval.mjs` |
-| `zed.test.sh` | `zed/` (not a skill): settings and keymap parse, keymap actions exist in the installed Zed, skills valid for Zed and linked, `install-zed.sh` |
-| `qwen.test.sh` | `qwen/` (not a skill): the model downloader against a fake Hugging Face, the first-run download in `qwen4-serve.sh`, `install-llama.sh` |
+| `pi/tests/run.sh` | every `*.test.mts` (the extension's rules) and `*.test.sh` (the helper scripts, `zed/`, `qwen/`) in `pi/tests/` |
 
 How to write skills and prompts: [`AGENTS.md`](../AGENTS.md#writing-for-the-models).

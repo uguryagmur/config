@@ -158,6 +158,6 @@ case ${1:-} in
     download) cmd_download "${2:-unsloth}" ;;
     path) cmd_path "${2:-unsloth}" ;;
     get) shift; (($# >= 3)) || die "usage: get REPO SUBDIR FILE..."; cmd_get "$@" ;;
-    -h|--help|'') sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help|'') sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown command $1 (list, download, path, get)" ;;
 esac

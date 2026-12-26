@@ -87,11 +87,11 @@ Tweaks:
 | `Ctrl+Alt+Shift+>` / `<` | Move tab right / left |
 | `Ctrl+Shift+C` / `Ctrl+Shift+V` | Copy / paste |
 | `Ctrl+Shift+Up` / `Down` | Scroll |
-| `Ctrl+Shift+Z` / `X` | Jump to the next / previous prompt (shell integration) |
+| `Ctrl+Shift+Z` / `X` | Jump to the previous / next prompt (shell integration) |
 | `Ctrl+Shift+G` | Show the last command's output in a pager |
 | `Ctrl+click` | Open a link (a plain click only selects, like Ptyxis) |
 | `Ctrl+Shift+F5` | Reload the config |
-| `Ctrl+Shift+F2` | Open the full default config with all options documented |
+| `Ctrl+Shift+F2` | Edit `kitty.conf` |
 
 Every key can be changed with `map`/`mouse_map` in `kitty.conf`; `kitten
 choose-fonts` (run in a kitty window) picks a font interactively and prints it in

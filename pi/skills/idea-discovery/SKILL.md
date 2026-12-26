@@ -11,7 +11,7 @@ Inside `/rpi`, follow the stage cards `discover` and `experiment` and lock with 
 
 1. **Frame:** one `strategist` writes `frame.md` from the goal. Confirm it with the user if present.
 2. **Gather:** 2-4 `gatherer`s in one call, one topic each (data sources; prior art and why it failed; constraints and costs; known inefficiencies), each owning `dossier-<n>-<topic>.md`. One more merges them into `dossier.md` (at most ~60 KB, sources kept).
-3. **Breadth:** in one call, 2-3 `ideator-deepseek` and 1-2 `ideator-gemini`, each with a different lens from the frame, each owning `ideas/<role>-<lens>.md` (5-10 cards).
+3. **Breadth:** in one call, 3-5 `ideator`s, each with a different lens from the frame, each owning `ideas/<role>-<lens>.md` (5-10 cards).
 4. **Depth:** one `strategist` reads frame, dossier and all cards and writes `ideas.md`: deduplicated, numbered `I-01`.., sharpened, recombined, plus its own ideas.
 5. **Screen:** two `screener`s in one call score `ideas.md` on the frame's rubric (`screen-a.md`, `screen-b.md`). Merge into `shortlist.md`: as many ideas as the frame's experiment budget (usually 4-8), with disagreements and a one-line reason per rejected idea.
 6. **Data:** one `worker` (owns `<dir>/data/**`) builds the one data set all experiments use: raw files, one loader, `CARD.md`, `SHA256SUMS`, holdout rows only in `data/holdout/`. One `experiment-auditor` audits it (owns `audit-data.md`). Without common data, `CARD.md` says `Data: none` and why.

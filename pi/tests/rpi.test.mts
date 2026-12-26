@@ -572,7 +572,7 @@ ok("findReports: new and old report formats, metadata parsed", found.some((x: an
 
 // ---- API key only for /rpi: provider swap outside runs, model restored after a run ---------
 const cfgApi = { ...config, roles: { reviewer: { model: "anthropic-api/claude-sonnet-5-5" }, planner: { model: "anthropic-api/claude-fable-5-2" } }, providerOutsideRpi: { "anthropic-api": "anthropic" }, fallbacks: { "anthropic-api/claude-fable-5-2": "anthropic-api/claude-opus-5-5", "anthropic-api/claude-opus-5-5": "deepseek/deepseek-flash" } };
-const defOf = (name: string) => ({ name, description: "", prompt: "", source: "test" });
+const defOf = (name: string) => ({ name, description: "", prompt: "" });
 let res = sub.resolveModel(ctx, cfgApi, defOf("reviewer"), {}, false);
 ok("outside /rpi: anthropic-api role runs on the subscription provider", res.model === "anthropic/claude-sonnet-5-5", JSON.stringify(res));
 res = sub.resolveModel(ctx, cfgApi, defOf("reviewer"), {}, true);

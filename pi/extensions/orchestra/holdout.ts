@@ -22,7 +22,7 @@ import { matchesAny, normalizePattern, relativeInside, staticPrefix } from "./ow
 import { type ChildIdentity, readIdentity } from "./shared.ts";
 
 /** Roles whose work is biased by a look at the holdout. The data worker and the auditors need it. */
-const BLIND = ["experimenter", "screener", "strategist", "red-team", "gatherer", "ideator-deepseek", "ideator-gemini"];
+const BLIND = ["experimenter", "screener", "strategist", "red-team", "gatherer", "ideator"];
 const SNAPSHOT_MAX = 1 << 20; // bigger files are outputs, not code
 const SNAPSHOT_SKIP = new Set(["node_modules", ".venv", "venv", "__pycache__", "target", ".git"]);
 

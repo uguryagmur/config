@@ -15,8 +15,7 @@
     "data-flow-tracer":       {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
     "strategist":             {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
     "gatherer":               {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
-    "ideator-deepseek":       {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
-    "ideator-gemini":         {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
+    "ideator":                {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
     "screener":               {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
     "experimenter":           {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
     "experiment-auditor":     {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
@@ -28,13 +27,6 @@
     "rpi-implementer":        {"model": "qwen-local/qwen4-35b-a3b", "thinking": "off"},
     "rpi-implement-reviewer": {"model": "anthropic/claude-sonnet-5-6", "thinking": "high"}
   },
-  "$paused": {
-    "why": "Gemini's monthly cap is used up. These roles run on the models above until it resets; to restore, copy them back into \"roles\" (or pick them with /orchestra) and delete this block. The orchestra extension ignores keys starting with $.",
-    "roles": {
-      "ideator-gemini": {"model": "google/gemini-4-neon", "thinking": "high"},
-      "experiment-auditor": {"model": "google/gemini-4-neon", "thinking": "high"}
-    }
-  },
   "defaultMode": "human",
   "maxConcurrency": 4,
   "maxParallelTasks": 8,
@@ -43,7 +35,6 @@
   "taskTimeoutMinutes": 90,
   "artifactsDir": "thoughts",
   "persistSubagentSessions": true,
-  "budgets": {"research_review": 2, "idea_check": 1, "plan_review": 2, "implement_review": 2, "final_review": 2},
   "budgetCeiling": 6,
   "autoNudges": 3,
   "contextCompactPercent": 60,

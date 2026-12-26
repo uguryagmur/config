@@ -46,13 +46,13 @@ on the local Qwen (most other roles, see `pi/orchestra.json`).
   `parallel-orchestration/SKILL.md`, probing in `mikado-probe/SKILL.md`.
 - Keep numbered steps and checklists for roles that run on the local model, and for fragile sequences.
 - Do not ask for reasoning in the output (Claude 5.6 can refuse it). Control depth with the thinking level.
-- Add a rule only for a behavior you have seen, and test it with `/skill:harness-eval` if it is costly.
+- Add a rule only for a behavior you have seen. Remove it when it no longer changes what a model does.
 
 **A skill has two files.** `SKILL.md` is for the agent and loaded on every use: at most 4 KB
 (`rpi-flow` 9 KB), description at most 300 characters starting with `Use when`, quoted if it contains
 `: `. `README.md` is for the owner and never loaded: what it does, why, a Mermaid diagram, background.
 
-- A new skill also needs a row in the README's "pi skills, explained", in `docs/pi.md` "Skills" and in
+- A new skill also needs a row in `docs/pi.md` "Skills" and in
   `docs/zed.md`. If it needs pi's own tools, list it in `zed/pi-only-skills`.
 - Name = folder name (lowercase, hyphens). Scripts live in `scripts/` with a bash test in
   `pi/tests/*.test.sh`; every `references/*.md` is linked from `SKILL.md`; other skills are `../<name>/`.

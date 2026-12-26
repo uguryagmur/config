@@ -68,7 +68,7 @@ Anthropic's guides: [prompting Sonnet 5.6](https://platform.claude.com/docs/en/b
 - **`/rpi` switches the session** to the orchestrator model and switches back to your model when the run ends.
 - **Outside a run** `providerOutsideRpi` maps `anthropic-api` to `anthropic`, so subagents use the subscription.
 - **Without the key** `/rpi` warns and keeps your current model.
-- The `anthropic-api` entries in `pi/models.json` are copies of pi's catalog (1.11.0). After a pi update that
+- The `anthropic-api` entries in `pi/models.json` are copies of pi's catalog. After a pi update that
   changes prices or limits, refresh them from `pi-ai`'s `providers/data/anthropic.json`.
 
 ## Local model (Qwen4, llama.cpp)
@@ -127,8 +127,7 @@ More steps can be added under `fallbacks` in `orchestra.json` (a chain of at mos
 [Idea discovery](../pi/skills/idea-discovery/README.md) was designed for several model families: a very strong
 model (Fable) for the three key decisions, Opus as the red team, Gemini for ideas and audits, a cheap model for the
 rest. Today all of these roles run on the local Qwen. To use the designed setup, set `strategist`, `red-team`,
-`ideator-gemini` and `experiment-auditor` with `/orchestra`. Names like `ideator-deepseek` are historical; the model
-is whatever `orchestra.json` says.
+`ideator` and `experiment-auditor` with `/orchestra`.
 
 ## `orchestra.json` reference
 
@@ -147,12 +146,11 @@ is whatever `orchestra.json` says.
 | `fallbacks` | `{}` (shipped: see [Fallbacks](#fallbacks)) | `"provider/model": "provider/model"` - used when a model is unavailable, fails or declines before any work |
 | `artifactsDir` | `thoughts` | where research/plans/runs go (per project) |
 | `persistSubagentSessions` | true | keep subagent session files |
-| `budgets` / `budgetCeiling` | discovery 1, research_review 2, idea_check 1, plan_review 2, implement_review 2, final_review 2 / 6 | starting loop budgets (until the task is sized) / hard max |
+| `budgetCeiling` | 6 | hard max of a review budget (the task size sets the starting values) |
 | `autoNudges` | 3 | nudges for a stalled auto flow |
 | `contextCompactPercent` | 60 | orchestrator context % that triggers intentional compaction (0 = off) |
 | `contextCompactTokens` | 150000 | the same as an absolute size; whichever comes first (0 = off). Keeps 1M-token orchestrators cheap |
 | `sandbox` | on; network for gatherer, experimenter, experiment-auditor, worker, ralph | [the sandboxed shell](pi.md#the-sandbox) of subagents: `enabled`, `network` (roles), `writable` (extra folders) |
 | `ralph` | 25 iterations, `<promise>COMPLETE</promise>`, 3 failures | Ralph defaults |
 
-Keys that start with `$` are ignored. `"$paused"` parks role settings you want to restore later (now: the Gemini
-roles, until its monthly cap resets).
+Keys that start with `$` are ignored, so they can park settings you want to restore later.

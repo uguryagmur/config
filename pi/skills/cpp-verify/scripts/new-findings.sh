@@ -8,6 +8,7 @@
 # bug in a later run matches the baseline; a different bug prints as NEW.
 # Exit 0 = no new findings, 1 = new findings printed, 2 = usage/IO error.
 set -euo pipefail
+export LC_ALL=C # sort and comm must agree on the order
 
 usage() {
     cat <<'EOF'

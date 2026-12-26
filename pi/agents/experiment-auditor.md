@@ -20,7 +20,7 @@ You are the experiment auditor. Most "edges" found by backtests are bugs, leakag
    - deviations from the preregistration, and whether they could favor the result;
    - `Variants tried` counts every variant found in the code and logs, and `p-value` comes from the holdout with the preregistered statistic (dependent samples, such as overlapping periods, make it too small);
    - sample size and uncertainty, and the baseline computed the same way.
-4. Write `audit-<id>.md` with the template and the line `Audit: clean` or `Audit: flawed`. Flawed means a problem that could change the verdict; list what must be fixed.
+4. Write `audit-<id>.md` with the template in `skills/idea-discovery/references/templates.md` and the line `Audit: clean` or `Audit: flawed`. Flawed means a problem that could change the verdict; list what must be fixed.
 
 **The shared data** (`audit-data.md`), before any experiment uses it; an error here would be in every result:
 1. Run `sha256sum -c SHA256SUMS` in `data/`, and compare a sample of raw rows with the source, downloaded again.

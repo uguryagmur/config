@@ -49,7 +49,6 @@ import {
 
 const PER_TASK_OUTPUT = 20 * 1024;
 const TOTAL_OUTPUT = 80 * 1024;
-const ORCHESTRA_TOOLS = ["ask_parent", "subagent", "subagent_continue"];
 
 // ── host hooks (set by index.ts) ─────────────────────────────────────────────
 
@@ -229,8 +228,6 @@ function reportMarkdown(batch: Batch, t: BatchTask, v: TaskView, full: string): 
 
 export interface TaskView {
 	label: string;
-	role: string;
-	name?: string;
 	status: ChildStatus;
 	activity?: string;
 	output?: string;
@@ -253,7 +250,6 @@ export interface BatchDetails {
 	tasks: TaskView[];
 	questions?: { id: string; label: string; question: string }[];
 	ownership?: string;
-	message?: string;
 }
 
 const batches = new Map<string, Batch>();
@@ -288,7 +284,11 @@ export function collectUsage(pi: Pick<ExtensionAPI, "appendUsage">) {
 }
 
 export function abortAllBatches(reason: string) {
-	for (const batch of batches.values()) for (const t of batch.tasks) t.child.abort(reason);
+	for (const batch of batches.values()) {
+		for (const t of batch.tasks) t.child.abort(reason);
+		// the log outlives /new: an aborted writer left open would excuse every later stray change
+		for (const w of writerLog) if (w.batch === batch.id) w.to ??= Date.now();
+	}
 	batches.clear();
 }
 
@@ -297,7 +297,6 @@ function view(t: BatchTask, full: boolean): TaskView {
 	const output = c.finished ? c.finalText() : undefined;
 	return {
 		label: t.label,
-		role: t.def.name,
 		status: c.status,
 		activity: c.activity,
 		output: output ? (full ? capText(output, 100 * 1024) : capText(output, 4 * 1024)) : undefined,
@@ -623,7 +622,7 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 			setConcurrencyLimit(config.maxConcurrency);
 			const fail = (message: string) => ({
 				content: [{ type: "text" as const, text: message }],
-				details: { batch: "-", state: "error", tasks: [], message } as BatchDetails,
+				details: { batch: "-", state: "error", tasks: [] } as BatchDetails,
 				isError: true,
 			});
 			if (identity.depth + 1 > config.maxDepth) {
@@ -750,7 +749,6 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 					sessionDir,
 					approveProject: ctx.isProjectTrusted(),
 					delegate,
-					questionTimeoutMs: config.questionTimeoutMinutes[mode] * 60_000,
 					taskTimeoutMs: config.taskTimeoutMinutes * 60_000,
 					extraArgs: childExtensionArgs(pi),
 					fallbackModels: resolved.fallbacks,
@@ -829,7 +827,7 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 
 // ── rendering ────────────────────────────────────────────────────────────────
 
-function renderBatchResult(result: any, options: { expanded: boolean; isPartial?: boolean }, theme: any) {
+function renderBatchResult(result: any, options: { expanded: boolean }, theme: any) {
 	const d = result.details as BatchDetails | undefined;
 	if (!d || !d.tasks?.length) {
 		const first = result.content?.[0];

@@ -17,7 +17,7 @@ for arg in "$@"; do
     case $arg in
         --force) force=true ;;
         --list) ls -1 "$HOME/.local/share/fonts/NerdFonts" 2>/dev/null || true; exit 0 ;;
-        -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) echo "unknown option: $arg (try --help)" >&2; exit 2 ;;
         *) name=$arg ;;
     esac

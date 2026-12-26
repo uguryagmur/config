@@ -110,7 +110,6 @@ export interface UsageStats {
 	cacheWrite: number;
 	cost: number;
 	turns: number;
-	contextTokens: number;
 }
 
 export const emptyUsage = (): UsageStats => ({
@@ -120,7 +119,6 @@ export const emptyUsage = (): UsageStats => ({
 	cacheWrite: 0,
 	cost: 0,
 	turns: 0,
-	contextTokens: 0,
 });
 
 export function addUsage(total: UsageStats, add: UsageStats): UsageStats {
@@ -131,7 +129,6 @@ export function addUsage(total: UsageStats, add: UsageStats): UsageStats {
 		cacheWrite: total.cacheWrite + add.cacheWrite,
 		cost: total.cost + add.cost,
 		turns: total.turns + add.turns,
-		contextTokens: Math.max(total.contextTokens, add.contextTokens),
 	};
 }
 

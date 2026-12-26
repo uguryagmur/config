@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const value = (text, key) => text.match(new RegExp(`^\\**${key}\\**:[\\s*]*([^\\s*]+)`, "im"))?.[1];
+const value = (text, key) => text.match(new RegExp(`^\\**${key}\\**:[\\s*\`]*([^\\s*\`]+)`, "im"))?.[1].replace(/\.+$/, "");
 
 /**
  * @param {string} dir

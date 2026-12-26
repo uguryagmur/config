@@ -9,7 +9,6 @@
 export interface SpeedSample {
 	tps: number;
 	ttftMs?: number;
-	output: number;
 }
 
 export class SpeedMeter {
@@ -19,7 +18,6 @@ export class SpeedMeter {
 	genMs = 0;
 	ttftMs = 0;
 	ttftCount = 0;
-	last?: SpeedSample;
 
 	/** A model request starts (turn_start). */
 	request(now = Date.now()) {
@@ -48,8 +46,7 @@ export class SpeedMeter {
 			this.ttftMs += ttftMs;
 			this.ttftCount += 1;
 		}
-		this.last = { tps: outputTokens / (genMs / 1000), ttftMs, output: outputTokens };
-		return this.last;
+		return { tps: outputTokens / (genMs / 1000), ttftMs };
 	}
 
 	/** Average over every measured message (tokens-weighted). */

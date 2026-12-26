@@ -22,7 +22,7 @@ Report:
 Start -> end in one line.
 
 ## Hops
-| # | Function | Location | In (shape) | Out (shape) | Transform | Condition / notes |
+| # | Function | Location | In (shape) | Out (shape) | Passed via | Transformation | Notes |
 
 ## Alternatives not followed
 ## Unresolved

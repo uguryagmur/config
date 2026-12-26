@@ -57,8 +57,6 @@ export interface OrchestraConfig {
 	artifactsDir: string;
 	/** Keep each subagent's session file (in ~/.pi/agent/orchestra/sessions) for later inspection. */
 	persistSubagentSessions: boolean;
-	/** Starting review budgets per rpi gate; the orchestrator adjusts them per task. */
-	budgets: Record<Gate, number>;
 	/** Hard upper limit for any review budget. */
 	budgetCeiling: number;
 	/** How often an unattended (auto) flow is nudged to continue when the model stops early. */
@@ -93,7 +91,6 @@ export const DEFAULT_CONFIG: OrchestraConfig = {
 	taskTimeoutMinutes: 90,
 	artifactsDir: "thoughts",
 	persistSubagentSessions: true,
-	budgets: { discovery: 1, research_review: 2, idea_check: 1, plan_review: 2, implement_review: 2, final_review: 2 },
 	budgetCeiling: 6,
 	autoNudges: 3,
 	contextCompactPercent: 60,
@@ -178,10 +175,6 @@ function merge(base: OrchestraConfig, raw: Record<string, unknown> | undefined):
 	if (q && typeof q === "object") {
 		next.questionTimeoutMinutes.auto = num(q.auto, 1) ?? next.questionTimeoutMinutes.auto;
 		next.questionTimeoutMinutes.human = num(q.human, 1) ?? next.questionTimeoutMinutes.human;
-	}
-	const b = raw.budgets as Record<string, unknown> | undefined;
-	if (b && typeof b === "object") {
-		for (const gate of Object.keys(next.budgets) as Gate[]) next.budgets[gate] = num(b[gate], 0) ?? next.budgets[gate];
 	}
 	const s = raw.sandbox as Record<string, unknown> | undefined;
 	if (s && typeof s === "object") {

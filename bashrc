@@ -51,7 +51,6 @@ shopt -s histappend cmdhist        # (saved after every command, see the prompt 
 shopt -s autocd                    # type a folder name to cd into it
 shopt -s cdspell dirspell          # fix small typos in folder names
 shopt -s globstar                  # ** matches files in all subfolders
-shopt -s checkwinsize
 
 # ── Readline (line editing & completion) ─────────────────────────────────────
 bind 'set completion-ignore-case on'      # Tab: case-insensitive

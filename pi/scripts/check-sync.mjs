@@ -33,7 +33,6 @@ const skill = read("skills/rpi-flow/SKILL.md");
 const flowDocPath = path.join(repo, "docs/rpi.md");
 let flowDoc = fs.readFileSync(flowDocPath, "utf8");
 const docs = fs.readFileSync(path.join(repo, "docs/pi.md"), "utf8");
-const readme = fs.readFileSync(path.join(repo, "README.md"), "utf8");
 
 if (process.argv.includes("--fix")) {
 	const skillDiagram = skill.match(/```mermaid\n[\s\S]*?```/)[0];
@@ -116,8 +115,6 @@ for (const name of skillNames) {
 	check(`skill ${name}: every references/*.md is linked from SKILL.md`, !unlinked.length, unlinked.join(", "));
 	const docsSkills = docs.split(/^## /m).find((s) => s.startsWith("Skills\n")) ?? "";
 	check(`skill ${name}: listed in docs/pi.md "Skills"`, docsSkills.includes(`\`${name}\``));
-	const readmeSkills = readme.slice(readme.indexOf("## pi skills, explained"));
-	check(`skill ${name}: listed in README.md "pi skills, explained"`, readme.includes("## pi skills, explained") && readmeSkills.includes(`\`${name}\``));
 }
 
 // --- Zed shares the skills (~/.agents/skills): the list of pi-only skills is real, every skill is documented there --------

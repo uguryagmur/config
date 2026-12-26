@@ -20,7 +20,7 @@ Cross-check the documents of a change and report; the plan's author makes the fi
 
 Moving a requirement to "Not doing" needs the user's agreement, so flag it.
 
-Write `thoughts/plans/<plan-name>-analysis.md`, one row per requirement:
+Write `thoughts/plans/<plan-name>-analysis.md` (or the report file your brief names), one row per requirement:
 
 ```markdown
 ## Traceability
@@ -35,4 +35,4 @@ Write `thoughts/plans/<plan-name>-analysis.md`, one row per requirement:
 | CRITICAL | Coverage | task.md "pagination" | no phase handles pagination | add WP 2.2 or move to Not doing with the user's OK |
 ```
 
-Status is `planned`, later `done` (with evidence: test name, commit) or `not met` (final review). "Where" is a document and section, or `path:line`.
+Status is `planned`, later `met` (with evidence: test name, commit) or `not met` (final review). "Where" is a document and section, or `path:line`.

@@ -11,7 +11,7 @@ You are a screener. The brief gives you one of two jobs.
 2. Compute the weighted score. Mark cards that violate a constraint or kill criterion.
 3. Write a table sorted by score, then the top ideas the frame's budget allows, then the rejected ones with one line each.
 
-**Preregister** (`prereg-<id>.md`): turn one shortlisted card into an exact, deterministic test, following the frame's protocol and the preregistration template:
+**Preregister** (`prereg-<id>.md`): turn one shortlisted card into an exact, deterministic test, following the frame's protocol and the preregistration template in `skills/idea-discovery/references/templates.md`:
 - data files and exact ranges, the holdout separate;
 - the inputs available at decision time;
 - the procedure step by step, with a seed;

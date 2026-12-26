@@ -9,7 +9,7 @@ plausible guess, and letting it research in long tool loops is expensive. Ideas 
   expensive) never browses or runs code: it gets a short dossier written by cheap models
   and makes the three highest-leverage calls - the frame (what counts as success and how it
   is tested), the depth round of ideas, and the final decision.
-- **Breadth first, cheaply; depth second.** DeepSeek and Gemini produce the obvious ideas
+- **Breadth first, cheaply; depth second.** Cheap models produce the obvious ideas
   from different angles ("lenses"); Fable sees that list and only extends, recombines and
   adds what is missing.
 - **Experiments, not opinions.** Whether an idea works is decided by a test whose pass/kill
@@ -33,7 +33,7 @@ plausible guess, and letting it research in long tool loops is expensive. Ideas 
 flowchart TD
     G(["goal"]) --> F["1. frame - strategist: metric, constraints, test protocol, kill criteria, lenses"]
     F --> D["2. gather - gatherers: data sources, prior art, why known ideas failed -> dossier"]
-    D --> B["3. breadth - ideators (DeepSeek, Gemini), one lens each -> idea cards"]
+    D --> B["3. breadth - ideators, one lens each -> idea cards"]
     B --> X["4. depth - strategist sees all cards: extend, recombine, add the non-obvious"]
     X --> S["5. screen - 2 screeners score on the frame's rubric -> shortlist"]
     S --> DA["6. data - one worker builds one data set and loader, the auditor checks it once"]
@@ -55,7 +55,7 @@ flowchart TD
 |---|---|---|---|
 | frame, depth, decide | `strategist` (read + write only) | Fable 5.2 | the three calls where quality decides everything; short inputs, short outputs |
 | gather | `gatherer` | DeepSeek Flash | fetching and summarizing sources |
-| breadth | `ideator-deepseek`, `ideator-gemini` | DeepSeek, Gemini Neon | variety from two families at low cost |
+| breadth | `ideator` (3-5 of them) | DeepSeek | variety from different lenses at low cost |
 | data | `worker` | (its normal model) | downloading, cleaning, one loader |
 | screen, preregister | `screener` | DeepSeek | applying a rubric, filling a template |
 | experiment | `experimenter` | DeepSeek | code + execution; results are objective |

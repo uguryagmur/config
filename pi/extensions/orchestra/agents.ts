@@ -28,8 +28,6 @@ export interface AgentDef {
 	thinking?: ThinkingLevel;
 	delegate: boolean;
 	prompt: string;
-	source: "package" | "user" | "project";
-	file: string;
 }
 
 type Frontmatter = {
@@ -47,7 +45,7 @@ function toolList(value: unknown): string[] | undefined {
 	return tools.length ? tools : undefined;
 }
 
-function loadDir(dir: string, source: AgentDef["source"]): AgentDef[] {
+function loadDir(dir: string): AgentDef[] {
 	let entries: fs.Dirent[];
 	try {
 		entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -69,8 +67,6 @@ function loadDir(dir: string, source: AgentDef["source"]): AgentDef[] {
 				thinking: isThinkingLevel(frontmatter.thinking) ? frontmatter.thinking : undefined,
 				delegate: frontmatter.delegate === true || frontmatter.delegate === "true",
 				prompt: withSkillPaths(body.trim()),
-				source,
-				file,
 			});
 		} catch {
 			/* a broken file must not hide the other agents */

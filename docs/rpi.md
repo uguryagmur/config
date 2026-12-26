@@ -247,8 +247,6 @@ uncommitted at the start).
   continues by itself. Limits: `contextCompactPercent` and `contextCompactTokens` in
   [`orchestra.json`](pi-models.md#orchestrajson-reference).
 - **Restarts:** the state is on disk, so `/rpi resume` continues after a crash or reboot.
-- **Learning:** with `learn: on` in the task, the gates also ask *you* a few questions about the code
-  ([learn mode](../pi/skills/learn-mode/README.md)).
 
 ---
 

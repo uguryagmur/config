@@ -1,6 +1,6 @@
 ---
-name: ideator-deepseek
-description: Idea discovery - writes 5-10 idea cards from one lens, using the frame and the dossier (deepseek family, for diversity); does not search
+name: ideator
+description: Idea discovery - writes 5-10 idea cards from one lens, using the frame and the dossier; does not search
 tools: read, ls, write
 ---
 

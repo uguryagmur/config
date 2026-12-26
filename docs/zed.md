@@ -49,7 +49,7 @@ All Zed keys: command palette (`Ctrl+Shift+P`), `zed: open default keymap`.
 |---|---|---|
 | Start | Agent Panel → new thread (`Space a n`) | Agent Panel → new thread → **pi-acp** (needs node 22+ and `pi`; added by `settings.json`) |
 | Models | Zed's providers: local Qwen via `llama.cpp` (configured), Anthropic API key, ... | pi's: `pi/orchestra.json`, `/model`, `/orchestra` |
-| Skills | the shared skills (table below) | all pi skills, including `rpi-flow`, `ralph-loop`, `idea-discovery`, `harness-eval` |
+| Skills | the shared skills (table below) | all pi skills, including `rpi-flow`, `ralph-loop`, `idea-discovery` |
 | Subagents | `spawn_agent` tool (model: `agent.subagent_model`) | the orchestra extension: roles, models per role, file ownership |
 | `/rpi`, Ralph, `/orchestra` | no | yes; pi's own dialogs (`rpi_gate`) may not render in an editor thread: use `/rpi auto`, or run `pi` in a **Terminal Thread** (Agent Panel → new terminal thread) for the full TUI |
 | Edits | reviewed in Zed (keep / reject per hunk) | shown by `pi-acp` as diffs |
@@ -83,7 +83,7 @@ Which pi role is which profile:
 | `scout` | read, search, shell | `scout`, `reviewer` |
 | `researcher` | + write documents | `rpi-researcher`, `rpi-planner`, `rpi-*-reviewer`, `data-flow-tracer`, `gatherer`, `experiment-auditor` |
 | `implementer` | + edit, move, delete | `rpi-implementer`, `worker`, `mikado-prober`, `ralph`, `experimenter` |
-| `thinker` | read + write documents, no shell | `strategist`, `red-team`, `ideator-*`, `screener` |
+| `thinker` | read + write documents, no shell | `strategist`, `red-team`, `ideator`, `screener` |
 
 ## Languages
 
@@ -93,9 +93,9 @@ Same servers as in nvim: **C/C++** clangd (same flags, but at most 8 threads so 
 
 | Skill | Zed Agent | Notes |
 |---|---|---|
-| `characterization-tests`, `cpp-verify`, `data-flow-analysis`, `debug`, `large-scale-change`, `mikado-probe`, `project-context`, `repo-map`, `rpi-analyze`, `rpi-research`, `rpi-plan`, `rpi-implement`, `learn-mode` | yes | scripts are in `~/.agents/skills/<name>/scripts/` |
+| `characterization-tests`, `cpp-verify`, `data-flow-analysis`, `debug`, `large-scale-change`, `mikado-probe`, `project-context`, `repo-map`, `rpi-analyze`, `rpi-research`, `rpi-plan`, `rpi-implement` | yes | scripts are in `~/.agents/skills/<name>/scripts/` |
 | `parallel-orchestration`, `review-diff` | yes, with a caveat | use subagents: in Zed that is `spawn_agent`, without ownership checks; it runs on the local Qwen, so reviews are weaker than in pi |
-| `rpi-flow`, `ralph-loop`, `idea-discovery`, `harness-eval` | no (`zed/pi-only-skills`) | need `rpi_*`, `ralph_loop`, the role agents or `/rpi` run directories: use pi (inside Zed via `pi-acp`, or in a terminal). `ralph.sh` also runs from any terminal |
+| `rpi-flow`, `ralph-loop`, `idea-discovery` | no (`zed/pi-only-skills`) | need `rpi_*`, `ralph_loop`, the role agents or `/rpi` run directories: use pi (inside Zed via `pi-acp`, or in a terminal). `ralph.sh` also runs from any terminal |
 
 Zed asks before the agent loads a skill you installed (Tool Permissions, tool `skill`); a skill you type
 with `/name` does not ask again. The agent cannot edit a `SKILL.md`: change skills in the repo. Zed

@@ -14,7 +14,7 @@
 set -euo pipefail
 
 dir=${GOLDEN_DIR:-tests/golden}
-usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 run_case() { # <cwd> <command...> -> normalized combined record on stdout
     local cwd=$1; shift

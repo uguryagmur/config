@@ -4,8 +4,11 @@
 #   ./bootstrap.sh              ask, then install everything
 #   ./bootstrap.sh -y           no questions (unattended)
 #   ./bootstrap.sh -n           dry run: print the commands, change nothing
-#   ./bootstrap.sh --no-packages   only (re)apply the configs
+#   ./bootstrap.sh --no-packages   skip dnf and rustup
+#   ./bootstrap.sh --no-extras  skip the font, llama, Zed and the other extras
 #   ./bootstrap.sh --copy       copy the configs instead of symlinking them
+#   ./bootstrap.sh --force      continue on a non-Fedora system
+#   ./bootstrap.sh --repo URL   clone from another URL
 #   ./bootstrap.sh --with-mermaid  also install mermaid-cli (~1.1 GB, images/Mermaid in nvim)
 #   ./bootstrap.sh --download-model [QUANT]  also fetch the Qwen weights now (default QUANT unsloth,
 #                               ~32 GB); without it qwen4-serve downloads them on its first run
@@ -253,12 +256,6 @@ if $do_extras; then
     elif have curl && ask "Install the Zed editor (~95 MB, from zed.dev)?"; then
         run "$repo_dir/zed/install-zed.sh" || warn "Zed install failed; retry: zed/install-zed.sh"
     fi
-    if $download_model; then
-        info "fetching the Qwen weights (QUANT=$model_quant)"
-        run env QWEN_HOME="${QWEN_HOME:-$HOME/Shop/qwen}" "$repo_dir/qwen/qwen4-models.sh" download "$model_quant" || warn "weights download failed; qwen4-serve retries on its first run"
-    else
-        info "Qwen weights: not downloaded now; the first qwen4-serve run fetches them (~32 GB, or: ./install.sh --download-model)"
-    fi
     # pylatexenc: fallback LaTeX converter for nvim (pi-latex uses pi itself first)
     if have latex2text; then
         info "latex2text: already installed"
@@ -279,6 +276,13 @@ if $do_extras; then
     else
         info "mermaid-cli not installed (add --with-mermaid for Mermaid pictures in nvim)"
     fi
+fi
+
+if $download_model; then # asked for by flag, so also with --no-extras
+    info "fetching the Qwen weights (QUANT=$model_quant)"
+    run env QWEN_HOME="${QWEN_HOME:-$HOME/Shop/qwen}" "$repo_dir/qwen/qwen4-models.sh" download "$model_quant" || warn "weights download failed; qwen4-serve retries on its first run"
+else
+    info "Qwen weights: not downloaded now; the first qwen4-serve run fetches them (~32 GB, or: ./install.sh --download-model)"
 fi
 
 # ---- 7. verification ---------------------------------------------------------

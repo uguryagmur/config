@@ -13,9 +13,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 const args = process.argv.slice(2);
-const opt = (name, dflt) => {
+const opt = (name) => {
 	const i = args.indexOf(`--${name}`);
-	return i >= 0 ? args[i + 1] : dflt;
+	return i >= 0 ? args[i + 1] : undefined;
 };
 // a bad option value must fail loudly: --max-files 0 never terminates, NaN makes no shards
 const intOpt = (name, dflt, min) => {

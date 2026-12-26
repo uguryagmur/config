@@ -27,7 +27,7 @@ Paths starting with `skills/` point into the pi package and are absolute when yo
 ## discover
 **Goal:** many candidate ideas, cheaply, then the best few chosen for testing. Directory `discovery/`; templates in `skills/idea-discovery/references/templates.md`. Give subagents paths instead of reading large files yourself.
 1. **Gather** (round 1, or when the graveyard shows missing facts): 2-4 `gatherer`s in one call, one topic each (data sources; prior art and why it failed; costs, rules and constraints; the domain's known inefficiencies), each owning `discovery/dossier-<n>-<topic>.md`. One more merges them into `discovery/dossier.md` (under ~60 KB, sources kept).
-2. **Breadth:** in one call, 2-3 `ideator-deepseek` and 1-2 `ideator-gemini`, each with a different lens from the frame, each owning `discovery/ideas/<role>-<lens>.md` (5-10 cards). Round 2+: unused lenses, plus `discovery/graveyard.md`.
+2. **Breadth:** in one call, 3-5 `ideator`s, each with a different lens from the frame, each owning `discovery/ideas/<role>-<lens>.md` (5-10 cards). Round 2+: unused lenses, plus `discovery/graveyard.md`.
 3. **Depth:** one `strategist` (frame, dossier, all cards, the graveyard in round 2+) writes `discovery/ideas.md`: deduplicated, numbered `I-01`... (round 2 continues the numbers), sharpened, recombined, plus its own ideas.
 4. **Screen:** two `screener`s in one call score `ideas.md` on the frame's rubric (`discovery/screen-a.md`, `screen-b.md`). Merge into `discovery/shortlist.md`: as many ideas as the frame's experiment budget (usually 4-8), with disagreements and one line per rejected idea.
 
@@ -80,14 +80,13 @@ Paths starting with `skills/` point into the pi package and are absolute when yo
 2. Problem with the choice → `rpi_transition` to `research_review`. The research rests on a wrong mental model → `research` with sharper questions.
 3. OK → `rpi_gate` gate `research`: the task in one line, ideas considered, the chosen idea and why, blast radius, top risks, paths to decision.md and the research. Brownfield: ask the human to read the impact map and decision.md, not only the summary; no other review of the run has more leverage.
    - Auto mode, check first: every requirement mapped, risks recorded, no contradiction left.
-   - `learn: on` (human mode): the research-gate check-in of `skills/learn-mode/SKILL.md` comes before you show the research.
    - Approved → `rpi_transition` to `plan`. Any other decision: make the loop the user asked for (free); the tool refuses to go forward until then or until a new `rpi_gate` approves.
 
 ## plan
 **Goal:** a phased plan that other agents can implement without guessing.
 1. If the transition listed stale research, have a scout re-check those claims and update the documents first; `rpi_record` what changed.
 2. **Human mode, medium and larger: outline first.** `rpi-planner` (owns `plan-outline.md`) writes about two pages: change pattern, phases as vertical slices with one test checkpoint each, existing patterns to follow (and outdated ones it will not copy), open questions. Show it with `ask_parent` and apply the corrections. This is the cheapest place to correct a plan.
-3. `rpi-planner` (owns `plan.md`) writes the plan from task.md, decision.md, the research, baseline, impact map, the chosen idea's probe report, the approved outline, and any review or feedback to address. Small tasks: write `plan.md` yourself with `skills/rpi-plan/references/plan-template.md`. With `learn: on`, hot-path, lock-free and risk-check WPs are marked `owner: human`.
+3. `rpi-planner` (owns `plan.md`) writes the plan from task.md, decision.md, the research, baseline, impact map, the chosen idea's probe report, the approved outline, and any review or feedback to address. Small tasks: write `plan.md` yourself with `skills/rpi-plan/references/plan-template.md`.
 4. Read `plan.md` completely; it is the contract you will execute.
 5. `rpi_config set_phases` with every `## Phase` of plan.md in order, including a Phase 0. The flow's phase n is the n-th entry, so plan Phase 0 is flow phase 1.
 
@@ -100,13 +99,12 @@ Paths starting with `skills/` point into the pi package and are absolute when yo
 3. Blocking issues → `rpi_transition` to `plan` with them. The research itself is wrong → `research` (uses the plan_review budget unless the user asked for it).
 4. Pass → `rpi_gate` gate `plan`: phases with goals and WP counts, success criteria, risks, what is not being done, the branch you will use.
    - Auto mode, check first: every requirement has a phase, every phase can be verified, no open questions.
-   - `learn: on` (human mode): the plan-gate check-in of `skills/learn-mode/SKILL.md`.
    - Approved → create the branch (git policy of the skill), then `rpi_transition` to `implement`.
 
 ## implement
 **Goal:** implement the current phase (`rpi_status` has the number).
 1. Read the phase in `plan.md`, plus `progress.md` and the must-fix list if this is rework.
-2. One small WP: do it yourself or with one implementer. Several WPs: one `subagent` call with one `rpi-implementer` each, `owns` = exactly the WP's files. The brief has the WP section, phase goal, contracts, verification commands, "report plan mismatches", and these two lines verbatim: "Do not special-case test inputs. Do not delete, skip or loosen tests." The report must contain `Tests changed: <files, what, why>` and `Special cases: none | <list>`.
+2. One small WP: do it yourself or with one implementer. Several WPs: one `subagent` call with one `rpi-implementer` each, `owns` = exactly the WP's files. The brief has the WP section, phase goal, contracts, verification commands, "report plan mismatches".
    **Compiled project with more than one WP:** one worktree and build directory per WP (`skills/parallel-orchestration/scripts/wp-worktree.sh create <wp>`; its path is the task's `cwd`, `owns` relative to it), then `wp-worktree.sh merge <wp>...` in plan order and one build. In a shared tree parallel builds corrupt each other.
 3. Phase 0 (characterization tests) must pass on the unchanged code; a test that fails there records the wrong thing. In later phases a changed recorded output is either allowed by the plan (update it and give the reason in progress.md) or a regression.
 4. Integrate: run the phase's automated success criteria once and fix small integration issues. Only failures that are new against the baseline count; list the old ones. Run `skills/rpi-implement/scripts/test-integrity.sh <phase-start-commit>`, put its output in progress.md, and explain or fix every flag.
@@ -118,7 +116,7 @@ Paths starting with `skills/` point into the pi package and are absolute when yo
 **Goal:** decide whether the phase is done.
 1. Dispatch `rpi-implement-reviewer` (owns `reviews/phase-<n>-review-<k>.md`) with plan.md, the phase number and start commit, progress.md, the baseline, the impact map and the implementers' reports (in agents/). C++ changes to concurrency or a hot path are also checked with `skills/cpp-verify/SKILL.md`.
 2. Changes required → `rpi_transition` to `implement` with verdict `changes` and the must-fix list grouped by file owner.
-3. Pass → commit the phase (git policy). With `learn: on` (human mode) ask the after-phase questions of `skills/learn-mode/SKILL.md`. More phases → `implement` with verdict `pass`; last phase → `final_review` with verdict `pass`.
+3. Pass → commit the phase (git policy). More phases → `implement` with verdict `pass`; last phase → `final_review` with verdict `pass`.
 4. The design proved wrong → `rpi_transition` to `plan` (uses the plan_review budget), saying what must change and what is already done.
 5. Budget used up → human mode: explain at the final gate; auto mode: `rpi_record` the known issues and continue.
 

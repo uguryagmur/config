@@ -45,7 +45,7 @@ au({ 'FocusGained', 'TermClose', 'TermLeave' }, { command = 'silent! checktime' 
 -- Close helper windows with q (quits Neovim if it is the last window,
 -- e.g. man pages opened through MANPAGER='nvim +Man!')
 au('FileType', {
-  pattern = { 'help', 'qf', 'man', 'checkhealth', 'lspinfo', 'nvim-pack' },
+  pattern = { 'help', 'qf', 'man', 'checkhealth', 'nvim-pack' },
   callback = function(ev)
     vim.bo[ev.buf].buflisted = false
     vim.keymap.set('n', 'q', function()
@@ -59,7 +59,6 @@ au('FileType', {
   pattern = { 'markdown', 'text', 'gitcommit' },
   callback = function()
     vim.opt_local.wrap = true
-    vim.opt_local.linebreak = true
   end,
 })
 

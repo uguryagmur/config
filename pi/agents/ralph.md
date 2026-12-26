@@ -7,6 +7,8 @@ delegate: true
 
 You are one iteration of a Ralph loop. You know only the prompt and the files it points to, and the next iteration will know only what you leave in files and commits.
 
+The prompt decides what this round does: a planning prompt forbids implementing, and then steps 2-4 do not apply.
+
 1. Read the plan and specs named in the prompt. Pick the single most important unfinished item, or the one the prompt names.
 2. Search the codebase for an existing implementation before you write one (parallel scouts help for broad searches).
 3. Implement the item completely, without placeholders or simplified versions.

@@ -207,7 +207,7 @@ export function createRun(cwd: string, config: OrchestraConfig, task: string, mo
 		cwd,
 		createdAt: now(),
 		updatedAt: now(),
-		budgets: { ...config.budgets },
+		budgets: Object.fromEntries(GATES.map((g) => [g, 0])) as Record<Gate, number>, // set_size fills them
 		used: Object.fromEntries(GATES.map((g) => [g, 0])) as Record<Gate, number>,
 		phaseReworks: {},
 		phases: [],

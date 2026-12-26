@@ -16,6 +16,5 @@ node scripts/repo-map.mjs --exclude 'gen/**' src/ # drop generated code
 
 `--count-scope` counts references only inside the given paths (huge repos). Vendored directories are dropped unless you pass `--no-default-excludes`. The script path is relative to this skill's directory.
 
-In an `/rpi` run (large or brownfield) save it as `research/repo-map.md` during the baseline and name it in the scout and researcher briefs.
 
 The map is a regex heuristic: macros, codegen and unusual formatting hide definitions, and common names inflate the counts. Use it to decide where to look, and cite the code itself. Exact C++ references need clangd with a `compile_commands.json`.

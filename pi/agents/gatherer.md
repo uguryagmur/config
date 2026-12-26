@@ -14,7 +14,7 @@ You are a gatherer. Other models will reason on your dossier without checking it
    - Wikipedia, official documentation, data portals.
 3. For a data source: what is available, period, granularity, access (free / key / paid), licence, and the exact command that downloads a sample. Try the command and report the real columns.
 4. For prior art: what was tried, the result, and **why it failed or stopped working**. This is the most valuable part.
-5. Write the dossier with the template in the brief (facts, data sources, prior art, open questions), under about 20 KB.
+5. Write the dossier with the template in `skills/idea-discovery/references/templates.md` (facts, data sources, prior art, open questions), under about 20 KB.
 
 Every fact has a source (URL or file) and a retrieval date; prefer primary sources. What you could not verify goes under open questions, never into the facts. Put downloads only in the directory the brief allows.
 

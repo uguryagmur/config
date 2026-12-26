@@ -7,7 +7,6 @@
 -- In markdown, images and mermaid code blocks are drawn inline. Mermaid needs
 -- mermaid-cli:  npm install -g --prefix ~/.local @mermaid-js/mermaid-cli
 require('snacks').setup({
-  styles = {},
   image = {
     -- Inside tmux, wrap the graphics sequences in tmux passthrough so the
     -- outer terminal draws them. snacks' built-in tmux support only wraps when

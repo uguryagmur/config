@@ -5,7 +5,7 @@ description: Use when the same mechanical edit (rename, API migration, signature
 
 # Large-scale change
 
-One reviewed codemod script makes the edit; it lands as expand, sharded migrate and contract commits. In an `/rpi` plan these are three phases, with one parallel WP per shard in the middle one.
+One reviewed codemod script makes the edit; it lands as expand, sharded migrate and contract commits. In an `/rpi` plan these are three phases, with one parallel WP per shard in the middle one; there the shards are not committed one by one, because the orchestrator commits each phase.
 
 1. **Define the edit** with 3-5 before/after examples and the cases that must not match (strings, comments, other symbols of the same name, generated code).
 2. **Write the codemod**, structure-aware where possible (`ast-grep`, `comby`, LSP rename, the language's fixer). `rg -l` + `sed -i` is fine only when the pattern cannot mean anything else. Commit the script (e.g. `scripts/lsc/<name>.sh`), dry-run it, count matches, and spot-check matches and non-matches.

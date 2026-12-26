@@ -386,11 +386,7 @@ For typeset-quality images inside kitty instead, a TeX engine is required
 (`texlive-scheme-basic`, or a `tectonic` binary) plus re-enabling snacks' math
 renderer (`math = { enabled = true }` in `lua/plugins/images.lua`).
 
-**Images and Mermaid** (snacks.nvim's image module, `lua/plugins/images.lua`): in
-kitty, `![alt](image.png)` and ```` ```mermaid ```` blocks are drawn as pictures
-right in the buffer; inside tmux too (`allow-passthrough on`). Mermaid needs
-mermaid-cli once: `npm install -g --prefix ~/.local @mermaid-js/mermaid-cli`.
-Ptyxis cannot display images, so there the source stays text.
+**Images and Mermaid** are drawn inline in kitty ([setup and limits](kitty.md)).
 
 | Keys | Action |
 |---|---|
@@ -458,4 +454,4 @@ In tmux it is usually easier to use a tmux pane (`Ctrl+/` then `-` or `|`).
 | No Nerd Font? | set `vim.g.have_nerd_font = false` in `init.lua` (plain icons) |
 
 **Requirements** (Fedora): `sudo dnf install neovim git gcc make ripgrep fd-find tree-sitter-cli nodejs wl-clipboard`
-plus a Nerd Font (the Symbols Nerd Font in `~/.local/share/fonts` is enough).
+plus a [Nerd Font](kitty.md#nerd-font).

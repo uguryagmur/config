@@ -49,8 +49,8 @@ Each transition returns the **stage card** of the new stage ([references/stages.
 ## Context
 
 - Work from reports and read a document when you must decide on it. Read `plan.md` completely, because it is the contract.
-- A subagent knows only its brief: name the documents it needs (task.md, decision.md, research, plan section), the exact output path it owns, and the report you expect.
-- **Compaction:** past the limit in orchestra.json you are told once. Finish the step, make sure decisions are in decisions.md / progress.md, call `rpi_compact` with handoff notes (stage, work in flight with batch and question ids, what is not on disk, next 3 steps) and end your turn. If you do not, the session is compacted without your notes.
+- Each brief names the documents (task.md, decision.md, research, plan section), the owned output path and the expected report.
+- **Compaction:** past the limit in orchestra.json you are told once. Finish the step, make sure decisions are in decisions.md / progress.md, call `rpi_compact` with handoff notes and end your turn; without that call your notes are lost.
 - After a compaction or `/rpi resume`: `rpi_status`, then `handoff.md`. File layout: [references/run-dir.md](references/run-dir.md).
 
 ## Modes
@@ -83,16 +83,14 @@ Size `discovery` adds the stages `discover` and `experiment` before research ([.
 These runs fail because of a wrong belief in the research ("this can move", "nobody calls this") or a phase too big to review, rarely because of the code itself. So:
 
 - Depth beats breadth: gather facts once per area, then judge the ideas against them. A wrong mental model found at the gate means new research with sharper questions, and that is normal.
-- Research goes stale. When the stale-research check lists files, re-check the claims about them before you rely on them.
 - Compatibility is a requirement even if the task does not say so: add -> migrate -> deprecate -> remove across phases.
 - A person who knows the code and reads `decision.md` and the impact map is worth more than another review loop. Recommend human mode for the research and plan gates.
 
 ## Subagents and models
 
 - Send parallel tasks in ONE `subagent` call. File-editing tasks need disjoint `owns` ([../parallel-orchestration/SKILL.md](../parallel-orchestration/SKILL.md)); researchers and reviewers own only their document. When a subagent asks, answer from the run's documents or the code with `subagent_continue`, else `ask_parent`.
-- **Models come from `orchestra.json`.** When the user names a model or thinking level in the chat, pass it as `model` / `thinking` on every matching call and `rpi_record` it so it survives compaction. Otherwise leave both out.
+- **Models come from `orchestra.json`.** A model or thinking level the user names in the chat goes on every matching call; `rpi_record` it so it survives compaction.
 - The `strategist` only reads and writes files: give it paths, not pasted text or search tasks.
-- `learn: on` in task.md (human mode): follow [../learn-mode/SKILL.md](../learn-mode/SKILL.md) at the gates and after each phase.
 
 ## Git
 
@@ -105,4 +103,4 @@ Before phase 1, if nothing outside the artifacts directory is uncommitted, switc
 
 ## Final report (stage done)
 
-The outcome in two sentences; what changed (files, phases); how to verify it by hand; decisions and assumptions; known issues and anything not checked; the AGENTS.md proposal (`/skill:project-context` applies it); branch, commits and artifacts path; the cost table from the `done` transition. Discovery no-go: what was tested, why nothing survived, the most promising direction.
+The outcome in two sentences; what changed (files, phases); how to verify it by hand; decisions and assumptions; known issues and anything not checked; the AGENTS.md proposal (`/skill:project-context` applies it); branch, commits and artifacts path; the cost table from the `done` transition.

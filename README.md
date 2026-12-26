@@ -42,29 +42,9 @@ git clone git@github.com:uguryagmur/config.git ~/Shop/config
 ~/Shop/config/install.sh                                  # asks once per part; -y = no questions
 ```
 
-`install.sh` installs everything this setup needs (it hands over to [`bootstrap.sh`](bootstrap.sh);
-the two take the same options), in this order:
-
-1. checks Fedora and finds `sudo`
-2. **packages** (dnf): `neovim` (0.12), `tmux`, `kitty`, **`gcc`/`g++`**, **`clang`** +
-   `clang-tools-extra` (clangd, clang-format), **`llvm`** (+ `llvm-devel`, `lld`, `lldb`), `gdb`,
-   `rr`, `valgrind`, `cmake`, `ninja-build`, `ccache`, `make`, `perf`, `rustup`, `nodejs`,
-   `tree-sitter-cli`, `ripgrep`, `fd-find`, `fzf`, `tree`, `wl-clipboard`, `ImageMagick`,
-   `python3`, `git`, `curl`; for the local model: Vulkan drivers and tools, `bubblewrap`,
-   `firewalld`, `NetworkManager`
-3. **Rust toolchain** via `rustup-init` (`--no-modify-path`: the bashrc already
-   sources `~/.cargo/env`), plus `rust-analyzer`, `clippy`, `rustfmt`
-4. **pi** from <https://pi.dev> when it is missing
-5. **the repo**, cloned to `~/Shop/config` when it is not there yet
-6. **the config links** (`install.sh --links`): bash, tmux, nvim, kitty, pi settings, `pi-latex`,
-   and the Qwen commands `qwen4-serve`, `qwen4-lan`, `qwen4-models`, `install-llama` (existing
-   files go to `~/.config-backup/<date-time>/`)
-7. extras: the **Nerd Font** for kitty (JetBrainsMono), **llama** (llama.cpp, prebuilt binary
-   from <https://llama.app>), `pylatexenc`; then a verification table
-
-The **Qwen weights are not downloaded by the installer** (about 32 GB): `qwen4-serve` fetches
-them on its first run if they are missing (`./install.sh --download-model` does it up front).
-Details: [docs/qwen.md](docs/qwen.md).
+`install.sh` installs everything this setup needs (it hands over to [`bootstrap.sh`](bootstrap.sh), same options): the
+dnf packages, Rust, pi, this repo, the config links, the Nerd Font, llama.cpp and Zed. `-n` shows every command first.
+The Qwen weights (about 32 GB) are not part of it: `qwen4-serve` fetches them on its first run ([docs/qwen.md](docs/qwen.md)).
 
 | Flag | Effect |
 |---|---|
@@ -104,18 +84,6 @@ language servers, and pi installs `pi-vim`. Icons need a Nerd Font, which the in
 | local Qwen | none: start `qwen4-serve` (downloads the weights on its first run) | most subagents |
 | DeepInfra (optional) | `pi/scripts/set-api-key.sh deepinfra` | models you pick from it |
 
-## Daily workflow
-
-```bash
-qwen4-serve             # in a spare tmux window, when you want subagents
-cd ~/Projects/myapp
-dev                     # tmux session "myapp": nvim on the left, pi on the right
-```
-
-- `Ctrl+/` then `h` / `l` moves between nvim and pi, `Ctrl+/` then `z` zooms a pane.
-- Ask pi for a change, then review it in nvim: `Space g v`. nvim reloads what pi edited.
-- `Ctrl+/` then `d` leaves. Everything keeps running, and `dev` in that folder brings it back.
-
 ## Cheat sheet
 
 ### tmux: prefix = `Ctrl+/` (press, release, then the key)
@@ -147,9 +115,10 @@ The session badge (top left) turns red after the prefix and yellow in copy mode.
 | `Space g l` / `Space g m` | Review last commit / whole run | `Space g v` / `Space g V` | Diffview open / close |
 | `Space g k` / `Space g x` | Keep / reject hunk | `Space g D` | Compare vs `HEAD~1` |
 | `gcc` | Comment line | `saiw"` / `sd"` | Add / delete surround |
+| `Space m i` / `Space m I` | Image under cursor / all images (kitty) | | |
 | `C-h/j/k/l` | Move between splits | `Space w` / `Space q` | Save / quit |
 
-→ [all nvim keys](docs/nvim.md)
+→ [all nvim keys](docs/nvim.md) · [images and Mermaid](docs/kitty.md)
 
 ### Bash
 
@@ -184,7 +153,7 @@ slow commands took. → [all bash details](docs/bash.md)
 | `Alt+A` or `/agents` | Read any subagent's report |
 | `Alt+M`, `Shift+Tab` | Choose the model, the thinking level |
 | `/new`, `/resume`, `/tree` | New session, open an old one, go back to an earlier message |
-| `/skill:<name> <request>` | Use a skill (table below) |
+| `/skill:<name> <request>` | Use a [skill](docs/pi.md#skills) |
 | `/rpi <task>`, `/rpi auto <task>`, `/rpi status`, `/rpi cost` | Research → plan → implement: with your review, overnight, where it is, what it cost |
 | `/commit [hint]` | Commit the current changes with clean, brief messages (no push) |
 | `/cost` | What this session cost, per role, model and subagent call (every request also ends with a report) |
@@ -192,74 +161,6 @@ slow commands took. → [all bash details](docs/bash.md)
 
 → [all pi details](docs/pi.md)
 
-### nvim: images and Mermaid (kitty only)
+## pi skills
 
-| Keys | Action |
-|---|---|
-| markdown with `![..](x.png)` or ```` ```mermaid ```` | drawn inline in the buffer |
-| `Space m i` | Image under the cursor in a float |
-| `Space m I` | Picker with every image in the project |
-| `$x^2$`, `$$...$$`, ```` ```math ```` | LaTeX formulas rendered as Unicode maths (also in pi) |
-
-Mermaid needs `npm install -g --prefix ~/.local @mermaid-js/mermaid-cli` once.
-→ [kitty, images, terminals](docs/kitty.md)
-
-## pi skills, explained
-
-A **skill** is a playbook that pi loads when a task matches its description, or when you type
-`/skill:<name> <request>`. Zed loads the same ones. Every folder in [`pi/skills/`](pi/skills) has a `README.md` for you
-(what it does and why, with a diagram); the model reads only the short `SKILL.md`. The heavy work happens in
-**subagents**: separate pi processes with a fresh context and their own model.
-
-How they fit together - `/rpi` runs the whole chain, every skill also works on its own:
-
-```mermaid
-flowchart TD
-    T(["task"]) --> BL["baseline: size, build + test today"]
-    T -.->|"answer unknown: find a strategy / approach"| ID["idea-discovery: frame, many ideas, locked tests, experiments, audit, red team, go / no-go"]
-    ID -.->|"go: build it"| R
-    BL -.->|"big repo"| RM["repo-map: the most-used definitions, ranked"]
-    RM -.-> R
-    BL --> R["rpi-research: how the code works today, ideas"]
-    R -.->|"risky move / cut / API change"| MP["mikado-probe: try it in a throwaway copy, map what breaks"]
-    R -.->|"how does data move?"| DF["data-flow-analysis: trace + diagrams"]
-    MP & DF -.-> R
-    R --> P["rpi-plan: phases, parallel work packages, tests"]
-    P -.->|"untested behavior touched"| CT["characterization-tests: pin today's behavior first (phase 0)"]
-    CT -.-> P
-    P -.->|"before approving"| AN["rpi-analyze: requirements traced to phases and tests, no contradictions"]
-    AN -.-> P
-    P --> I["rpi-implement: phase by phase, reviewed"]
-    I -.->|"many independent edits"| PO["parallel-orchestration: split into orthogonal waves"]
-    I -.->|"same edit at many call sites"| LSC["large-scale-change: codemod, expand, shards, contract"]
-    I -.->|"C++ concurrency or hot path"| CV["cpp-verify: sanitizers, benchmark compare"]
-    I --> D(["done"])
-    D -.->|"lessons learned"| PC["project-context: short, verified AGENTS.md block for the project"]
-    RL["ralph-loop: same prompt in a loop, unattended, for a backlog"]
-    HE["harness-eval: measure your own skills and settings"]
-    LM["learn-mode: you guess, explain and answer at the gates"]
-```
-
-| Skill | In plain words | You get |
-|---|---|---|
-| `rpi-flow` | the orchestrated research → plan → implement pipeline with review loops and gates; start it with `/rpi`. For tasks whose idea is unknown it first runs idea discovery (task size `discovery`: experiments, go / no-go) and then builds the winner | `thoughts/rpi/<run>/` with every document, a branch with one commit per phase |
-| `idea-discovery` | when the answer is not known yet (a strategy, an algorithm, a product idea): fix how success is measured and tested first, let cheap models produce many ideas and the strongest one extend them, lock each test's pass/kill rules before running it, test the best ideas on data nobody saw before, count how much was tried, have another model family audit the code and the strongest model attack the survivors, then decide go / no-go. In `/rpi` it is task size `discovery` | `discovery/decision.md` (go: which idea and what to build; no-go: why), experiments with their code |
-| `rpi-research` | find out how the relevant code works **today**, with sources (`file:line`), before anyone decides anything | a research document |
-| `rpi-plan` | turn research into small, reviewable phases; inside a phase, work that can run in parallel without touching the same files. It picks a named change pattern first ([change patterns](pi/skills/rpi-plan/references/change-patterns.md): expand/migrate/contract, branch by abstraction, strangler fig, feature flag, ...) | a plan document |
-| `rpi-analyze` | read every document of a change (task, constraints, research, plan) and check they agree: each requirement has a phase and a test, no phase does unrequested work, no rule is broken; changes nothing | a traceability table and a list of findings by severity |
-| `rpi-implement` | carry out a plan phase by phase, verify, review, record progress | code + an updated plan |
-| `project-context` | keep a short block in a project's AGENTS.md with what agents cannot see in the code: commands that really work (each one run and timed), generated directories, conventions with their source, mistakes made before | a verified AGENTS.md block; `verify-context.sh` re-checks it |
-| `repo-map` | a one-page overview of a big repository: the definitions the rest of the code uses most, with line numbers, so agents know where to look first | a ranked map (`research/repo-map.md` in `/rpi`) |
-| `mikado-probe` | before a risky refactor, try it for real in a throwaway checkout and let the compiler show what depends on what; recurse; delete the attempt | a prerequisite graph: where to start safely, and surprises the research missed |
-| `characterization-tests` | before changing code that has no tests, record what it does **today** (outputs for many inputs) as tests that pass now; afterwards every difference is either intended or a bug | tests that pin today's behavior; `golden.sh` for anything with a command line |
-| `large-scale-change` | the same edit at hundreds of places (rename, API migration): a tool makes the edit, the old and new form coexist, the files are split into small shards that are built, tested and committed one by one (in parallel), then the old form is removed | a codemod script, one commit per shard, nothing half-migrated |
-| `data-flow-analysis` | follow one piece of data through the code: every function, branch and shape change | a report with flowchart, call-sequence and data-shape diagrams |
-| `parallel-orchestration` | split a big job into waves of independent tasks, each owning different files, and run them side by side | integrated, verified changes |
-| `ralph-loop` | run the same prompt again and again with a fresh agent, one backlog item per round, e.g. overnight; every round uses the model you have selected (good for a small local model) | commits per item, a log |
-| `debug` | something fails and nobody knows why: reproduce it with one command, narrow it down, prove the cause with a prediction, only then fix it | the cause with evidence, a small fix, a regression test |
-| `review-diff` | a fresh reviewer reads your changes without knowing the conversation; the main session checks each finding and drops false alarms; nothing is changed until you choose | a short list of confirmed problems |
-| `cpp-verify` | C++ changes that touch concurrency or a hot path: sanitizers in separate builds (only new findings count), repeated thread-sanitizer runs, benchmarks compared with a significance test | a verdict table: baseline, now, verdict |
-| `learn-mode` | an optional layer for human mode so **you** learn while the AI works: guess before reading the research, explain the riskiest phase before approving, answer three questions after each phase, write the hot-path work packages yourself | `learned.md` |
-| `harness-eval` | measure your own setup instead of believing it: the same small task in two variants of the skills or settings, compared on cost, time and review loops | a results table |
-
-When to ask for which: [docs/pi.md](docs/pi.md#skills). Planned improvements: [IDEAS.md](IDEAS.md).
+What each one is for and how they fit together: [docs/pi.md](docs/pi.md#skills). Planned improvements: [IDEAS.md](IDEAS.md).

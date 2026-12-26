@@ -9,7 +9,7 @@ Find out how the code works today and write it down so that a planner can rely o
 
 1. **Read** what the user gave you, then write the research questions to `thoughts/research/questions.md` (`thoughts` is `artifactsDir` in `~/.pi/agent/orchestra.json`). Ask how the system works today ("how does X work", not "how should we do Y"). If approaches are wanted, add 2-4 ideas, including the smallest that could work.
 2. **Investigate.** Answer a narrow question yourself. For a broad one send subagents in one call:
-   - `scout` finds where things live; `rpi-researcher` covers one area (facts, `<dir>/area-<n>-<slug>.md`) or one idea (`<dir>/idea-<n>-<slug>.md`); `data-flow-tracer` follows data.
+   - `scout` finds where things live; `rpi-researcher` covers one area (facts, `thoughts/research/area-<n>-<slug>.md`) or one idea (`thoughts/research/idea-<n>-<slug>.md`); `data-flow-tracer` follows data.
    - Give area researchers the questions and the baseline, **not the ticket**: a researcher who knows the intended change writes opinions instead of facts. Idea researchers get the task and the area documents.
    - Large codebase: start from `/skill:repo-map`, and add a **baseline** (build/test/lint commands, durations, targeted tests per area, tests that already fail), an **impact map** when a public API, shared type or module boundary may change (every reference, API surface, transitive dependencies from the build graph, e.g. `cargo tree`), and **prior art** (`git log -S`, `--grep`).
 3. **Synthesize.** Trust live code over docs and note contradictions. Open the `path:line` behind each main conclusion. Close gaps with one extra pass at most; the rest are open questions.

@@ -112,6 +112,10 @@ for skill in "$repo"/pi/skills/*/; do
     grep -qx -- "$name" "$repo/zed/pi-only-skills" && continue
     install_one "pi/skills/$name" "$HOME/.agents/skills/$name"
 done
+# drop the links of skills that were removed from the repo
+for link in "$HOME"/.agents/skills/*; do
+    [[ -L $link && ! -e $link && $(readlink -- "$link") == "$repo"/pi/skills/* ]] && rm -- "$link"
+done
 
 # Optional extras (not required; the docs say what they add)
 for c in mmdc magick latex2text llama zed; do

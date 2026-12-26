@@ -38,7 +38,6 @@ interface Iteration {
 	cost: number;
 	commits: number;
 	summary: string;
-	complete: boolean;
 }
 
 interface RalphDetails {
@@ -151,7 +150,7 @@ export function registerRalph(pi: ExtensionAPI) {
 				const child = new ChildAgent({
 					label: `ralph#${n}`,
 					role: def,
-					task: `${prompt}\n\n---\nRalph loop iteration ${n} of ${max}. You start with a fresh context: everything you know comes from the files above. Do ONE item, verify it, record progress in the plan, commit. Only if every item of the plan is complete and verified, end your final message with this exact line:\n${marker}`,
+					task: `${prompt}\n\n---\nRalph loop iteration ${n} of ${max}. You start with a fresh context: everything you know comes from the files above. Do what the prompt asks for (a build prompt means ONE item: verify it, record progress in the plan, commit). Only if every item of the plan is complete and verified, end your final message with this exact line:\n${marker}`,
 					cwd: ctx.cwd,
 					systemPrompt: childPrompt({ def, crumb, depth: identity.depth + 1, mode: "auto", delegate }),
 					model: resolved.model,
@@ -163,7 +162,6 @@ export function registerRalph(pi: ExtensionAPI) {
 					sessionDir,
 					approveProject: ctx.isProjectTrusted(),
 					delegate,
-					questionTimeoutMs: 60_000,
 					taskTimeoutMs: config.taskTimeoutMinutes * 60_000,
 					autoAnswer: AUTO_ANSWER,
 					extraArgs: childExtensionArgs(pi),
@@ -196,7 +194,6 @@ export function registerRalph(pi: ExtensionAPI) {
 					cost: child.usage.cost,
 					commits,
 					summary: child.status === "completed" ? output.split("\n").find((l) => l.trim()) ?? "(no output)" : (child.error ?? child.status),
-					complete,
 				};
 				details.iterations.push(it);
 				details.usage = addUsage(details.usage, child.usage);
