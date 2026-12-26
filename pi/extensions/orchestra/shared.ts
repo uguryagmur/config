@@ -158,6 +158,12 @@ export function formatDuration(ms: number): string {
 	return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}m`;
 }
 
+/** A role's tool list plus what every subagent needs; undefined = all tools. */
+export function childTools(tools: string[] | undefined, delegate: boolean): string[] | undefined {
+	if (!tools) return undefined;
+	return [...new Set([...tools, "ask_parent", "task_brief", ...(delegate ? ["subagent", "subagent_continue"] : [])])];
+}
+
 /** Keeps the start of a text within a byte budget, with a notice. */
 export function capText(text: string, maxBytes: number, note = ""): string {
 	const bytes = Buffer.byteLength(text, "utf8");

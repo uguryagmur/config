@@ -34,6 +34,8 @@ A subagent sees only its brief, so include:
 
 ```
 Goal: <sentence>
+Why: <the problem it solves>
+Done when: <checkable statements>
 Context: read <paths> (contracts in <file>; plan <...>)
 You own: <paths/globs>; everything else is read-only
 Contract: <signatures/shapes/behavior others rely on>

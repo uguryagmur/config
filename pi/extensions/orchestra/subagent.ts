@@ -31,21 +31,7 @@ import { recordUsage } from "./costs.ts";
 import { isReleaseFile } from "./holdout.ts";
 import { ChildAgent, type ChildStatus, PROVIDER_ERROR, setConcurrencyLimit } from "./runner.ts";
 import { fmtSeconds, fmtTps } from "./speed.ts";
-import {
-	addUsage,
-	capText,
-	emptyUsage,
-	formatDuration,
-	formatUsage,
-	isThinkingLevel,
-	type Mode,
-	childExtensionArgs,
-	oneLine,
-	readIdentity,
-	THINKING_LEVELS,
-	timestampId,
-	type UsageStats,
-} from "./shared.ts";
+import { addUsage, capText, emptyUsage, formatDuration, formatUsage, isThinkingLevel, type Mode, childExtensionArgs, oneLine, readIdentity, THINKING_LEVELS, timestampId, type UsageStats, childTools } from "./shared.ts";
 
 const PER_TASK_OUTPUT = 20 * 1024;
 const TOTAL_OUTPUT = 80 * 1024;
@@ -149,6 +135,7 @@ You are a subagent in a multi-agent run.
 - Role: ${o.def.name}. Position: ${o.crumb} (depth ${o.depth}). Mode: ${o.mode === "auto" ? "fully automated - no human is watching" : "a human reviews the results"}.
 - Your parent sees ONLY your final message. Give the report your role defines: outcome first, exact paths (path:line), the commands you ran and their results, and anything that failed, that you assumed or that you did not check. Put long material in a file you own and name the path.
 - File ownership: ${ownership}
+- Before you change files or delegate, record the goal, reason, definition of done and limits of your task with task_brief. If one is missing and the documents you were given do not clearly settle it, call ask_parent for it first (one question for all gaps).
 - Questions: settle small choices yourself. When a decision changes the outcome and the code, task and documents do not answer it, call ask_parent with a precise question, what you found, and the options with your recommendation.
 - No answer (or "decide yourself"): take the option that is easiest to reverse and list it under "Assumptions" in your report.
 - ${o.delegate ? "You may delegate with the subagent tool. Keep fan-out small; you are responsible for your subagents' results and for answering their questions." : "Do the work yourself; you cannot spawn subagents."}
@@ -502,7 +489,7 @@ const TaskSchema = Type.Object({
 	agent: Type.String({ description: "Agent role name" }),
 	task: Type.String({
 		description:
-			"Complete, self-contained brief. The subagent has none of your context: state the goal, the files/docs to read, constraints, what NOT to touch, how to verify, and the report you expect.",
+			"Complete, self-contained brief. The subagent has none of your context: state the goal, why it is wanted, the definition of done and how to verify it, the limits (what NOT to touch), the files/docs to read, and the report you expect. The subagent asks you for whatever is missing.",
 	}),
 	name: Type.Optional(Type.String({ description: "Short label for progress display, e.g. 'idea 2: event queue'" })),
 	owns: Type.Optional(
@@ -728,9 +715,7 @@ export function registerSubagentTools(pi: ExtensionAPI, host: Host) {
 				const resolved = resolvedModels[index];
 				const owns = ownsOf(t) ?? identity.owns;
 				const delegate = t.def.delegate && identity.depth + 2 <= config.maxDepth;
-				const tools = t.def.tools
-					? [...new Set([...t.def.tools, "ask_parent", ...(delegate ? ["subagent", "subagent_continue"] : [])])]
-					: undefined;
+				const tools = childTools(t.def.tools, delegate);
 				const crumb = `${identity.path} > ${t.def.name}#${index + 1}`;
 				const child = new ChildAgent({
 					label: t.label,

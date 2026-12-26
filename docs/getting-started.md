@@ -62,6 +62,8 @@ wrong lines of code.
 The Claude 5.6 models follow instructions closely and work things out themselves. That changes what a
 good request looks like:
 
+- **Give four things:** the goal, why you want it, how to tell it is done, and the limits. pi
+  [asks for what is missing](pi.md#before-pi-starts-working) before it changes anything.
 - **Say what you want and how to tell it is done**, not the steps. *"Uploads over 2 GB fail with a
   timeout. Find out why and fix it. Done when a 3 GB upload works and the tests pass."*
 - **Say whether you want an answer or a change.** "Can you suggest ..." gets suggestions; "change ..."

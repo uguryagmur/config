@@ -18,17 +18,7 @@ import { discoverAgents } from "./agents.ts";
 import { loadConfig } from "./config.ts";
 import { recordUsage } from "./costs.ts";
 import { ChildAgent, setConcurrencyLimit } from "./runner.ts";
-import {
-	addUsage,
-	emptyUsage,
-	childExtensionArgs,
-	formatDuration,
-	oneLine,
-	readIdentity,
-	THINKING_LEVELS,
-	timestampId,
-	type UsageStats,
-} from "./shared.ts";
+import { addUsage, emptyUsage, childExtensionArgs, formatDuration, oneLine, readIdentity, THINKING_LEVELS, timestampId, type UsageStats, childTools } from "./shared.ts";
 import { childPrompt, resolveModel } from "./subagent.ts";
 
 interface Iteration {
@@ -120,7 +110,7 @@ export function registerRalph(pi: ExtensionAPI) {
 				return { content: [{ type: "text" as const, text: `Nothing was started: ${resolved.problem}. Tell the user and let them choose a model.` }], details: undefined, isError: true };
 			}
 			const delegate = def.delegate && identity.depth + 2 <= config.maxDepth;
-			const tools = def.tools ? [...new Set([...def.tools, "ask_parent", ...(delegate ? ["subagent", "subagent_continue"] : [])])] : undefined;
+			const tools = childTools(def.tools, delegate);
 
 			const details: RalphDetails = { runDir, iterations: [], state: "running", usage: emptyUsage() };
 			const logLine = (line: string) => fs.appendFileSync(path.join(runDir, "log.md"), `${line}\n`, "utf8");

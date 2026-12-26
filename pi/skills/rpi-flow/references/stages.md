@@ -5,7 +5,7 @@ Paths starting with `skills/` point into the pi package and are absolute when yo
 
 ## baseline
 **Goal:** size the task and record the state everything later is measured against.
-1. Read `task.md` and every file it mentions.
+1. Read `task.md` and every file it mentions. Record goal, reason, definition of done and limits with `task_brief`; whatever is missing, get now (auto mode: assume and `rpi_record`) and add it to task.md, where the subagents read it.
 2. `rpi_config set_size` with a reason. It sets the budgets and what research must produce:
    - small (one area, < ~200 changed lines, no shared code): no required artifact;
    - medium (several files or areas): baseline; impact map if shared code may change;
