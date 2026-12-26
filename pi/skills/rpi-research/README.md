@@ -9,9 +9,9 @@ codebase it also maps every caller of what would change, the public API involved
 dependency depth, because a wrong belief here ("this can be moved", "nobody calls that") is
 the most expensive mistake of the whole process.
 
-First step of research -> plan -> implement. The output is a research document a planner can trust without re-reading the code. Bad research produces thousands of bad lines of code, so verify, cite, and keep facts apart from opinions.
+First step of research → plan → implement.
 
-> Inside an active `/rpi` flow, follow the flow's stage card (`rpi_status`) instead; this skill is the standalone version.
+Inside an active `/rpi` run, the flow does this step itself.
 
 ```mermaid
 flowchart TD

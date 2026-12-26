@@ -18,7 +18,7 @@ feature: just ask pi, that is faster and cheaper ([which way of working?](gettin
 4. **Decide at the gates.** A dialog shows a summary and asks you to approve, revise with feedback, send it back,
    switch to auto, or stop. Read the files, not only the summary: `:RpiRun` in nvim opens the run's folder.
 5. **Review each phase:** every phase is one commit on the branch `rpi/<run-id>`. In nvim, `Space g l` shows the
-   last one and `Space g m` the whole branch ([recipe](nvim.md#reviewing-what-pi-wrote)).
+   last one and `Space g m` the whole branch ([recipe](nvim.md#after-an-rpi-run)).
 6. **Finish:** read `summary.md`, try the manual checks, then merge the branch yourself. pi never pushes.
 
 ### What to look for at each gate
@@ -220,7 +220,7 @@ Everything is in `thoughts/rpi/<run-id>/`:
 | `research/03-probe-<idea>.md` | Mikado probe: prerequisite graph, leaves to start with, surprises |
 | `research/00-questions.md`, `area-<n>-*.md`, `idea-<n>-*.md` | research questions, facts per area, one doc per idea |
 | `decision.md` | chosen idea and why it beats the others (the discovery run's own go / no-go decision is `discovery/decision.md`) |
-| `plan.md`, `progress.md` | the plan (phases, work packages, criteria), what was done |
+| `plan-outline.md`, `plan.md`, `progress.md` | the two-page outline (human mode, medium and larger), the plan (phases, work packages, criteria), what was done |
 | `reviews/` | every review (research, idea check, plan, each phase, final) |
 | `summary.md` | the final summary |
 | `decisions.md` | every decision, assumption, risk and your gate feedback |
@@ -256,7 +256,9 @@ and long lists of well-described items with fast tests. For existing complex cod
 
 1. Say *"set up a ralph loop for ..."*. pi writes `specs/`, `AGENT.md`, the prompts and `IMPLEMENTATION_PLAN.md`
    with you. Take your time here: the files are all the agent knows.
-2. Pick the model with `/model`. Every round uses the session's model and thinking level.
+2. Pick the model. `ralph_loop` in pi uses the session's model and thinking level (choose with `/model`). `ralph.sh`
+   starts a new pi for every round, which uses your default model (`pi/settings.json`, now Claude Sonnet 5.6, paid)
+   unless you pass `-m` and `-t`.
 3. Start it on its own branch:
 
 | Where | How |

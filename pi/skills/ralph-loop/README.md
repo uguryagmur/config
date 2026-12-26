@@ -23,8 +23,6 @@ flowchart TD
     X -->|yes| E(["stop; read the log and the commits"])
 ```
 
-Ralph is a loop: `while true; do agent < PROMPT.md; done`. Each iteration starts with a fresh context, reads the same files (specs, plan, AGENT.md), does **one** item, verifies it, records progress, commits. Nothing is carried in the context window; everything lives in files and git. It is deliberately simple - you steer it by tuning the prompt and the files, not by chatting.
-
 **Good fit:** greenfield code, ports/migrations, a long backlog of well-specified items, fixing a list of failing tests - with fast automated checks. **Poor fit:** vague goals, deep changes in unfamiliar brownfield code (use `/rpi` there), anything without tests or a type checker to push back.
 
 Agent instructions: [SKILL.md](SKILL.md).

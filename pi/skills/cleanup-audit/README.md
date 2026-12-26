@@ -15,7 +15,7 @@ flowchart TD
 How to ask: *"Clean up this setup"*, *"which skills do I not use?"*, or `/skill:cleanup-audit docs/`.
 Worth doing every month or so, and after removing a tool.
 
-`scripts/skill-usage.sh` counts how often each skill was loaded in pi's saved sessions. It does not see Zed or
+`scripts/skill-usage.sh` counts in how many of pi's saved sessions each skill was loaded. It does not see Zed or
 subagents, so 0 means "not seen".
 
 Agent instructions: [SKILL.md](SKILL.md).

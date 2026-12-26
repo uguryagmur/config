@@ -20,7 +20,7 @@ for the first week:
 | `Ctrl+/` then `h` / `l` | go to the pane on the left / right (nvim ↔ pi) |
 | `Ctrl+/` then `z` | zoom the pane to the full window, and back |
 | `Ctrl+/` then `-` | open a shell below, e.g. for `git` or a build (`exit` closes it) |
-| `Ctrl+/` then `c`, then `1` `2` ... | new window, go to window 1, 2, ... |
+| `Ctrl+/` then `c`; `Ctrl+/` then `1`, `2` ... | new window; go to window 1, 2, ... |
 | `Ctrl+/` then `[` | scroll and copy: move like in vim, `v` select, `y` copy, `q` leave |
 | `Ctrl+/` then `d` | leave; everything keeps running, `dev` or `t` brings it back |
 

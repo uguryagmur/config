@@ -7,9 +7,9 @@ files. It follows a named change pattern (for example "expand / migrate / contra
 untested behavior with tests first, and traces every requirement to the phase and the test
 that delivers it. You review the plan, not the code: it is where your corrections are cheapest.
 
-Second step of research -> plan -> implement. A bad line of plan becomes hundreds of bad lines of code, so be skeptical, verify against the code, and resolve every question before the plan is final.
+Second step of research → plan → implement.
 
-> Inside an active `/rpi` flow, follow the flow's stage card (`rpi_status`) instead; this skill is the standalone, interactive version.
+Inside an active `/rpi` run, the flow does this step itself.
 
 ```mermaid
 flowchart TD

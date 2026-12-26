@@ -114,7 +114,8 @@ The session badge (top left) turns red after the prefix and yellow in copy mode.
 | `Space m i` / `Space m I` | Image under cursor / all images (kitty) | | |
 | `C-h/j/k/l` | Move between splits | `Space w` / `Space q` | Save / quit |
 
-→ [all nvim keys](docs/nvim.md) · [images and Mermaid](docs/kitty.md)
+→ [review AI changes](docs/nvim.md#reviewing-ai-changes) (commit by commit, messages) · [all nvim keys](docs/nvim.md) ·
+[images and Mermaid](docs/kitty.md)
 
 ### Bash
 

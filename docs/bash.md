@@ -86,7 +86,8 @@ These work at any bash prompt. Most come from Emacs: `C-` = `Ctrl`, `A-` = `Alt`
 
 History is saved **after every command**, so a new tmux pane already knows what you
 ran in another pane, and nothing is lost if a terminal is killed. It keeps 100,000
-commands, drops duplicates, and skips any command typed with a **leading space**,
+commands, removes older copies of a repeated command from the running shell's list (the history file can still
+contain repeats), and skips any command typed with a **leading space**,
 which is useful for secrets.
 
 ### Tab completion
@@ -146,7 +147,8 @@ the folder name; `.` and `:` become `_` because tmux doesn't allow them.
 ## Machine-specific settings
 
 Put anything that should **not** be in this repo (API keys, work-only aliases,
-extra `PATH` entries) in `~/.bashrc.d/*.sh`, for example:
+extra `PATH` entries) in a file in `~/.bashrc.d/`. Every file there is run, whatever its name, so keep no backups or
+notes in it. For example:
 
 ```bash
 mkdir -p ~/.bashrc.d
@@ -159,9 +161,9 @@ of the bashrc, so they also apply to non-interactive shells.
 
 ## Optional extras
 
-- **fzf** (`sudo dnf install fzf`): if installed, it is enabled automatically.
-  `C-r` becomes a fuzzy history search, `C-t` inserts a file path, and `A-c` cds
-  into a folder.
+- **fzf** (`bootstrap.sh` installs it; by hand: `sudo dnf install fzf`): enabled automatically when present. `C-r`
+  then opens a fuzzy history list where `Enter` puts the command on the line (`Enter` again runs it, `Esc` cancels).
+  `C-t` inserts a file path, and `A-c` cds into a folder.
 - **conda:** to stop conda from adding its own prefix to the prompt (this prompt
   already shows the env), run `conda config --set changeps1 False`.
 

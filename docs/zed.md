@@ -137,7 +137,7 @@ install-zed             # only Zed (after ./install.sh --links); --update = late
 
 | Repo file | Installed as | What |
 |---|---|---|
-| [`zed/settings.json`](../zed/settings.json) | `~/.config/zed/settings.json` | theme **Kanagawa Dragon** (extension auto-installed), the kitty Nerd Font, Vim mode with which-key hints, relative line numbers, language servers (clangd with the nvim flags; Python: basedpyright + ruff; Rust; Lua), format on save for Python (ruff) and Rust but not C/C++, telemetry off, Qwen model for threads, profiles and subagents, agent profiles, tool permissions, sandbox hosts, the pi agent |
+| [`zed/settings.json`](../zed/settings.json) | `~/.config/zed/settings.json` | theme **Kanagawa Dragon** (extension auto-installed), the kitty Nerd Font, Vim mode with which-key hints, relative line numbers, language servers (clangd with the nvim flags; Python: basedpyright + ruff; Rust; Lua), format on save for Python (ruff) and Rust but not C/C++, telemetry off, Qwen model for profiles and subagents (a thread's model is picked once in the panel), agent profiles, tool permissions, sandbox hosts, the pi agent |
 | [`zed/keymap.json`](../zed/keymap.json) | `~/.config/zed/keymap.json` | Space-leader keys like nvim, `Ctrl+h/j/k/l` between panes |
 | [`zed/AGENTS.md`](../zed/AGENTS.md) | `~/.config/zed/AGENTS.md` | personal instructions for the Zed Agent (always on): how pi concepts map to Zed, working rules |
 | [`pi/skills/<name>/`](../pi/skills) | `~/.agents/skills/<name>` | the **same skills as pi**, one link per skill (Zed's skills folder is flat) |

@@ -21,6 +21,4 @@ flowchart TD
     I --> OK(["done"])
 ```
 
-Parallel agents are only faster when their work is **orthogonal**: no two agents edit the same file, no agent needs another's output from the same wave, and each piece can be verified alone. Everything else creates merge damage that costs more than it saved. Plan the split carefully; the `subagent` tool enforces the file part.
-
 Agent instructions: [SKILL.md](SKILL.md).

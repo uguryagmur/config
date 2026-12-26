@@ -16,7 +16,7 @@ conform.setup({
   format_on_save = function(buf)
     if vim.g.disable_autoformat or vim.b[buf].disable_autoformat then return end
     local ft = vim.bo[buf].filetype
-    if (ft == 'c' or ft == 'cpp') and not vim.fs.root(buf, { '.clang-format', '_clang-format' }) then
+    if (ft == 'c' or ft == 'cpp' or ft == 'cuda') and not vim.fs.root(buf, { '.clang-format', '_clang-format' }) then
       return
     end
     return { timeout_ms = 1000 }

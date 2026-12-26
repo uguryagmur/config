@@ -18,6 +18,4 @@ flowchart TD
     D --> V["6. validate the diagrams (pi's renderer) and deliver the report"]
 ```
 
-Goal: a report someone can trust to understand how one piece of data travels - every hop verified in the code, every alternative path with its condition, every change of shape - with diagrams that make it obvious at a glance.
-
 Agent instructions: [SKILL.md](SKILL.md).

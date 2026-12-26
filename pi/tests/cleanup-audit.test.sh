@@ -14,4 +14,6 @@ echo '{"name":"read","arguments":{"path":"/x/skills/used/SKILL.md"}}' >"$tmp/age
 echo '{"text":"<skill name=\"typed\" location=\"/x\">"}' >"$tmp/agent/sessions/p/2026-01-05T00_c.jsonl"
 out=$(PI_CODING_AGENT_DIR="$tmp/agent" bash "$here/../skills/cleanup-audit/scripts/skill-usage.sh" "$tmp/skills")
 ok "least used first, with sessions and last date" $([[ $out == $'0 - never\n1 2026-01-05 typed\n2 2026-02-03 used' ]] && echo 0 || echo 1)
+all=$(HOME="$tmp" PI_CODING_AGENT_DIR="$tmp/agent" bash "$here/../skills/cleanup-audit/scripts/skill-usage.sh")
+ok "without a folder the pi-only skills of the package are counted too" $([[ $all == *" rpi-flow"* && $all == *" cleanup-audit"* ]] && echo 0 || echo 1)
 exit $fail

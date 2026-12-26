@@ -6,9 +6,9 @@ phase's checks, a review, a record of what was done in the plan, and a pause for
 check what only a human can. When reality differs from the plan, small differences are
 fixed and noted; big ones stop the run and come back to you with options.
 
-Third step of research -> plan -> implement. The plan is your guide; your judgment matters when reality differs.
+Third step of research → plan → implement.
 
-> Inside an active `/rpi` flow, follow the flow's stage card (`rpi_status`) instead; this skill is the standalone version.
+Inside an active `/rpi` run, the flow does this step itself.
 
 ```mermaid
 flowchart TD

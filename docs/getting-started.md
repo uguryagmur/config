@@ -32,7 +32,8 @@ dev                      # tmux session "myapp": nvim left, pi right
 4. **Look at the change in nvim:** `Ctrl+/` `h`, then `Space g v` shows every changed file
    (`Tab` = next file, `q` = close). nvim reloads files that pi edited.
 5. **Keep or reject:** in a normal buffer `]h` jumps to the next change, `Space g k` keeps it,
-   `Space g x` undoes it. Or tell pi what to redo.
+   `Space g x` undoes it. Or tell pi what to redo. [Reviewing AI changes](nvim.md#reviewing-ai-changes) covers commits,
+   commit messages and how to send your comments back.
 6. **Commit** when you are happy: `/commit` in pi writes the messages for you (it does not push), or use `git commit` in
    a shell pane (`Ctrl+/` `-` opens one).
 7. **Read the end of the answer:** what pi [needs from you and what went wrong](pi.md#what-you-get-at-the-end) are

@@ -43,4 +43,6 @@ end
 -- :SnacksImage - show the image under the cursor in a float
 vim.api.nvim_create_user_command('SnacksImage', function() Snacks.image.hover() end, { desc = 'Image under cursor' })
 vim.keymap.set('n', '<leader>mi', function() Snacks.image.hover() end, { desc = 'Image: hover under cursor' })
-vim.keymap.set('n', '<leader>mI', function() Snacks.picker.images() end, { desc = 'Image: picker (project)' })
+vim.keymap.set('n', '<leader>mI', function()
+  Snacks.picker.files({ ft = { 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg' } })
+end, { desc = 'Image: picker (project)' })

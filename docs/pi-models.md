@@ -10,7 +10,7 @@ Which model does what in pi, how to change it, and what it costs. Daily use is i
 | the `/rpi` orchestrator | Claude Sonnet 5.6 | high | API key (`anthropic-api`) |
 | `rpi-researcher`, `reviewer` and the three `rpi-*-reviewer`s | Claude Sonnet 5.6 | high | subscription login |
 | every other subagent (scout, planner, implementer, worker, discovery roles) | Qwen4 35B (remote server) | off | free |
-| Ralph loops | the model selected in the session | same | same |
+| Ralph loops | in pi: the session's model; `ralph.sh`: your default model unless `-m` | in pi: the session's; `ralph.sh`: the default unless `-t` | by that model |
 
 The idea: the bulk work is free, and Sonnet is used where a mistake is expensive or the context is large.
 The implementer (Qwen) and its reviewer (Sonnet) are different model families on purpose, because a model
@@ -135,7 +135,7 @@ rest. Today all of these roles run on Qwen. To use the designed setup, set `stra
 
 | Key | Default | Meaning |
 |---|---|---|
-| `orchestrator` | `{model: anthropic-api/claude-sonnet-5-6, thinking: high}` | model/thinking of the main session during `/rpi` (falls back to the current model if unavailable); the previous model is restored when the run ends |
+| `orchestrator` | `{}` (shipped: `{model: anthropic-api/claude-sonnet-5-6, thinking: high}`) | model/thinking of the main session during `/rpi` (falls back to the current model if unavailable); the previous model is restored when the run ends |
 | `providerOutsideRpi` | `{}` (shipped: `{"anthropic-api": "anthropic"}`) | provider swaps for subagents started outside an `/rpi` run |
 | `defaults` | `{}` (shipped: the Qwen model, thinking off) | fallback for roles without an entry |
 | `roles.<name>` | see `pi/orchestra.json` or `/orchestra show` | `{model: "provider/id", thinking: "off…max"}` per role |

@@ -5,6 +5,9 @@ algorithm, a product idea. Asking one strong model for "the best idea" gives you
 plausible guess, and letting it research in long tool loops is expensive. Ideas are cheap;
 **validated** ideas are expensive. So this flow spends money where it buys the most:
 
+The models named below are the **design**. The shipped `orchestra.json` runs every discovery role on Qwen, so there is
+no second model family and no cost per round unless you change the roles with `/orchestra`.
+
 - **Strong models think, cheap models read and run.** Fable (the strongest, most
   expensive) never browses or runs code: it gets a short dossier written by cheap models
   and makes the three highest-leverage calls - the frame (what counts as success and how it
@@ -63,8 +66,7 @@ flowchart TD
 | red team | `red-team` (read + write only) | Opus 5.6 | adversarial reasoning on a short dossier |
 | orchestrator | the main session | Sonnet 5.6 recommended | follows the steps; the hard calls are delegated |
 
-The shipped `orchestra.json` runs all of these roles on Qwen, which costs nothing; with the designed
-models one round costs roughly $11-13, about a third of it Fable. Inside `/rpi`, use task size `discovery`: the same steps with rails (locked preregistrations, required audits, a go/no-go
+With the designed models one round costs roughly $11-13, about a third of it Fable. Inside `/rpi`, use task size `discovery`: the same steps with rails (locked preregistrations, required audits, a go/no-go
 gate) and the chosen idea is then built by the normal research → plan → implement flow.
 
 Agent instructions: [SKILL.md](SKILL.md).

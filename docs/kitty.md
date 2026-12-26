@@ -43,7 +43,7 @@ icon exactly one cell wide, so nothing overlaps.
 | Install the font (once per machine) | `~/Shop/config/kitty/scripts/install-nerd-font.sh` (also offered by `bootstrap.sh`). Downloads the release from github.com/ryanoasis/nerd-fonts to `~/.local/share/fonts/NerdFonts/JetBrainsMono/` and runs `fc-cache`; safe to repeat |
 | Use another font | `install-nerd-font.sh FiraCode` (also `Hack`, `CascadiaCode`, `Meslo`, `Iosevka`, `SourceCodePro`, ...), then change `font_family` in `kitty/kitty.conf` to its family name (`fc-list : family | grep -i "nerd font mono"`) and press `Ctrl+Shift+F5` |
 | Pick interactively | `kitten choose-fonts` (run inside kitty): shows previews and writes the result into your config |
-| Check which file kitty uses | `kitty +runpy 'from kitty.fonts.common import get_font_files; from kitty.config import load_config; print(get_font_files(load_config("$HOME/.config/kitty/kitty.conf"))["medium"]["path"])'` |
+| Check which file kitty uses | `kitty +runpy 'import os; from kitty.fonts.common import get_font_files; from kitty.config import load_config; print(get_font_files(load_config(os.path.expanduser("~/.config/kitty/kitty.conf")))["medium"]["path"])'` |
 | Icons show as boxes | the font is not installed (kitty then falls back to its built-in Symbols font for icons only); install it and reload. In nvim `vim.g.have_nerd_font` must be `true` (it is) |
 | Ligatures (`->` `=>` `!=` drawn as one glyph) bother you | `disable_ligatures always` in `kitty.conf` (or `cursor`: plain text on the cursor line) |
 
@@ -75,7 +75,7 @@ Tweaks:
 | True color, curly underlines, clickable links | yes | yes |
 | `t`, `dev`, tmux sessions | yes | yes |
 | Jump between prompts (`Ctrl+Shift+Z`/`X`), last output in a pager (`Ctrl+Shift+G`) | yes, kitty shell integration | messages only |
-| Notification when a command >15 s finishes in an unfocused window | yes | no |
+| Notification when a command >15 s finishes in an unfocused window | yes, outside tmux | no |
 
 ## Keys (kitty's defaults, plus what Ptyxis had)
 
@@ -87,15 +87,15 @@ Tweaks:
 | `Ctrl+Alt+Shift+>` / `<` | Move tab right / left |
 | `Ctrl+Shift+C` / `Ctrl+Shift+V` | Copy / paste |
 | `Ctrl+Shift+Up` / `Down` | Scroll |
+| `Ctrl+Shift+N` | New window |
+| `Ctrl+Shift+H` | Scrollback in a pager (outside tmux) |
 | `Ctrl+Shift+Z` / `X` | Jump to the previous / next prompt (shell integration) |
 | `Ctrl+Shift+G` | Show the last command's output in a pager |
 | `Ctrl+click` | Open a link (a plain click only selects, like Ptyxis) |
 | `Ctrl+Shift+F5` | Reload the config |
 | `Ctrl+Shift+F2` | Edit `kitty.conf` |
 
-Every key can be changed with `map`/`mouse_map` in `kitty.conf`; `kitten
-choose-fonts` (run in a kitty window) picks a font interactively and prints it in
-the right syntax. `kitty +kitten themes` previews color themes.
+Every key can be changed with `map`/`mouse_map` in `kitty.conf`. `kitty +kitten themes` previews color themes.
 
 ## Shift+Enter
 
@@ -103,9 +103,8 @@ the right syntax. `kitty +kitten themes` previews color themes.
 map shift+enter send_text all \x1b[13;2u
 ```
 
-In kitty every program already receives a distinct Shift+Enter, except behind
-something that expects old-style keys. This map makes kitty send the extended
-code unconditionally, so:
+kitty sends a plain `Enter` for `Shift+Enter` unless a program asks for its extended keyboard protocol. This map in
+`kitty.conf` makes it send the extended code to every program, so:
 
 - **tmux** understands it and gives pi a real Shift+Enter (new line) - this is the
   one place where it is needed;
@@ -126,8 +125,7 @@ the image-based alternative: [nvim.md](nvim.md#formulas-latex).
 image module (only that one; the picker, explorer etc. stay off).
 
 - Markdown images and ```` ```mermaid ```` blocks are drawn inline in the buffer.
-- `Space m i` / `:SnacksImage` shows the image under the cursor; `Space m I` opens
-  a picker with all images in the project.
+- `Space m i` / `:SnacksImage` shows the image under the cursor; `Space m I` picks among the images of the project.
 - Mermaid is converted with **mermaid-cli**, installed for your user only:
   `npm install -g --prefix ~/.local @mermaid-js/mermaid-cli` (≈1.1 GB with its
   bundled headless Chrome). Without it, mermaid blocks stay text; a notification
@@ -149,5 +147,5 @@ kitty --single-instance        # new window; kitty starts fast either way
 kitty --single-instance -d .   # new window in the current directory
 ```
 
-`--single-instance` makes new windows open as tabs in the running kitty (like
-Ptyxis). Start it from the app grid once, then bind the command above.
+`--single-instance` opens each new window inside one shared kitty process, so it starts faster. These are separate
+windows, not tabs; for a tab press `Ctrl+Shift+T`.

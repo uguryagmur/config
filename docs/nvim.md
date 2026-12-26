@@ -26,10 +26,169 @@ Config: [`nvim/`](../nvim) → `~/.config/nvim` (Neovim **0.12+**, uses the buil
 | see and fix errors | `]d` next error, `Space c d` full message, `Space c a` fixes |
 | comment lines out | `gcc`, or select and `gc` |
 | replace a text in the project | `Space f g`, `Ctrl+Q`, then `:cdo s/old/new/g \| update` |
-| see what pi changed | `Space g v` all files, `]h` next change, `Space g k` keep, `Space g x` undo |
+| see what pi changed | `Space g v` all files, `]h` next change, `Space g k` keep, `Space g x` undo ([how to review](#reviewing-ai-changes)) |
 | save / close / undo | `Space w` / `Space q` / `u` |
 
 New to vim? `i` starts typing, `Esc` goes back to commands. `:Tutor` teaches the basics in half an hour.
+
+## Reviewing AI changes
+
+Read the end of pi's answer first (*needed from you*, *what went wrong*, and the `assumed:` lines): it says where to
+look. Then look at the diff itself, not at pi's description of it.
+
+| You want to see | Do this |
+|---|---|
+| what is not committed yet | `Space g v` |
+| the unpushed commits, one by one | `:DiffviewFileHistory --range=origin/main..HEAD --reverse` |
+| one commit | `:DiffviewOpen <hash>^!` (`Space g l`: the last one) |
+| all unpushed commits as one diff | `:DiffviewOpen origin/main...HEAD` |
+| the commit messages | `L` on a commit in the history view, or `git log --stat origin/main..HEAD` |
+| how one file got this way | `Space g h` |
+
+On a feature branch without a pushed copy, use `main` where this says `origin/main`.
+
+```mermaid
+flowchart TD
+    A["pi is done: read its report"] --> B{"committed?"}
+    B -->|"no"| C["Space g v"]
+    B -->|"yes"| D["history view, commit by commit"]
+    C --> E{"good?"}
+    D --> E
+    E -->|"yes"| F["keep: Space g k, then /commit"]
+    E -->|"no"| G["reject, fix it, or tell pi"]
+    G --> A
+```
+
+**Before you ask pi for a change,** commit your own work (or stage it with `git add -A`). Then everything that is
+unstaged afterwards is the AI's.
+
+### Uncommitted changes
+
+1. `Space g v` opens all changed files. **Changes** is what is not staged, with new files marked `?`. **Staged
+   changes** is what you already accepted.
+2. `Tab` goes to the next file, `]c` to the next change. The left side is the old text, the right side is your file.
+3. Decide per change, with the cursor on the right side: `Space g k` keeps it (stages it), `Space g x` rejects it
+   (then `:w`). You can also just edit the right side and save.
+4. Decide per file, in the file panel: `s` stages or unstages it, `X` throws its changes away.
+5. `/commit` in pi. When something is staged it commits **only that**, so what you did not keep stays behind.
+
+Two other views: `:DiffviewOpen --staged` shows only what you kept. `:Gitsigns setqflist all` lists every unstaged
+change of the project in one window (`]q` / `[q` to walk through it; new files are not in the list).
+
+### Commit by commit
+
+```vim
+:DiffviewFileHistory --range=origin/main..HEAD --reverse
+```
+
+The panel at the bottom lists the unpushed commits, oldest first, with their files.
+
+| Keys | Action |
+|---|---|
+| `j` / `k`, `Enter` | move in the list, open that diff |
+| `Tab` / `S-Tab` | next / previous file, running on into the next commit |
+| `L` | the whole commit message of the commit under the cursor |
+| `y` | copy its hash |
+| `q` | close |
+
+> **Careful with the Telescope lists.** In `Space g c`, `Enter` **checks the commit out** (get back with
+> `git switch -`). In `Space g C`, `Enter` **overwrites the file** with that old version, and uncommitted edits in it
+> are lost. To only look, leave with `Esc`, and review with the history view above.
+
+### Messages
+
+**Commit messages.** A good one says why, not only what. Fix one before you push:
+
+| Which | Command |
+|---|---|
+| the last commit | `git commit --amend` |
+| an older one | `git commit --fixup=reword:<hash>`, then `git rebase -i --autosquash origin/main` |
+
+Both open in nvim: edit, `:wq`. Or tell pi: *"Reword commit abc1234: say that it fixes the timeout."*
+
+**pi's messages.** The `task_brief` block near the start shows what pi understood, so check it before the code.
+`Ctrl+O` shows what the commands really printed, which is how you check "the tests pass". `Alt+/` searches the
+conversation, `/copy` and `/export` take it out ([more keys](pi.md#reading-the-conversation)).
+
+### Sending your comments back
+
+Collect them and send **one** message with all of them. To copy the place you are looking at, stand in your file (the
+right side) and run `:let @+ = expand('%:.') .. ':' .. line('.')`, then paste into pi:
+
+```text
+Review of commit abc1234:
+- src/upload.rs:88 a failed retry is swallowed, return the error
+- tests/upload.rs:20 this assert got weaker, restore it
+Add these as new commits, do not rewrite the others. Run the tests.
+```
+
+- Not sure something is wrong? Ask first: *"Why did you change this? Only answer, change nothing."*
+- To compare after pi rewrote commits: note `git rev-parse --short HEAD` before, then
+  `git range-diff origin/main <that> HEAD`.
+
+### Fixing commits yourself
+
+| You want to | Do this |
+|---|---|
+| put a fix into an older commit | stage it, `git commit --fixup=<hash>`, `git rebase -i --autosquash origin/main` |
+| undo one whole commit | `git revert <hash>` |
+
+Rewrite only what you have not pushed.
+
+### What to look for
+
+| Typical AI mistake | How to catch it |
+|---|---|
+| tests deleted, skipped or made weaker | `bash ~/Shop/config/pi/skills/rpi-implement/scripts/test-integrity.sh origin/main` (exit 1 = warnings; it matches patterns, so still read the test diff) |
+| files changed that the task did not need | `git diff --stat origin/main` (includes uncommitted work), and `git status` for new files |
+| a new dependency | manifests and lock files in that list |
+| a function, option or flag that does not exist | `gd` / `K` on it, and run it |
+| errors swallowed, special cases that only please a test | read every `except`, `catch`, `unwrap`, and constant |
+| "it works" without proof | run the tests yourself, or open the output with `Ctrl+O` in pi |
+| leftovers | debug prints, `TODO`s, commented-out code |
+| secrets, private URLs, personal paths | read the diff before you push |
+| one word changed in a long paragraph | `git diff --word-diff` |
+
+**A second opinion:** `/skill:review-diff` has a fresh reviewer read the uncommitted changes; for commits say
+`/skill:review-diff the unpushed commits`. It changes nothing until you choose, and shows up in the cost report.
+
+### After an /rpi run
+
+An [`/rpi` run](rpi.md) commits each phase on the branch `rpi/<run-id>` and writes its documents to
+`thoughts/rpi/<run-id>/`:
+
+1. **Read the documents:** `:RpiRun` opens the newest run in the file tree (`:RpiRun <run-id>` an older one). Open
+   `decision.md` and `plan.md`; they are rendered. `-` in the tree goes one folder up, back to the project.
+2. **Review a phase:** `Space g l` shows the last commit. For all phases one by one:
+   `:DiffviewFileHistory --range=main..HEAD --reverse`.
+3. **Review the whole run:** `Space g m` compares the branch with the default branch. (On the default branch itself
+   it shows nothing.)
+4. **Change something:** easiest is to tell pi what to redo. To undo single changes of the last phase yourself, press
+   `Space g D` (compare with `HEAD~1`), go to the change, `Space g x`, save, commit the fix, and press `Space g D`
+   again. To sort the last phase change by change, run `git reset HEAD~1` first; then keep and reject work as above.
+
+| Command | Shows |
+|---|---|
+| `:RpiReview` or `Space g l` | the last commit (`HEAD~1..HEAD`) |
+| `:RpiReview run` or `Space g m` | this branch against the default branch |
+| `:RpiReview <run-id>` | the branch `rpi/<run-id>` against the default branch (`Tab` completes) |
+| `:RpiRun [run-id]` | the documents of a run |
+
+### Keys inside the diff view
+
+| Keys | Action |
+|---|---|
+| `Tab` / `S-Tab` | next / previous file |
+| `]c` / `[c` | next / previous change in the file |
+| `-` or `s` (file panel) | stage / unstage the file |
+| `S` / `U` (file panel) | stage / unstage everything |
+| `X` (file panel) | throw the file's changes away |
+| `gf` | open the file for normal editing |
+| `Space e` / `Space b` | go to the file panel / hide it |
+| `g?` / `q` | all keys / close |
+
+A Mermaid diagram that is too big for the buffer opens in the browser with
+`node ~/Shop/config/pi/skills/data-flow-analysis/scripts/mermaid-html.mjs <file.md> --open`.
 
 ## Start screen
 
@@ -261,7 +420,8 @@ The menu opens as you type. Nothing is selected until you choose:
 | `<leader>uf` | Toggle format-on-save |
 
 Formatters: clang-format (C/C++), ruff (Python), rustfmt (Rust), LSP for the rest.
-C/C++ is formatted on save **only if** the project has a `.clang-format` file, so
+Python, Rust, Lua and other files with a formatter or language server are formatted on save.
+C/C++ and CUDA are formatted on save **only if** the project has a `.clang-format` file, so
 existing code is never reformatted by surprise.
 
 ### Git (gitsigns + diffview + Telescope)
@@ -283,47 +443,9 @@ Changed lines are marked in the sign column.
 | `<leader>gl` | Review the last commit only (one `/rpi` phase): `:DiffviewOpen HEAD~1..HEAD` |
 | `<leader>gm` | Review this branch against the default branch: `:DiffviewOpen <default>...HEAD` |
 | `<leader>gh` / `<leader>gH` | File history of this file / of the whole repo (Diffview) |
-| `<leader>gc` / `<leader>gC` | Commits (project / this file) |
+| `<leader>gc` / `<leader>gC` | Commits (project / this file). Careful: `Enter` checks out, [see above](#commit-by-commit) |
 | `<leader>gt` | Git status (changed files) |
 | `ih` (with `d`, `y`, `v`...) | The hunk as a text object |
-
-### Reviewing what pi wrote
-
-For a normal request the changes are uncommitted: `Space g v` shows them file by file, and in a normal buffer
-`]h` / `Space g k` / `Space g x` go through them one by one. *Keep* stages the change for the next commit, *reject*
-puts the old text back (save the file to apply it).
-
-An [`/rpi` run](rpi.md) commits each phase on the branch `rpi/<run-id>` and writes its documents to
-`thoughts/rpi/<run-id>/`:
-
-1. **Read the documents:** `:RpiRun` opens the newest run in the file tree (`:RpiRun <run-id>` an older one). Open
-   `decision.md` and `plan.md`; they are rendered. `-` in the tree goes one folder up, back to the project.
-2. **Review a phase:** `Space g l` shows the last commit.
-3. **Review the whole run:** `Space g m` compares the branch with the default branch.
-4. **Change something:** easiest is to tell pi what to redo. To undo single changes of the last phase yourself, press
-   `Space g D` (compare with `HEAD~1`), go to the change, `Space g x`, save, commit the fix, and press `Space g D`
-   again. To sort the last phase change by change, run `git reset HEAD~1` first; then keep and reject work as above.
-
-| Command | Shows |
-|---|---|
-| `:RpiReview` or `Space g l` | the last commit (`HEAD~1..HEAD`) |
-| `:RpiReview run` or `Space g m` | this branch against the default branch |
-| `:RpiReview <run-id>` | the branch `rpi/<run-id>` against the default branch (`Tab` completes) |
-| `:RpiRun [run-id]` | the documents of a run |
-
-Keys inside the diff view:
-
-| Keys | Action |
-|---|---|
-| `Tab` / `S-Tab` | next / previous file |
-| `]c` / `[c` | next / previous change in the file |
-| `-` or `s` (file panel) | stage / unstage the file |
-| `X` (file panel) | throw the file's changes away |
-| `Space e` / `Space b` | go to the file panel / hide it |
-| `g?` / `q` | all keys / close |
-
-A Mermaid diagram that is too big for the buffer opens in the browser with
-`node ~/Shop/config/pi/skills/data-flow-analysis/scripts/mermaid-html.mjs <file.md> --open`.
 
 ### Markdown
 
@@ -352,7 +474,7 @@ Unicode maths on a line under the source; the source text stays editable.
 - The converter is `pi-latex` (`nvim/scripts/pi-latex`, linked into `~/.local/bin`),
   which calls **pi's own renderer**, so pi and nvim show formulas identically.
   Fallback: `latex2text` (install with
-  `python3 -m venv ~/.local/venvs/latex && ~/.local/venvs/latex/bin/pip install pylatexenc`).
+  `python3 -m venv ~/.local/venvs/latex && ~/.local/venvs/latex/bin/pip install pylatexenc && ln -sfn ~/.local/venvs/latex/bin/latex2text ~/.local/bin/latex2text`).
 - **No LaTeX distribution is needed** and it works in every terminal (kitty, Ptyxis,
   inside tmux), because the result is text, not an image.
 - What it does: superscripts/subscripts, Greek, operators, roots, `\frac` → `(a+b)/c`,
@@ -364,7 +486,7 @@ Unicode maths on a line under the source; the source text stays editable.
 - Nothing to install for pi itself: it already renders formulas in messages this way.
 
 Prefer the 2-D layout (stacked fractions, limits under the sum/integral)? Run a
-second symlink under the name `pi-latex-display` and point the converter at it in
+`install.sh` already links `pi-latex-display` next to `pi-latex`; point the converter at it in
 `lua/plugins/markdown.lua`:
 
 ```lua
@@ -392,8 +514,6 @@ renderer (`math = { enabled = true }` in `lua/plugins/images.lua`).
 |---|---|
 | `<leader>mi` | Image under the cursor, in a float (`:SnacksImage`) |
 | `<leader>mI` | Picker with every image in the project |
-
-Full setup and why: [kitty.md](kitty.md#images-and-mermaid-in-nvim).
 
 ### Terminal
 
@@ -453,5 +573,5 @@ In tmux it is usually easier to use a tmux pane (`Ctrl+/` then `-` or `|`).
 | Remove a plugin | delete its line in `lua/plugins/init.lua`, restart, `:lua vim.pack.del({'name'})` |
 | No Nerd Font? | set `vim.g.have_nerd_font = false` in `init.lua` (plain icons) |
 
-**Requirements** (Fedora): `sudo dnf install neovim git gcc make ripgrep fd-find tree-sitter-cli nodejs wl-clipboard`
+**Requirements** (Fedora): `sudo dnf install neovim git gcc make unzip python3 ripgrep fd-find tree-sitter-cli nodejs wl-clipboard`
 plus a [Nerd Font](kitty.md#nerd-font).

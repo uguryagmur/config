@@ -24,7 +24,7 @@ Once per machine: `/login` → Anthropic.
 2. While pi works: `Enter` sends a correction that it reads at the next step, `Alt+Enter` queues something for
    afterwards, `Esc` `Esc` stops it.
 3. Read the answer: `Alt+U` / `Alt+D` scroll, `Ctrl+O` shows full command output, `Alt+>` goes back to the end.
-4. Check the changes in nvim (`Space g v`). pi does not ask before it runs commands or edits files, so work in a git
+4. Check the changes in nvim: `Space g v` ([how to review](nvim.md#reviewing-ai-changes)). pi does not ask before it runs commands or edits files, so work in a git
    repository.
 5. Next topic: `/new`.
 
@@ -162,7 +162,7 @@ reviewer asks only if it is not clear what to review.
 
 ## What you get at the end
 
-After a task that changed files or ran subagents, the screen ends like this, below the [cost report](#what-a-request-cost):
+After a task with a [brief](#before-pi-starts-working) that changed files or ran subagents, the screen ends like this, below the [cost report](#what-a-request-cost):
 
 ```text
 Goals 2/3 · add a --quiet flag
@@ -376,8 +376,8 @@ Measured on this machine: pi starts in 0.5 s (the extensions are 0.14 s of it) a
 | 600k-900k | $0.18-0.27 | over 7-9 s |
 
 - **Automatic limit:** Claude 5.6 conversations are compacted at 400k tokens (pi's default is nearly 1M). The model
-  then works from a summary and rereads files when it needs them. To change it: `reserveTokens` under `compaction` in
-  `pi/settings.json` = 1,000,000 minus the limit.
+  then works from a summary and rereads files when it needs them. To change it: set `reserveTokens` to 1,000,000 minus the limit in each entry
+  under `compaction.modelOverrides` in `pi/settings.json`.
 - **You:** `/new` for a new topic (`/handoff` first to carry the work over), `/compact` after a big step, subagents for broad searches.
 - **Images** the model reads stay in the conversation and make it slow to open and send. Let a subagent look at them.
 - **Slow commands:** when a command takes more than 15 seconds, the `slow-commands` extension reminds Opus 5.6 to run
@@ -392,8 +392,8 @@ Measured on this machine: pi starts in 0.5 s (the extensions are 0.14 s of it) a
 | Letters do not appear while typing | you are in NORMAL mode: `i` |
 | `Shift+Enter` sends the prompt | see [Terminals](#terminals-kitty-vs-the-fedora-terminal-ptyxis). In kitty + tmux restart the tmux server once (`tmux kill-server`, closes all sessions) |
 | `Ctrl+H` deletes, `Ctrl+J` breaks the line | the terminal-keys extension is not loaded: `/reload`, then check `pi list` |
-| Subagents fail at once with a connection error | the Qwen server is unreachable, or its key is missing ([pi-models.md](pi-models.md#qwen4-remote-server)) |
-| "model not available" | no login for it: `/login`, or choose another model with `/orchestra` |
+| Subagents fail with a connection error | the Qwen server is unreachable ([pi-models.md](pi-models.md#qwen4-remote-server)) |
+| "model … is not available" | no login or key for it: `/login`, `pi/scripts/set-api-key.sh <provider>`, or choose another model with `/orchestra` |
 | A 400 error after switching to Claude 5.6 | see [Claude 5.6](pi-models.md#claude-56) |
 | A provider's monthly budget is used up | move its roles with `/orchestra`, and park the old values under `"$paused"` in `orchestra.json` |
 | An `/rpi` run stopped | `/rpi status`, then `/rpi resume` |
