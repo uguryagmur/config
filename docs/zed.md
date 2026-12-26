@@ -92,7 +92,7 @@ Same servers as in nvim: **C/C++** clangd (same flags, but at most 8 threads so 
 
 | Skill | Zed Agent | Notes |
 |---|---|---|
-| `characterization-tests`, `cpp-verify`, `data-flow-analysis`, `debug`, `handoff`, `large-scale-change`, `mikado-probe`, `project-context`, `repo-map`, `rpi-analyze`, `rpi-research`, `rpi-plan`, `rpi-implement` | yes | scripts are in `~/.agents/skills/<name>/scripts/` |
+| `characterization-tests`, `cleanup-audit`, `cpp-verify`, `data-flow-analysis`, `debug`, `handoff`, `large-scale-change`, `mikado-probe`, `project-context`, `repo-map`, `rpi-analyze`, `rpi-research`, `rpi-plan`, `rpi-implement` | yes | scripts are in `~/.agents/skills/<name>/scripts/` |
 | `parallel-orchestration`, `review-diff` | yes, with a caveat | use subagents: in Zed that is `spawn_agent`, without ownership checks; it runs on Qwen, so reviews are weaker than in pi |
 | `rpi-flow`, `ralph-loop`, `idea-discovery` | no (`zed/pi-only-skills`) | need `rpi_*`, `ralph_loop`, the role agents or `/rpi` run directories: use pi (inside Zed via `pi-acp`, or in a terminal). `ralph.sh` also runs from any terminal |
 

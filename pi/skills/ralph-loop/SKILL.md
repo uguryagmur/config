@@ -21,7 +21,6 @@ A fresh agent gets the same prompt again and again and does one backlog item per
 - **In pi:** `ralph_loop` (defaults: `PROMPT.md`, 25 iterations, marker `<promise>COMPLETE</promise>`). It runs on the current session's model and thinking level; set `model`/`thinking` only when the user names one. Logs: `thoughts/ralph/<run>/iter-NNN.md`.
 - **In tmux, overnight:** `scripts/ralph.sh -n 40` from the project root (`-m` model, `-t` thinking). `--protect <glob>` (repeatable) stops with exit 3 when a round changes a protected file; it resets nothing.
 - **Stop:** Esc in pi, Ctrl+C in the script, or `touch thoughts/ralph/STOP` to finish the current round first.
-- **Small-context models:** keep `PROMPT.md` and `AGENT.md` to a few hundred tokens and plan single-file items.
 
 ## Tune
 

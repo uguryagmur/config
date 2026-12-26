@@ -69,7 +69,7 @@
     "auto_compact": { "enabled": true },
 
     // --- Profiles = the pi roles (pi/agents/*.md), by the tools they have ---------------------------
-    // Which role maps to which profile: docs/zed.md. Models are not fixed here: pick them in the panel.
+    // Which role maps to which profile: docs/zed.md. Every profile defaults to Qwen; pick another model in the panel.
     "profiles": {
       "scout": {
         "name": "Scout (read + shell)",

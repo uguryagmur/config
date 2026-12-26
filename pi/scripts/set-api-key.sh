@@ -4,7 +4,7 @@
 # it in the shell history.
 #
 #   pi/scripts/set-api-key.sh anthropic-api      # asks for the key, checks it, saves it
-#   pi/scripts/set-api-key.sh qwen-local         # the remote Qwen server (URL from pi/models.json)
+#   pi/scripts/set-api-key.sh qwen-local         # the Qwen server (URL from pi/models.json)
 #   pi/scripts/set-api-key.sh --remove anthropic-api
 #
 # Writes ~/.pi/agent/auth.json (or $PI_CODING_AGENT_DIR/auth.json), mode 600, keeping every

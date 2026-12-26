@@ -1,5 +1,4 @@
 # Machine-local data and secrets (normally outside the repo, e.g. ~/.pi/agent/auth.json)
-*.gguf
 *.key
 *.pem
 auth.json

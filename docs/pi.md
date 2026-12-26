@@ -113,13 +113,13 @@ who                        model                        turns  tools    cost  sh
 worker                     anthropic/claude-sonnet-5-6     31     40  $0.275    51%
 main                       anthropic/claude-sonnet-5-6     12     15  $0.142    26%
 cache warming              anthropic/claude-sonnet-5-6      -      -  $0.091    17%
-scout ×2                   qwen-local/qwen4-35b-a3b         8     11  $0.033     6%
+scout ×2                   anthropic/claude-sonnet-5-6      8     11  $0.033     6%
 all subagents                                                         $0.308    57%
 
 every subagent call (3)
 worker#1: fix the parser   anthropic/claude-sonnet-5-6     31     40  $0.275    51%
-  └ scout#1: find callers  qwen-local/qwen4-35b-a3b         7      9  $0.027     5%
-    └ scout#1: deeper      qwen-local/qwen4-35b-a3b         1      2  $0.006     1%
+  └ scout#1: find callers  anthropic/claude-sonnet-5-6      7      9  $0.027     5%
+    └ scout#1: deeper      anthropic/claude-sonnet-5-6      1      2  $0.006     1%
 
 this request                                                          $0.541
 earlier requests (/cost)                                              $0.511
@@ -152,8 +152,9 @@ wrong. Plain questions are answered directly.
 
 - Writing all four yourself saves the question: *"Add a `--quiet` flag (our CI logs are unreadable). Done when `--quiet`
   prints only errors and the tests pass. Do not change the JSON output."*
-- Subagents do the same and ask the agent that started them. In unattended runs (`/rpi auto`, Ralph) nobody can
-  answer, so they assume the option that is easiest to undo and say so.
+- Subagents do the same and ask the agent that started them, also in `/rpi auto`. Ralph rounds and an unattended
+  main session have nobody to ask: they assume the option that is easiest to undo and say so. So does anyone whose
+  question stays unanswered.
 - The extension checks that the quote exists, not that it was understood rightly. Shell commands are not blocked, because reading
   the project needs them.
 - `PI_BRIEF=0 pi` turns the check off.
@@ -339,6 +340,7 @@ flowchart TD
 | **Keep** | | |
 | `handoff` | the session is long, you switch models, or stop for the day | `thoughts/handoffs/<date>-<slug>.md` to continue from |
 | `project-context` | a project has no or an old `AGENTS.md` | a short, checked block (shown as a diff) |
+| `cleanup-audit` | skills, rules or docs have piled up | a table of what to remove or merge; you choose |
 
 Results go to `thoughts/` in the project. Commit it as documentation, or add it to `.gitignore`.
 

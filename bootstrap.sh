@@ -116,7 +116,7 @@ packages=(
     perf                         # perf record/report (kernel PMU tooling)
     rustup                       # rustup-init; the toolchain itself comes next
     # assorted runtime needs of the configs
-    python3 python3-pip ImageMagick fontconfig zstd openssl
+    python3 python3-pip ImageMagick fontconfig zstd
     bubblewrap                   # sandbox for pi's subagents
 )
 
