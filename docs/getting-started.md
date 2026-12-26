@@ -81,7 +81,7 @@ Rules that apply to every session in a project belong into its `AGENTS.md`, not 
 
 ## Before a session with subagents
 
-Most subagents run on the Qwen server of a friend, reached over Tailscale. Store its API key once (hidden input):
+Most subagents run on the Qwen server of a friend, at a public URL that only its API key protects. Store the key once (hidden input):
 
 ```bash
 ~/Shop/config/pi/scripts/set-api-key.sh qwen-local

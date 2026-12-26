@@ -74,7 +74,8 @@ Anthropic's guides: [prompting Sonnet 5.6](https://platform.claude.com/docs/en/b
 ## Qwen4 (remote server)
 
 Provider `qwen-local` (the name is historical), model `qwen4-35b-a3b`, at
-`https://bobey-zero.tailb6b4fc.ts.net/v1`: a friend's machine, reached over Tailscale.
+`https://bobey-zero.tailb6b4fc.ts.net/v1`: a friend's machine. The URL is reachable from anywhere (no
+Tailscale needed here), so only the key protects it.
 
 - **Add the key:** `~/Shop/config/pi/scripts/set-api-key.sh qwen-local` (hidden input, checked against the server,
   stored in `~/.pi/agent/auth.json`). Without it the Qwen roles fail.

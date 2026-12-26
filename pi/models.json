@@ -267,7 +267,7 @@
       ]
     },
     "qwen-local": {
-      "name": "Qwen4 (remote, tailnet)",
+      "name": "Qwen4 (remote)",
       "baseUrl": "https://bobey-zero.tailb6b4fc.ts.net/v1",
       "api": "openai-completions",
       "compat": {

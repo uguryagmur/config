@@ -45,7 +45,7 @@
     "C++": { "format_on_save": "off" }
   },
 
-  // --- Models: the Qwen server pi uses too (a friend's machine on the tailnet) ----------------------
+  // --- Models: the Qwen server pi uses too (a friend's machine) ----------------------
   // Enter its key once: Agent Panel -> settings -> the "qwen-remote" provider. The window below is what
   // the server reported; pi asks it at every start, Zed cannot.
   "language_models": {
