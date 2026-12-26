@@ -99,3 +99,13 @@ export function canWrite(def: AgentDef): boolean {
 	if (!def.tools) return true;
 	return def.tools.some((t) => t === "edit" || t === "write");
 }
+
+/** True when no task of this `subagent` call may change a file: a bash-only role, or `owns: []`. */
+export function onlyReads(input: unknown, agents: Map<string, AgentDef>): boolean {
+	const tasks = (input as { tasks?: { agent?: string; owns?: string[] }[] })?.tasks;
+	if (!tasks?.length) return false;
+	return tasks.every((t) => {
+		const def = agents.get(t.agent ?? "");
+		return t.owns?.length === 0 || (!!def && !canWrite(def));
+	});
+}

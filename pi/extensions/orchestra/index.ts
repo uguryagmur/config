@@ -18,6 +18,7 @@
  */
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { discoverAgents, onlyReads } from "./agents.ts";
 import { registerBrief } from "./brief.ts";
 import { registerCommands } from "./commands.ts";
 import { contextPressure, loadConfig } from "./config.ts";
@@ -77,6 +78,7 @@ export default function orchestra(pi: ExtensionAPI) {
 	let taskReport: ReturnType<typeof registerTaskReport> | undefined;
 	const brief = registerBrief(pi, {
 		recorded: (ctx) => taskReport?.started(ctx),
+		readOnly: (input, ctx) => onlyReads(input, discoverAgents(ctx.cwd, ctx.isProjectTrusted())),
 		// a subagent can always ask its parent; the session at the top only with somebody in front of it
 		canAsk: (ctx) => (identity.autoAnswer ? false : !top || (ctx.hasUI && host.mode(ctx) !== "auto")),
 	});

@@ -3,6 +3,7 @@
  * the definition of done and the limits of its task, asking for whatever is missing.
  *
  * `task_brief` records the four; a tool_call guard blocks edit/write/subagent/ralph_loop until then.
+ * Delegating work that only reads (a review, a search) changes nothing and needs no brief.
  * A new message from the user starts a new task, so the brief is dropped with it.
  *
  * A model fills an empty field with something plausible (seen: a reason and limits nobody gave), so
@@ -107,6 +108,8 @@ export const unsupported = (quotes: Quotes, haystack: string) =>
 export interface BriefHooks {
 	/** False when no user or parent agent will answer a question (unattended runs). */
 	canAsk?: (ctx: ExtensionContext) => boolean;
+	/** True for a `subagent` call whose tasks cannot change files. */
+	readOnly?: (input: unknown, ctx: ExtensionContext) => boolean;
 	/** Called for every brief the agent records, before the tool returns. */
 	recorded?: (ctx: ExtensionContext) => Promise<void> | void;
 }
@@ -131,10 +134,10 @@ export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 		// calls of the same turn wait: the report's "before" snapshot must not see their changes
 		executionMode: "sequential",
 		description:
-			"Record what the current task is before changing anything: its goal, the reason for it, the definition of done and the limits. edit, write, subagent and ralph_loop are refused until this is recorded.",
+			"Record what the current task is before changing anything: its goal, the reason for it, the definition of done and the limits. edit, write, ralph_loop and subagents that may write are refused until this is recorded.",
 		promptSnippet: "State goal, reason, definition of done and limits before starting to work",
 		promptGuidelines: [
-			"Before you change files, delegate or start a loop, check that you were given four things: the goal, the reason for it, how to tell it is done, and the limits (what must not change or happen). They decide the small choices you make on the way, and the final report is measured against them. Record them with task_brief, quoting for reason, done and limits the words that state them: from the request, your brief, an answer, or a project file you read. A plausible guess is not one of those, and the quote is checked. For everything that has no quote, ask before you start: one ask_parent question that names every gap, each with your proposed answer. A question that only needs an answer needs no brief.",
+			"Before you change files, delegate such changes or start a loop, check that you were given four things: the goal, the reason for it, how to tell it is done, and the limits (what must not change or happen). They decide the small choices you make on the way, and the final report is measured against them. Record them with task_brief, quoting for reason, done and limits the words that state them: from the request, your brief, an answer, or a project file you read. A plausible guess is not one of those, and the quote is checked. For everything that has no quote, ask before you start: one ask_parent question that names every gap, each with your proposed answer. A question that only needs an answer needs no brief, and neither does delegating work that only reads (a review, a search).",
 		],
 		parameters: Type.Object({
 			goal: Type.String({ description: "What has to be achieved, one sentence" }),
@@ -189,6 +192,7 @@ export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 	pi.on("tool_call", async (event, ctx) => {
 		if (brief || process.env.PI_BRIEF === "0" || !GUARDED_TOOLS.includes(event.toolName)) return;
 		if ((event.toolName === "write" || event.toolName === "edit") && isHandoff(event.input, ctx)) return;
+		if (event.toolName === "subagent" && hooks.readOnly?.(event.input, ctx)) return;
 		// a session started with a tool list that leaves task_brief out must not dead-lock
 		if (!pi.getActiveTools().includes("task_brief")) return;
 		return {

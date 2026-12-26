@@ -6,7 +6,10 @@ then checks each finding in the code and drops the wrong ones, so you only read 
 
 ```mermaid
 flowchart TD
-    A(["uncommitted changes, a branch or a commit"]) --> I["the diff and the intent in 2-3 sentences"]
+    A(["uncommitted changes, a branch or a commit"]) --> Q{"clear what to review?"}
+    Q -->|"no"| K["ask you"]
+    K --> I
+    Q -->|"yes"| I["the diff and the intent in 2-3 sentences"]
     I --> R["reviewer subagent, fresh context"]
     R --> C{"check each finding in the code"}
     C -->|"wrong"| D["dropped, counted in one line"]
@@ -16,7 +19,8 @@ flowchart TD
 ```
 
 How to ask: *"Review my changes"*, *"review this branch against main"*, or `/skill:review-diff HEAD~3`. It changes
-nothing until you say which findings to fix. `/rpi` has its own reviews after each phase, so it is not needed there.
+nothing until you say which findings to fix. If it is not clear what you mean (uncommitted changes *and* new commits, or
+neither), it asks. `/rpi` has its own reviews after each phase, so it is not needed there.
 
 The cost is one Sonnet session, shown in the `reviewer` line of the cost report.
 

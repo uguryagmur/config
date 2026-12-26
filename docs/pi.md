@@ -144,11 +144,12 @@ output $0.340 · cache read $0.190 · input $0.011
 
 ## Before pi starts working
 
-pi may not change files or start subagents before it has four things: the **goal**, the **reason** for it, the
+pi may not change files, or start subagents that can, before it has four things: the **goal**, the **reason** for it, the
 **definition of done** and the **limits**. For the last three it has to quote the words they come from (your request,
 your answer, a project file), and the extension looks for that quote; without one it has to ask you. Models otherwise
 fill such gaps with something plausible and do not say so. You see the result as a `task_brief` block; press `Esc` `Esc` if it got something
-wrong. Plain questions are answered directly.
+wrong. Plain questions are answered directly, and reviews and searches (subagents that only read) need no brief: a
+reviewer asks only if it is not clear what to review.
 
 - Writing all four yourself saves the question: *"Add a `--quiet` flag (our CI logs are unreadable). Done when `--quiet`
   prints only errors and the tests pass. Do not change the JSON output."*

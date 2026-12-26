@@ -7,6 +7,7 @@ const ok = (name: string, cond: boolean, extra = "") => {
 	console.log(`${cond ? "ok  " : "FAIL"} ${name}${!cond && extra ? `\n      ${extra.slice(0, 600)}` : ""}`);
 };
 const { registerBrief, missingPoints, sources, unsupported } = await import(`${RT}/pkg/extensions/orchestra/brief.ts`);
+const { onlyReads, discoverAgents } = await import(`${RT}/pkg/extensions/orchestra/agents.ts`);
 const { childTools } = await import(`${RT}/pkg/extensions/orchestra/shared.ts`);
 
 let tool: any;
@@ -20,7 +21,7 @@ let branch: any[] = [user(REQUEST)];
 const ctx = { sessionManager: { getBranch: () => branch } };
 const brief = registerBrief(
 	{ registerTool: (t: any) => (tool = t), on: (e: string, f: Function) => (handlers[e] = f), getActiveTools: () => active } as any,
-	{ recorded: () => void recorded++, canAsk: () => canAsk },
+	{ recorded: () => void recorded++, canAsk: () => canAsk, readOnly: (input: any) => input.readOnly === true },
 );
 const project = { cwd: "/tmp/p", isProjectTrusted: () => false };
 const call = (toolName: string, file?: string) => handlers.tool_call({ toolName, input: file ? { path: file } : {} }, project);
@@ -30,6 +31,12 @@ const good = { goal: "add --quiet", reason: "CI logs are unreadable", done: ["on
 for (const t of ["edit", "write", "subagent", "ralph_loop"]) ok(`${t} is refused without a brief`, (await call(t))?.block === true);
 for (const t of ["read", "bash", "ask_parent", "task_brief"]) ok(`${t} works without a brief`, (await call(t)) === undefined);
 
+ok("delegating work that only reads needs no brief", (await handlers.tool_call({ toolName: "subagent", input: { readOnly: true } }, project)) === undefined);
+const agents = discoverAgents(process.cwd(), false);
+const reads = (...tasks: any[]) => onlyReads({ tasks }, agents);
+ok("reviewers and scouts only read", reads({ agent: "reviewer" }, { agent: "scout" }), [...agents.keys()].join());
+ok("so does a writer that owns nothing", reads({ agent: "worker", owns: [] }));
+ok("a writer, an unknown role or no task does not", !reads({ agent: "reviewer" }, { agent: "worker" }) && !reads({ agent: "worker", owns: ["a.ts"] }) && !reads({ agent: "nobody" }) && !reads() && !onlyReads({}, agents));
 ok("calls beside task_brief wait for it", tool.executionMode === "sequential");
 ok("a handoff can be written without a brief", (await call("write", "thoughts/handoffs/2026-01-01-x.md")) === undefined);
 ok("nothing else near it", (await call("write", "thoughts/handoffs/../plan.md"))?.block === true && (await call("write", "src/handoffs/x.md"))?.block === true);
