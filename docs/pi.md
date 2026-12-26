@@ -37,6 +37,7 @@ Once per machine: `/login` → Anthropic.
 | `/skill:<name> <request>` | use a skill |
 | `/rpi`, `/orchestra`, `/agents`, `/tps` | the flow, models per role, subagent reports, speed |
 | `/commit [hint]` | commit the current changes, split by topic, brief messages, no push (`pi/prompts/commit.md`) |
+| `/handoff [next task]` | write a one-page note for a new session or another model ([`handoff`](../pi/skills/handoff/README.md)) |
 | `/cost` | what this session cost, per role, model and subagent call |
 | `/reload` | load changed skills, keys and extensions |
 | `/hotkeys`, `/session` | all active keys / tokens and cost of this session |
@@ -336,6 +337,7 @@ flowchart TD
 | `characterization-tests` | you change code without tests | tests that record today's behavior |
 | `cpp-verify` | C++ threads, memory or hot paths change | sanitizer and benchmark verdicts against the old version |
 | **Keep** | | |
+| `handoff` | the session is long, you switch models, or stop for the day | `thoughts/handoffs/<date>-<slug>.md` to continue from |
 | `project-context` | a project has no or an old `AGENTS.md` | a short, checked block (shown as a diff) |
 
 Results go to `thoughts/` in the project. Commit it as documentation, or add it to `.gitignore`.
@@ -373,7 +375,7 @@ Measured on this machine: pi starts in 0.5 s (the extensions are 0.14 s of it) a
 - **Automatic limit:** Claude 5.6 conversations are compacted at 400k tokens (pi's default is nearly 1M). The model
   then works from a summary and rereads files when it needs them. To change it: `reserveTokens` under `compaction` in
   `pi/settings.json` = 1,000,000 minus the limit.
-- **You:** `/new` for a new topic, `/compact` after a big step, subagents for broad searches.
+- **You:** `/new` for a new topic (`/handoff` first to carry the work over), `/compact` after a big step, subagents for broad searches.
 - **Images** the model reads stay in the conversation and make it slow to open and send. Let a subagent look at them.
 - **Slow commands:** when a command takes more than 15 seconds, the `slow-commands` extension reminds Opus 5.6 to run
   independent parts at the same time. You do not see the reminder. `PI_SLOW_REMINDER=0` turns it off.

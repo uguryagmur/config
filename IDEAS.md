@@ -11,7 +11,7 @@ own commit, then mark it done here (with the commit) instead of deleting it.
 | 4 | Discovery: one shared, audited data step | **done** (40a2dc1) |
 | 5 | Discovery: holdout data under lock | **done** (6761fd6: `release_holdout`, hidden instead of copied) |
 | 6 | Discovery: multiple-testing correction across the run | **done** (e6f543c: Holm over the ideas) |
-| 7 | [Prompt templates for daily requests](#7-prompt-templates-for-daily-requests) | **partly done** (e5bb514: `/commit`) |
+| 7 | [Prompt templates for daily requests](#7-prompt-templates-for-daily-requests) | **partly done** (e5bb514: `/commit`; `/handoff`) |
 | 8 | A debugging skill | **done** (868cf1b: `debug`) |
 | 9 | A review-my-diff skill | **done** (5cb1d68: `review-diff`) |
 | 10 | Thinking levels for Claude 5.6 | **decided** (8861529): `high` everywhere, not measured |

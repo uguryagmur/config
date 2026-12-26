@@ -22,12 +22,16 @@ const brief = registerBrief(
 	{ registerTool: (t: any) => (tool = t), on: (e: string, f: Function) => (handlers[e] = f), getActiveTools: () => active } as any,
 	{ recorded: () => void recorded++, canAsk: () => canAsk },
 );
-const call = (toolName: string) => handlers.tool_call({ toolName, input: {} }, {});
+const project = { cwd: "/tmp/p", isProjectTrusted: () => false };
+const call = (toolName: string, file?: string) => handlers.tool_call({ toolName, input: file ? { path: file } : {} }, project);
 const record = (p: any) => tool.execute("id", p, undefined, undefined, ctx);
 const good = { goal: "add --quiet", reason: "CI logs are unreadable", done: ["only errors are printed", "tests pass"], limits: ["JSON output unchanged"], quotes: { reason: "our CI logs are unreadable", done: "only errors are printed", limits: "Keep the JSON  output unchanged" }, assumed: [] };
 
 for (const t of ["edit", "write", "subagent", "ralph_loop"]) ok(`${t} is refused without a brief`, (await call(t))?.block === true);
 for (const t of ["read", "bash", "ask_parent", "task_brief"]) ok(`${t} works without a brief`, (await call(t)) === undefined);
+
+ok("a handoff can be written without a brief", (await call("write", "thoughts/handoffs/2026-01-01-x.md")) === undefined);
+ok("nothing else near it", (await call("write", "thoughts/handoffs/../plan.md"))?.block === true && (await call("write", "src/handoffs/x.md"))?.block === true);
 
 let r = await record({ ...good, reason: "  ", limits: [] });
 ok("empty points are refused and named", r.isError && /reason, limits/.test(r.content[0].text), r.content[0].text);

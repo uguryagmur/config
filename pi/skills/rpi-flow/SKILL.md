@@ -50,7 +50,7 @@ Each transition returns the **stage card** of the new stage ([references/stages.
 
 - Work from reports and read a document when you must decide on it. Read `plan.md` completely, because it is the contract.
 - Each brief names the documents (task.md, decision.md, research, plan section), the owned output path and the expected report.
-- **Compaction:** past the limit in orchestra.json you are told once. Finish the step, make sure decisions are in decisions.md / progress.md, call `rpi_compact` with handoff notes and end your turn; without that call your notes are lost.
+- **Compaction:** past the limit in orchestra.json you are told once. Finish the step, make sure decisions are in decisions.md / progress.md, call `rpi_compact` with handoff notes (what [../handoff/SKILL.md](../handoff/SKILL.md) asks for, as far as it is not on disk) and end your turn; without that call your notes are lost.
 - After a compaction or `/rpi resume`: `rpi_status`, then `handoff.md`. File layout: [references/run-dir.md](references/run-dir.md).
 
 ## Modes

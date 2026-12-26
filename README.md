@@ -152,6 +152,7 @@ slow commands took. → [all bash details](docs/bash.md)
 | `/skill:<name> <request>` | Use a [skill](docs/pi.md#skills) |
 | `/rpi <task>`, `/rpi auto <task>`, `/rpi status`, `/rpi cost` | Research → plan → implement: with your review, overnight, where it is, what it cost |
 | `/commit [hint]` | Commit the current changes with clean, brief messages (no push) |
+| `/handoff [next task]` | One-page note to continue in a new session or with another model |
 | `/cost` | What this session cost, per role, model and subagent call (every request also ends with it; after a change, goals, files and open points follow) |
 | `/orchestra`, `/tps` | Model per subagent role; generation speed |
 

@@ -1028,14 +1028,16 @@ export function registerRpi(pi: ExtensionAPI, host: RpiHost) {
 		parameters: Type.Object({
 			handoff: Type.String({
 				description:
-					"Markdown: current stage/phase and the step you are on; work in flight (subagent batch ids, pending question ids); what you learned that is not yet in the run's documents; the next 3 concrete steps; open questions.",
+					"Markdown, what is not on disk yet: the step you are on; work in flight (subagent batch ids, pending question ids); decisions and why; dead ends and why they failed; the next 3 concrete steps; open questions. Stage, budgets, commit and uncommitted files are added for you.",
 			}),
 		}),
 		async execute(_id, params, _signal, _onUpdate, ctx) {
 			const state = requireRun();
 			if (!state) return noRun();
 			const file = path.join(state.runDir, "handoff.md");
-			fs.writeFileSync(file, `# Handoff - ${new Date().toISOString()} (stage ${state.stage}${state.phase ? `, phase ${state.phase}` : ""})\n\n${params.handoff.trim()}\n`, "utf8");
+			const git = async (...args: string[]) => (await pi.exec("git", args, { cwd: state.cwd, timeout: 10_000 })).stdout.trim();
+			const facts = [summary(state), "", `HEAD: ${(await git("log", "-1", "--format=%h %s")) || "(no git)"}`, "Uncommitted:", (await git("status", "--short")) || "(nothing)"].join("\n");
+			fs.writeFileSync(file, `# Handoff - ${new Date().toISOString()} (stage ${state.stage}${state.phase ? `, phase ${state.phase}` : ""})\n\n${params.handoff.trim()}\n\n## State (from the run and git)\n\n${facts}\n`, "utf8");
 			state.context = { ...(state.context ?? { compactions: 0 }), requested: true };
 			log(state, `intentional compaction requested at stage ${state.stage} (handoff.md written)`);
 			progressed(state, ctx);

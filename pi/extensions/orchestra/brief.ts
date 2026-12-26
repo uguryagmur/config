@@ -11,9 +11,11 @@
  * Without a quote it has to ask; only when nobody can answer is the point recorded as assumed.
  * `bash` is not blocked: reading the project needs it. PI_BRIEF=0 turns the guard off.
  */
+import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import { loadConfig } from "./config.ts";
 import { oneLine } from "./shared.ts";
 
 export interface Brief {
@@ -96,6 +98,14 @@ export interface BriefHooks {
 	recorded?: (ctx: ExtensionContext) => Promise<void> | void;
 }
 
+/** Writing down where the work stands is not doing it: the handoff skill needs no brief. */
+function isHandoff(input: unknown, ctx: ExtensionContext): boolean {
+	const file = (input as { path?: unknown })?.path;
+	if (typeof file !== "string") return false;
+	const dir = path.resolve(ctx.cwd, loadConfig(ctx.cwd, ctx.isProjectTrusted()).artifactsDir, "handoffs");
+	return path.resolve(ctx.cwd, file.replace(/^@/, "")).startsWith(dir + path.sep);
+}
+
 export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 	let brief: Brief | undefined;
 	let contextFiles: string[] = [];
@@ -159,8 +169,9 @@ export function registerBrief(pi: ExtensionAPI, hooks: BriefHooks = {}) {
 		},
 	});
 
-	pi.on("tool_call", async (event) => {
+	pi.on("tool_call", async (event, ctx) => {
 		if (brief || process.env.PI_BRIEF === "0" || !GUARDED_TOOLS.includes(event.toolName)) return;
+		if ((event.toolName === "write" || event.toolName === "edit") && isHandoff(event.input, ctx)) return;
 		// a session started with a tool list that leaves task_brief out must not dead-lock
 		if (!pi.getActiveTools().includes("task_brief")) return;
 		return {
